@@ -1,0 +1,34 @@
+import { auth } from './auth.svelte';
+import { errorMessage } from './pb';
+import { loadTeamData, type TeamData } from './team-data';
+
+/** Team data for the admin area, shared by all admin pages. */
+export const admin = $state<{ data: TeamData | null; error: string; loading: boolean }>({
+	data: null,
+	error: '',
+	loading: false
+});
+
+export async function reload() {
+	if (!auth.user) return;
+	admin.loading = true;
+	try {
+		admin.data = await loadTeamData({ teamId: auth.user.team });
+		admin.error = '';
+	} catch (e) {
+		admin.error = errorMessage(e);
+	} finally {
+		admin.loading = false;
+	}
+}
+
+/** Runs an action, shows errors, reloads data afterwards. */
+export async function act(fn: () => Promise<unknown>) {
+	try {
+		await fn();
+		admin.error = '';
+	} catch (e) {
+		admin.error = errorMessage(e);
+	}
+	await reload();
+}

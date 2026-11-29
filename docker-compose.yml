@@ -1,0 +1,29 @@
+# Start:              docker compose up -d --build
+# With Cloudflare:    docker compose --profile tunnel up -d --build
+#   (needs CLOUDFLARE_TUNNEL_TOKEN in .env – see README)
+services:
+  app:
+    build: .
+    image: team-duty:latest
+    container_name: team-duty
+    restart: unless-stopped
+    ports:
+      - "8090:8090" # http://<nas-ip>:8090 in your home network
+    volumes:
+      - ./pb_data:/pb/pb_data # database + uploads – back this folder up!
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: team-duty-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - app
+    profiles: ["tunnel"]

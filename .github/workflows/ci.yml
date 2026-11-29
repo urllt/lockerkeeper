@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PB_ADMIN_EMAIL: ci@example.com
+      PB_ADMIN_PASSWORD: ci-password-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Unit tests (rotation + calendar)
+        run: npm test
+
+      - name: Frontend type check + build
+        run: |
+          npm --prefix web ci
+          npm run check
+          npm run build
+
+      - name: Start PocketBase
+        run: |
+          ./scripts/get-pocketbase.sh
+          .pocketbase/pocketbase superuser upsert "$PB_ADMIN_EMAIL" "$PB_ADMIN_PASSWORD" \
+            --dir=backend/pb_data --migrationsDir=backend/pb_migrations
+          ./scripts/dev-backend.sh --hooksWatch=false &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/health && break; sleep 1; done
+
+      - name: End-to-end access rule checks
+        run: npm run test:e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t team-duty:ci .
