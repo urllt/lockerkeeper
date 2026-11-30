@@ -154,10 +154,13 @@
 					<td>{memberName.get(p.member) ?? '(gelöscht)'}</td>
 					<td>
 						{p.title}
-						{#if descriptionOf(p)}<div class="muted small pre">{descriptionOf(p)}</div>{/if}
+						{#if isMonetary(p) && descriptionOf(p)}<div class="muted small pre">{descriptionOf(p)}</div>{/if}
 						{#if p.note}<div class="muted small">Notiz: {p.note}</div>{/if}
 					</td>
-					<td class="nowrap">{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</td>
+					<!-- Money: the amount. Non-monetary: what has to be done (the catalogue description). -->
+					<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)}>
+						{isMonetary(p) ? euro(p.amount) : descriptionOf(p) || penaltyKindLabel.other}
+					</td>
 					<td class="nowrap">
 						{#if isMonetary(p) && t}
 							<span class="badge ok" title={t.booked_by ? `gebucht von ${t.booked_by}` : ''}>bezahlt {formatDate(t.date)}</span>
@@ -193,5 +196,10 @@
 	}
 	.pre {
 		white-space: pre-line;
+	}
+	td.what {
+		white-space: pre-line;
+		max-width: 18rem;
+		text-align: left;
 	}
 </style>

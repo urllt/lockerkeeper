@@ -61,14 +61,14 @@
 	<h2>Meine offenen Strafen</h2>
 	<div class="card">
 		{#each openFines as p (p.id)}
+			{@const description = treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? ''}
 			<div class="row between line">
 				<span>
 					{p.title} <span class="muted small">· {formatDate(p.date)}</span>
-					{#if treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description}
-						<span class="muted small desc">{treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description}</span>
-					{/if}
+					{#if isMonetary(p) && description}<span class="muted small desc">{description}</span>{/if}
 				</span>
-				<strong>{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</strong>
+				<!-- Money: the amount. Non-monetary: what has to be done. -->
+				<strong class="what">{isMonetary(p) ? euro(p.amount) : description || penaltyKindLabel.other}</strong>
 			</div>
 		{:else}
 			<p class="muted" style="margin: 0">Keine offenen Strafen. 🎉</p>
@@ -132,6 +132,11 @@
 	}
 	.desc {
 		display: block;
+		white-space: pre-line;
+	}
+	.what {
+		text-align: right;
+		max-width: 55%;
 		white-space: pre-line;
 	}
 	.line {
