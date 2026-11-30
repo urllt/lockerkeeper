@@ -2,7 +2,7 @@
 	// Contributions everybody has to pay into the team fund – a list like the duty list.
 	import { pb } from '#lib/pb.ts';
 	import { admin, quick } from '#lib/admin-store.svelte.ts';
-	import { dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { contributionKey, contributionPayments, contributionStatus, euro } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
 	import type { Contribution, Member, Transaction } from '#lib/types.ts';
@@ -92,12 +92,14 @@
 	</div>
 {/if}
 
+{#if canManageTreasury()}
 <div class="row between" style="margin-bottom: .75rem">
 	<button class:primary={excludeMode} onclick={() => (excludeMode = !excludeMode)} disabled={!treasury.contributions.length}>
 		{excludeMode ? '✓ Fertig' : 'Mitglieder befreien'}
 	</button>
 	<button onclick={() => (showForm = !showForm)}>+ Beitrag</button>
 </div>
+{/if}
 
 {#if showForm}
 	<form class="card stack" onsubmit={addContribution}>
@@ -120,6 +122,7 @@
 		contributions={treasury.contributions}
 		transactions={treasury.transactions}
 		{excludeMode}
+		editable={canManageTreasury()}
 		{pending}
 		onToggle={toggle}
 		onToggleExempt={toggleExempt}
@@ -128,6 +131,7 @@
 		Kästchen anklicken = bezahlt; das bucht den Betrag automatisch in die Kasse. Nochmal klicken storniert die Buchung.
 		Leeres Feld = befreit. Inaktive (blass) zählen nicht mit.
 	</p>
+	{#if canManageTreasury()}
 	<details>
 		<summary>Beiträge verwalten</summary>
 		<div class="card stack">
@@ -139,6 +143,7 @@
 			{/each}
 		</div>
 	</details>
+	{/if}
 {:else}
 	<p class="muted">Noch keine Beiträge. Lege mit „+ Beitrag“ den ersten an, z. B. „Saisonbeitrag 2026/27“ mit 30 €.</p>
 {/if}

@@ -10,6 +10,7 @@
 		contributions,
 		transactions,
 		excludeMode = false,
+		editable = true,
 		pending = new Set<string>(),
 		onToggle,
 		onToggleExempt
@@ -18,6 +19,7 @@
 		contributions: Contribution[];
 		transactions: Transaction[];
 		excludeMode?: boolean;
+		editable?: boolean;
 		pending?: Set<string>;
 		onToggle: (m: Member, c: Contribution) => void;
 		onToggleExempt: (m: Member, c: Contribution) => void;
@@ -61,6 +63,9 @@
 								</button>
 							{:else if exempt && !paid}
 								<span class="sr-only">befreit</span>
+							{:else if !editable}
+								<span class="tick" class:on={!!paid} role="img" aria-label={paid ? 'bezahlt' : 'offen'}
+									title={paid ? paidText(paid) : 'offen'}>{#if paid}✓{/if}</span>
 							{:else}
 								<button
 									class="tick"

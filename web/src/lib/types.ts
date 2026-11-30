@@ -76,10 +76,16 @@ export interface AuditEntry {
 	changes: AuditChange[] | null;
 }
 
+export type Permission = 'player' | 'treasurer' | 'coach';
+
+/** Login account. `role` is the permission (what the account may do), set only by a coach. */
 export interface StaffUser extends BaseRecord {
 	email: string;
 	name: string;
-	role: 'coach' | 'treasurer';
+	role: Permission;
+	status: 'pending' | 'approved';
+	/** Linked member in the team list. */
+	member: string;
 	team: string;
 	avatar: string;
 	verified: boolean;

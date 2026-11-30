@@ -39,6 +39,15 @@ async function api(method, path, { token, body, headers = {} } = {}) {
 }
 
 const rand = () => Math.random().toString(36).slice(2, 10);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Login attempts are rate limited (5 per 10 s per IP) – space them out.
+let lastLogin = 0;
+async function login(collection, identity, password) {
+  const wait = lastLogin + 2100 - Date.now();
+  if (wait > 0) await pause(wait);
+  lastLogin = Date.now();
+  return api("POST", `/api/collections/${collection}/auth-with-password`, { body: { identity, password } });
+}
 const inDays = (d) => new Date(Date.now() + d * 86400000).toISOString().replace("T", " ");
 
 const admin = (await api("POST", "/api/collections/_superusers/auth-with-password", {
@@ -50,15 +59,15 @@ const teamB = (await api("POST", "/api/collections/teams/records", { token: admi
 const createdUsers = [];
 
 try {
-  async function staff(team) {
+  async function staff(team, role = "coach") {
     const email = `smoke-${rand()}@example.com`;
     const password = "smoke-pass-" + rand();
     const u = await api("POST", "/api/collections/users/records", {
       token: admin,
-      body: { email, password, passwordConfirm: password, role: "coach", team: team.id, verified: true },
+      body: { email, password, passwordConfirm: password, role, team: team.id, verified: true },
     });
     createdUsers.push(u.json.id);
-    return (await api("POST", "/api/collections/users/auth-with-password", { body: { identity: email, password } })).json;
+    return (await login("users", email, password)).json;
   }
   const coachA = await staff(teamA);
   const coachB = await staff(teamB);
@@ -190,6 +199,108 @@ try {
   const cakeLog = (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('summary ~ "Kuchen mitbringen"')}`, { token: A })).json;
   check(cakeLog.items.some((x) => x.summary === "Strafe erledigt: Kuchen mitbringen – Ben"), "marking it done is logged");
 
+  // Accounts: invite link, registration, approval ---------------------------------------------
+  const inviteRes = await api("GET", "/api/team-duty/invite-key", { token: A });
+  const invite = inviteRes.json?.key;
+  check(inviteRes.status === 200 && invite?.length >= 16, "coach gets the team invite link");
+  const teamAsCoach = (await api("GET", `/api/collections/teams/records/${teamA.id}`, { token: A })).json;
+  const teamPublic = (await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${teamA.public_key}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.items[0];
+  check(!("invite_key" in teamAsCoach) && !("invite_key" in teamPublic), "the invite key never appears in normal API responses");
+  const treasurer = await staff(teamA, "treasurer");
+  check((await api("GET", "/api/team-duty/invite-key", { token: treasurer.token })).status === 403, "only coaches can see the invite link");
+  check((await api("GET", "/api/team-duty/invite-key")).status === 401, "the invite link needs a login");
+
+  const inviteInfo = await api("GET", `/api/team-duty/invite/${invite}`);
+  check(inviteInfo.json?.team === "Smoke A" && inviteInfo.json.members.some((m) => m.name === "Carl"), "invite page shows team name and names to pick");
+
+  const register = (body) => api("POST", "/api/team-duty/register", { body: { invite, consent: true, ...body } });
+  const newEmail = `player-${rand()}@example.com`;
+  check((await register({ email: newEmail, name: "Carl", member: ms[2].id })).status === 200, "a player registers with the team link");
+  check((await register({ email: `x-${rand()}@example.com`, name: "Fake Carl", member: ms[2].id })).status === 400, "nobody else can claim an already linked name");
+  check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
+  check((await register({ email: `y-${rand()}@example.com`, name: "No Consent", consent: false })).status === 400, "registration requires consent");
+  check((await api("POST", "/api/team-duty/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z", consent: true } })).status === 404, "a wrong invite link is rejected");
+  check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "registrations are rate limited");
+
+  const pendingList = (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${newEmail}"`)}`, { token: A })).json;
+  const pending = pendingList.items?.[0];
+  createdUsers.push(pending?.id);
+  check(pendingList.totalItems === 1 && pending.status === "pending" && pending.role === "player" && pending.team === teamA.id && pending.member === ms[2].id,
+    "the new account is pending, a player, in the invite's team and linked to the chosen name");
+  check((await api("GET", "/api/collections/users/records", { token: B })).json.items.every((u) => u.team === teamB.id), "coach B can't see team A's accounts");
+  check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: treasurer.token })).status === 404, "the treasurer can't see or approve accounts");
+
+  // Give the pending account a known password (superuser) to test that it can't log in yet.
+  const pw = "player-pass-" + rand();
+  await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: admin, body: { password: pw, passwordConfirm: pw } });
+  const blocked = await login("users", newEmail, pw);
+  check(blocked.status === 403 && /Freigabe/.test(blocked.json?.message || ""), "a pending account can't log in");
+
+  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: B, body: { status: "approved" } })).status === 404, "coach B can't approve team A's accounts");
+  const approve = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { status: "approved" } });
+  check(approve.status === 200 && approve.json.status === "approved", "the coach approves the account");
+  const player = (await login("users", newEmail, pw)).json;
+  check(!!player?.token, "after approval the player can log in");
+  let P = player.token;
+  const [, payload] = P.split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+  check(claims.exp - Math.floor(Date.now() / 1000) > 89 * 24 * 3600, "sessions last 90 days (renewed on every visit)");
+
+  // What a player may and may not do.
+  check((await api("GET", "/api/collections/transactions/records", { token: P })).json.totalItems > 0, "players see the whole team fund");
+  check((await api("GET", "/api/collections/penalties/records", { token: P })).json.totalItems > 0, "players see everybody's fines");
+  check((await api("GET", "/api/collections/members/records", { token: P })).json.totalItems >= 3, "players see the team list");
+  check((await api("GET", "/api/collections/audit_log/records", { token: P })).json.totalItems === 0, "players can't read the change log");
+  check((await mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 50, category: "income" })).status >= 400, "players can't book money");
+  check((await mk(P, "duty_checks", { team: teamA.id, duty_type: type.id, member: ms[2].id, round: 2 })).status >= 400, "players can't tick duties");
+  check((await api("PATCH", `/api/collections/penalties/records/${pen.json.id}`, { token: P, body: { amount: 0 } })).status === 404, "players can't change fines");
+  for (const [field, value] of [["role", "coach"], ["status", "pending"], ["team", teamB.id], ["member", ms[0].id]]) {
+    const r = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { [field]: value } });
+    check(r.status >= 400, `players can't change their own ${field}`);
+  }
+  const ownName = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { name: "Carl M." } });
+  check(ownName.status === 200 && ownName.json.name === "Carl M.", "players can edit their own name");
+  check((await api("GET", "/api/collections/users/records", { token: P })).json.totalItems === 1, "players only see their own account");
+  check((await api("GET", "/api/team-duty/invite-key", { token: P })).status === 403, "players can't see the invite link");
+
+  // Coach limits.
+  check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "player" } })).status >= 400, "a coach can't change their own permission");
+  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move accounts to another team");
+  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400, "a coach can't change someone's e-mail");
+  const promote = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { role: "treasurer" } });
+  check(promote.status === 200 && promote.json.role === "treasurer", "a coach can make someone treasurer");
+  const accLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "users"')}`, { token: A })).json;
+  check(accLog.items.some((x) => x.summary.startsWith("Kontoanfrage: Carl")) && accLog.items.some((x) => x.summary === "Konto freigegeben: Carl"),
+    "registration and approval appear in the change log");
+
+  const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
+  check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
+
+  // E-mail code login (only against a throw-away dev instance: it changes the mail settings).
+  if (process.env.SMOKE_OTP === "1") {
+    const { codes, close } = await startSmtpSink(2525);
+    await api("PATCH", "/api/settings", { token: admin, body: {
+      meta: { senderName: "Team-Dienste", senderAddress: "noreply@example.com" },
+      smtp: { enabled: true, host: "127.0.0.1", port: 2525, username: "", password: "", tls: false },
+    } });
+    const req = await api("POST", "/api/collections/users/request-otp", { body: { email: newEmail } });
+    await pause(1500);
+    const code = codes.find((c) => c.to.includes(newEmail))?.code;
+    check(req.status === 200 && /^\d{6}$/.test(code || ""), "a 6-digit login code is sent by e-mail");
+    await pause(2100);
+    const otpLogin = await api("POST", "/api/collections/users/auth-with-otp", { body: { otpId: req.json.otpId, password: code } });
+    check(otpLogin.status === 200 && otpLogin.json.record?.email === newEmail, "logging in with the e-mail code works");
+    // Confirming the e-mail address renews the account's session key – continue with the new session.
+    if (otpLogin.json?.token) P = otpLogin.json.token;
+    await pause(2100);
+    const wrong = await api("POST", "/api/collections/users/auth-with-otp", { body: { otpId: req.json.otpId, password: "000000" } });
+    check(wrong.status === 400, "a wrong or used code is rejected");
+    close();
+  }
+
+  const selfDelete = await api("DELETE", `/api/collections/users/records/${pending.id}`, { token: P });
+  check(selfDelete.status === 204, "players can delete their own account");
+
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);
   check(ics.status === 200 && ics.headers.get("content-type").startsWith("text/calendar"), "calendar feed is served");
@@ -202,4 +313,36 @@ try {
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
+
+/** Minimal SMTP server that only remembers the login codes of received e-mails. */
+function startSmtpSink(port) {
+  return import("node:net").then(({ createServer }) => new Promise((resolve) => {
+    const codes = [];
+    const server = createServer((socket) => {
+      let data = "", inData = false, to = "";
+      socket.write("220 sink\r\n");
+      socket.on("data", (chunk) => {
+        for (const line of chunk.toString().split("\r\n")) {
+          if (inData) {
+            if (line === ".") {
+              inData = false;
+              const m = data.match(/Anmeldecode: (\d{6})/);
+              if (m) codes.push({ to, code: m[1] });
+              socket.write("250 ok\r\n");
+            } else data += line + "\n";
+            continue;
+          }
+          const cmd = line.slice(0, 4).toUpperCase();
+          if (cmd === "EHLO" || cmd === "HELO") socket.write("250 sink\r\n");
+          else if (cmd === "MAIL") socket.write("250 ok\r\n");
+          else if (cmd === "RCPT") { to += line; socket.write("250 ok\r\n"); }
+          else if (cmd === "DATA") { inData = true; data = ""; socket.write("354 go\r\n"); }
+          else if (cmd === "QUIT") { socket.write("221 bye\r\n"); socket.end(); }
+          else if (line) socket.write("250 ok\r\n");
+        }
+      });
+    });
+    server.listen(port, "127.0.0.1", () => resolve({ codes, close: () => server.close() }));
+  }));
+}
 process.exit(failures ? 1 : 0);

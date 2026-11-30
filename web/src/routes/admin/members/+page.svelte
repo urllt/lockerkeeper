@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
-	import { admin, act } from '#lib/admin-store.svelte.ts';
+	import { admin, act, reload } from '#lib/admin-store.svelte.ts';
+	import { isCoach } from '#lib/auth.svelte.ts';
+	import RoleTable from '#lib/components/RoleTable.svelte';
+	import Accounts from '#lib/components/Accounts.svelte';
 	import { GROUPS, ROLES, groupOf, roleLabels, rowsOf } from '#lib/checklist.ts';
 	import type { Member, MemberRole } from '#lib/types.ts';
 
@@ -36,6 +39,11 @@
 	}
 </script>
 
+{#if isCoach()}
+	<Accounts members={data.members} onChanged={reload} />
+{/if}
+
+<h2>Mitglieder</h2>
 <form class="card stack" onsubmit={add}>
 	<h3>Mitglieder hinzufügen</h3>
 	<textarea class="input" rows="3" bind:value={names} placeholder="Namen, einer pro Zeile oder mit Komma getrennt"></textarea>
@@ -71,10 +79,14 @@
 {/each}
 
 <p class="muted small">
-	Rollen (auch mehrere pro Person) vergibst du unter „Einstellungen“. Dienste abhaken und Spieler von einzelnen
-	Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
+	Dienste abhaken und Spieler von einzelnen Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
 	blass und zählen bei den offenen Diensten nicht mit.
 </p>
+
+{#if isCoach()}
+	<h2>Rollen verteilen</h2>
+	<RoleTable members={data.members} />
+{/if}
 
 <style>
 	tr.inactive input {

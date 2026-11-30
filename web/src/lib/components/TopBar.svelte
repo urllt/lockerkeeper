@@ -6,6 +6,7 @@
 	import { formatDate } from '../format';
 	import Avatar from './Avatar.svelte';
 	import ball from '../assets/favicon.svg';
+	import { nextTheme, setTheme, theme, themeIcon, themeLabel } from '../theme.svelte';
 
 	let open = $state(false);
 	let menu = $state<HTMLElement>();
@@ -30,6 +31,15 @@
 	<div class="inner">
 		<a class="brand" href={resolve('/')}><img src={ball} alt="" width="26" height="26" /> Team-Dienste</a>
 
+		<div class="right">
+		<button
+			class="theme-button"
+			onclick={() => setTheme(nextTheme(theme.value))}
+			title={`Darstellung: ${themeLabel[theme.value]} – klicken für ${themeLabel[nextTheme(theme.value)]}`}
+			aria-label={`Darstellung: ${themeLabel[theme.value]}`}
+		>
+			{themeIcon[theme.value]}
+		</button>
 		{#if user}
 			<div class="menu" bind:this={menu}>
 				<button
@@ -63,7 +73,7 @@
 							<dd>{user.created ? formatDate(user.created) : '–'}</dd>
 						</dl>
 						<div class="actions">
-							<a class="button small" href={resolve('/admin')} onclick={() => (open = false)}>Verwaltung</a>
+							<a class="button small" href={resolve('/admin')} onclick={() => (open = false)}>Mein Team</a>
 							<a class="button small" href={resolve('/admin/profile')} onclick={() => (open = false)}>Profil bearbeiten</a>
 							<button class="small danger" onclick={signOut}>Abmelden</button>
 						</div>
@@ -71,11 +81,12 @@
 				{/if}
 			</div>
 		{:else}
-			<a class="profile-button" href={resolve('/admin')} title="Login für Trainer & Kassenwart">
-				<span class="who">Login</span>
+			<a class="profile-button" href={resolve('/admin')} title="Anmelden">
+				<span class="who">Anmelden</span>
 				<Avatar size={34} />
 			</a>
 		{/if}
+		</div>
 	</div>
 </header>
 
@@ -106,6 +117,19 @@
 	}
 	.menu {
 		position: relative;
+	}
+	.right {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.theme-button {
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 50%;
+		padding: 0;
+		justify-content: center;
+		font-size: 1.05rem;
 	}
 	.profile-button {
 		display: inline-flex;

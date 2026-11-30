@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { euro, isMonetary, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
@@ -91,6 +91,7 @@
 	}
 </script>
 
+{#if canManageTreasury()}
 <form class="card stack" onsubmit={give}>
 	<h3>Strafe vergeben</h3>
 	{#if treasury.penaltyTypes.length}
@@ -122,6 +123,7 @@
 		</p>
 	{/if}
 </form>
+{/if}
 
 {#if openByMember.length}
 	<h2>Offen pro Person</h2>
@@ -151,15 +153,17 @@
 					<td class="nowrap">
 						{#if isMonetary(p) && t}
 							<span class="badge ok" title={t.booked_by ? `gebucht von ${t.booked_by}` : ''}>bezahlt {formatDate(t.date)}</span>
-							<button class="small" onclick={() => reopen(p)}>Stornieren</button>
+							{#if canManageTreasury()}<button class="small" onclick={() => reopen(p)}>Stornieren</button>{/if}
 						{:else if !isMonetary(p) && p.done_at}
 							<span class="badge ok">erledigt {formatDate(p.done_at)}</span>
-							<button class="small" onclick={() => reopen(p)}>Wieder offen</button>
-						{:else}
+							{#if canManageTreasury()}<button class="small" onclick={() => reopen(p)}>Wieder offen</button>{/if}
+						{:else if canManageTreasury()}
 							<button class="small primary" onclick={() => settle(p)}>{isMonetary(p) ? 'Bezahlt' : 'Erledigt'}</button>
+						{:else}
+							<span class="badge">offen</span>
 						{/if}
 					</td>
-					<td>{#if !isSettled(p)}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
+					<td>{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. 🎉'}</td></tr>

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { pb, errorMessage } from '#lib/pb.ts';
-	import { auth, avatarUrl, roleLabel } from '#lib/auth.svelte.ts';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { auth, avatarUrl, logout, roleLabel } from '#lib/auth.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 
@@ -95,4 +97,27 @@
 	<div><button type="submit">Passwort ändern</button></div>
 </form>
 
-<p class="muted small">E-Mail-Adresse, Rolle und Team ändert der Administrator im PocketBase-Dashboard.</p>
+<p class="muted small">Deine Berechtigung und die Verknüpfung mit deinem Namen ändert der Trainer.</p>
+
+<h3>Konto löschen</h3>
+<div class="card stack">
+	<p class="small" style="margin: 0">
+		Löscht deinen Zugang mit E-Mail-Adresse. Dein Name in der Mitgliederliste und die Einträge der Dienst- und Kassenlisten
+		bleiben für das Team erhalten.
+	</p>
+	<div>
+		<button
+			class="small danger"
+			onclick={() => {
+				if (!confirm('Konto wirklich löschen? Du kannst dich danach nicht mehr anmelden.')) return;
+				run(async () => {
+					await pb.collection('users').delete(user.id);
+					logout();
+					goto(resolve('/'));
+				}, 'Konto gelöscht.');
+			}}
+		>
+			Mein Konto löschen
+		</button>
+	</div>
+</div>

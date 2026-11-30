@@ -2,7 +2,7 @@ import { auth } from './auth.svelte';
 import { errorMessage, pb } from './pb';
 import type { Contribution, Penalty, PenaltyType, Transaction } from './types';
 
-/** Team fund data – only loaded for coach and treasurer logins. */
+/** Team fund data – visible to every approved account of the team. */
 export const treasury = $state<{
 	penaltyTypes: PenaltyType[];
 	penalties: Penalty[];
@@ -12,6 +12,8 @@ export const treasury = $state<{
 	error: string;
 }>({ penaltyTypes: [], penalties: [], contributions: [], transactions: [], loaded: false, error: '' });
 
+/** Everybody in the team sees the whole team fund; only coach and treasurer change it. */
+export const canViewTreasury = () => !!auth.user;
 export const canManageTreasury = () => auth.user?.role === 'coach' || auth.user?.role === 'treasurer';
 
 export async function reloadTreasury() {

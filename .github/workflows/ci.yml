@@ -10,6 +10,8 @@ jobs:
     env:
       PB_ADMIN_EMAIL: ci@example.com
       PB_ADMIN_PASSWORD: ci-password-123
+      # The CI instance is throw-away, so the e-mail code login can be tested with a local mail sink.
+      SMOKE_OTP: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

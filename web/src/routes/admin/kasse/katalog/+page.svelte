@@ -2,8 +2,8 @@
 	// Fines catalogue: every fine with its amount – or a non-monetary fine (e.g. "Kuchen mitbringen").
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { penaltyKindLabel } from '#lib/treasury.ts';
+	import { canManageTreasury, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { euro, penaltyKindLabel } from '#lib/treasury.ts';
 	import type { PenaltyKind, PenaltyType } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -45,6 +45,7 @@
 	}
 </script>
 
+{#if canManageTreasury()}
 <form class="card stack" onsubmit={add}>
 	<h3>Neuer Eintrag</h3>
 	<div class="form-grid">
@@ -64,6 +65,7 @@
 	</div>
 	<div><button class="primary" type="submit">Hinzufügen</button></div>
 </form>
+{/if}
 
 {#each groups as g (g.kind)}
 	<h2>{g.kind === 'money' ? 'Geldstrafen' : 'Sachstrafen'}</h2>
@@ -75,6 +77,15 @@
 				</thead>
 				<tbody>
 					{#each g.items as t (t.id)}
+						{#if !canManageTreasury()}
+							<tr>
+								<td style="width: 100%">{t.name}</td>
+								<td>{penaltyKindLabel[kindOf(t)]}</td>
+								{#if g.kind === 'money'}<td class="nowrap">{euro(t.amount)}</td>{/if}
+								<td class="muted small">{used.get(t.id) ?? 0}×</td>
+								<td></td>
+							</tr>
+						{:else}
 						<tr>
 							<td style="width: 100%">
 								<input value={t.name} aria-label="Name" style="width: 100%; min-width: 10rem"
@@ -96,6 +107,7 @@
 							<td class="muted small">{used.get(t.id) ?? 0}×</td>
 							<td><button class="small danger" onclick={() => remove(t)} title="Löschen">✕</button></td>
 						</tr>
+						{/if}
 					{/each}
 				</tbody>
 			</table>

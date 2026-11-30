@@ -60,6 +60,8 @@ if (existingMembers.totalItems > 0) {
   console.log(`Team "${team.name}" already has members – nothing seeded.`);
   console.log(`Public link: ${BASE}/t/${team.public_key}`);
   console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+console.log(`Player login: spieler@example.com / spieler-demo-123 (password login)`);
+console.log(`Invite link: ${BASE}/join/${inviteKey}`);
   process.exit(0);
 }
 
@@ -165,6 +167,26 @@ for (const name of ["Alex", "Felix", "Obi"]) {
 await book({ date: day(-25), amount: 150, category: "income", description: "Spende Autohaus Beispiel" });
 await book({ date: day(-12), amount: -64.9, category: "expense", description: "Neue Bälle (2 Stück)" });
 
-console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games and a team fund.`);
+// Accounts: an approved player (Samu) and an open request (Julius).
+const PLAYER_EMAIL = "spieler@example.com";
+const PLAYER_PASSWORD = "spieler-demo-123";
+await api("POST", "/api/collections/users/records", admin, {
+  email: PLAYER_EMAIL,
+  emailVisibility: true,
+  password: PLAYER_PASSWORD,
+  passwordConfirm: PLAYER_PASSWORD,
+  name: "Samu",
+  role: "player",
+  status: "approved",
+  team: team.id,
+  member: memberIds["Samu"],
+  verified: true,
+});
+const inviteKey = (await api("GET", `/api/collections/teams/records/${team.id}`, admin)).invite_key;
+await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"], consent: true });
+
+console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);
 console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+console.log(`Player login: spieler@example.com / spieler-demo-123 (password login)`);
+console.log(`Invite link: ${BASE}/join/${inviteKey}`);
