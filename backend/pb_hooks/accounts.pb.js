@@ -37,7 +37,7 @@ routerAdd("GET", "/api/team-duty/invite/{key}", (e) => {
 
 /**
  * POST /api/team-duty/register
- * Body: { invite, email, name, member?, consent }
+ * Body: { invite, email, name, member? }
  * Creates a PENDING player account in the invite's team. The person can't log in until a
  * coach approves it. The response is the same whether the e-mail is new or already known
  * (no account enumeration).
@@ -47,7 +47,6 @@ routerAdd("POST", "/api/team-duty/register", (e) => {
   const body = e.requestInfo().body || {};
   const team = acc.teamByInvite(e.app, String(body.invite || ""));
 
-  if (body.consent !== true) throw new BadRequestError("Bitte stimme der Datenschutzerklärung zu.");
   const email = String(body.email || "").trim().toLowerCase();
   const name = String(body.name || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new BadRequestError("Bitte gib eine gültige E-Mail-Adresse an.");

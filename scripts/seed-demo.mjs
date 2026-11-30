@@ -183,7 +183,7 @@ await api("POST", "/api/collections/users/records", admin, {
   verified: true,
 });
 const inviteKey = (await api("GET", `/api/collections/teams/records/${team.id}`, admin)).invite_key;
-await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"], consent: true });
+await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"] });
 
 console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);

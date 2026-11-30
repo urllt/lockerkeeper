@@ -213,13 +213,13 @@ try {
   const inviteInfo = await api("GET", `/api/team-duty/invite/${invite}`);
   check(inviteInfo.json?.team === "Smoke A" && inviteInfo.json.members.some((m) => m.name === "Carl"), "invite page shows team name and names to pick");
 
-  const register = (body) => api("POST", "/api/team-duty/register", { body: { invite, consent: true, ...body } });
+  const register = (body) => api("POST", "/api/team-duty/register", { body: { invite, ...body } });
   const newEmail = `player-${rand()}@example.com`;
   check((await register({ email: newEmail, name: "Carl", member: ms[2].id })).status === 200, "a player registers with the team link");
   check((await register({ email: `x-${rand()}@example.com`, name: "Fake Carl", member: ms[2].id })).status === 400, "nobody else can claim an already linked name");
   check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
-  check((await register({ email: `y-${rand()}@example.com`, name: "No Consent", consent: false })).status === 400, "registration requires consent");
-  check((await api("POST", "/api/team-duty/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z", consent: true } })).status === 404, "a wrong invite link is rejected");
+  check((await register({ email: "not-an-email", name: "Bad Mail" })).status === 400, "registration needs a valid e-mail address");
+  check((await api("POST", "/api/team-duty/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" } })).status === 404, "a wrong invite link is rejected");
   check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "registrations are rate limited");
 
   const pendingList = (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${newEmail}"`)}`, { token: A })).json;

@@ -11,7 +11,7 @@
 	let loadError = $state('');
 	let loading = $state(true);
 
-	let form = $state({ member: '', name: '', email: '', consent: false });
+	let form = $state({ member: '', name: '', email: '' });
 	let error = $state('');
 	let done = $state(false);
 	let busy = $state(false);
@@ -41,7 +41,7 @@
 		try {
 			await pb.send('/api/team-duty/register', {
 				method: 'POST',
-				body: { invite: key, member: form.member, name: form.name.trim(), email: form.email.trim(), consent: form.consent }
+				body: { invite: key, member: form.member, name: form.name.trim(), email: form.email.trim() }
 			});
 			done = true;
 		} catch (err) {
@@ -83,16 +83,8 @@
 			<label class="field">Dein Name <input bind:value={form.name} placeholder="Vorname oder Spitzname" required minlength="2" maxlength="60" /></label>
 		{/if}
 		<label class="field">E-Mail <input type="email" autocomplete="email" bind:value={form.email} required /></label>
-		<label class="check small">
-			<input type="checkbox" bind:checked={form.consent} required />
-			<span>
-				Ich bin einverstanden, dass mein Name und meine E-Mail-Adresse für die Team-App gespeichert werden. Der Name ist
-				für das Team sichtbar, die E-Mail-Adresse nur für den Trainer. Ich kann mein Konto jederzeit selbst löschen.
-				Unter 16 Jahren bitte nur mit Zustimmung der Eltern.
-			</span>
-		</label>
 		{#if error}<p class="error">{error}</p>{/if}
-		<div><button class="primary" type="submit" disabled={busy || !form.consent}>Anfrage senden</button></div>
+		<div><button class="primary" type="submit" disabled={busy}>Anfrage senden</button></div>
 		<p class="muted small">Dein Trainer muss die Anfrage bestätigen. Ein Passwort brauchst du nicht – du meldest dich mit einem Code per E-Mail an.</p>
 	</form>
 {/if}

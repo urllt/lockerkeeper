@@ -182,7 +182,7 @@ No open router ports, works with changing IPs and DS-Lite/CGNAT, free HTTPS.
 ### How it works
 
 1. Coach: *Mitglieder* → copy the **Einladungslink** and post it in the team chat.
-2. Players open it, pick their name, enter their e-mail and agree to the privacy note.
+2. Players open it, pick their name and enter their e-mail.
    The account is **pending** – it can't log in yet.
 3. Coach: *Mitglieder* → **Anfragen** → check the name link → *Freigeben*.
 4. Players log in at `/admin` with a 6-digit code sent by e-mail. The session lasts 90 days and
@@ -199,7 +199,6 @@ and `backend/pb_hooks/accounts.pb.js`; `npm run test:e2e` checks them):
   (`CF-Connecting-IP`) is used. If you expose the app **without** Cloudflare, remove that header
   in the dashboard (*Settings → Application → Trusted proxy*), otherwise visitors could fake it.
 - The invite key is a hidden field – only the coach can read it via `/api/team-duty/invite-key`.
-- Players under 16 need their parents' consent (GDPR) – the registration form says so.
 
 ### Sending e-mails for free
 
