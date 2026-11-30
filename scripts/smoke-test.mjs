@@ -72,7 +72,7 @@ try {
   const mk = (token, col, body) => api("POST", `/api/collections/${col}/records`, { token, body });
   const type = (await mk(A, "duty_types", { team: teamA.id, name: "Trikots", icon: "👕", sort: 1, rounds: 2 })).json;
   const ms = [];
-  for (const name of ["Anna", "Ben", "Carl"]) ms.push((await mk(A, "members", { team: teamA.id, name, active: true })).json);
+  for (const name of ["Anna", "Ben", "Carl"]) ms.push((await mk(A, "members", { team: teamA.id, name, role: "player" })).json);
   const evs = [];
   for (const d of [3, 10, 17]) evs.push((await mk(A, "events", { team: teamA.id, title: `Spiel +${d}`, kind: "game", start: inDays(d) })).json);
   check(type.id && ms.every((m) => m.id) && evs.every((e) => e.id), "coach creates duty type, members, events");
@@ -93,13 +93,13 @@ try {
   check((await pub(teamB.public_key)).json.totalItems === 0, "another team's key doesn't unlock this team");
   const teamView = await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${teamA.public_key}"`)}`, { headers: { "X-Team-Key": teamA.public_key } });
   check(teamView.json.items?.[0]?.name === "Smoke A", "team can be looked up by its key");
-  check((await mk(undefined, "members", { team: teamA.id, name: "Hacker", active: true })).status >= 400, "public visitors cannot add members");
+  check((await mk(undefined, "members", { team: teamA.id, name: "Hacker", role: "player" })).status >= 400, "public visitors cannot add members");
   check((await mk(undefined, "duty_checks", { team: teamA.id, duty_type: type.id, member: ms[2].id, round: 1 })).status >= 400, "public visitors cannot tick boxes");
 
   // Team isolation --------------------------------------------------------------
   check((await api("GET", "/api/collections/events/records", { token: B })).json.totalItems === 0, "coach B can't see team A's events");
   check((await api("GET", "/api/collections/duty_checks/records", { token: B })).json.totalItems === 0, "coach B can't see team A's checklist");
-  check((await mk(B, "members", { team: teamA.id, name: "X", active: true })).status >= 400, "coach B can't add members to team A");
+  check((await mk(B, "members", { team: teamA.id, name: "X", role: "player" })).status >= 400, "coach B can't add members to team A");
   const upd = await api("PATCH", `/api/collections/events/records/${evs[0].id}`, { token: B, body: { title: "hacked" } });
   check(upd.status === 404, "coach B can't edit team A's events");
   const typeB = (await mk(B, "duty_types", { team: teamB.id, name: "B", sort: 1 })).json;
@@ -136,14 +136,14 @@ try {
   check((await mk(A, "audit_log", { team: teamA.id, action: "create", collection: "x", summary: "fake" })).status >= 400, "nobody can write fake log entries");
   check((await api("DELETE", `/api/collections/audit_log/records/${logA.items[0].id}`, { token: A })).status >= 400, "nobody can delete log entries");
 
-  // Team roles ------------------------------------------------------------------------
-  const rolesA = (await api("GET", "/api/collections/team_roles/records", { token: A })).json;
-  check(rolesA.totalItems === 5, "new teams get the 5 default roles");
-  const withRole = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: [rolesA.items[0].id] } });
-  check(withRole.status === 200 && withRole.json.roles.length === 1, "coach assigns a role to a member");
-  const rolesB = (await api("GET", "/api/collections/team_roles/records", { token: B })).json;
-  const foreignRole = await api("PATCH", `/api/collections/team_roles/records/${rolesA.items[0].id}`, { token: B, body: { name: "hacked" } });
-  check(rolesB.items.every((r) => r.team === teamB.id) && foreignRole.status === 404, "roles are team-private for staff");
+  // Member roles ----------------------------------------------------------------------
+  check((await api("GET", "/api/collections/team_roles/records", { token: A })).status === 404, "old custom roles are gone");
+  const inactive = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { role: "inactive" } });
+  check(inactive.status === 200 && inactive.json.role === "inactive", "coach marks a player as inactive");
+  const bad = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { role: "captain" } });
+  check(bad.status === 400, "only player / inactive / staff are valid roles");
+  const roleLog = (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('summary = "Mitglied geändert: Ben"')}`, { token: A })).json;
+  check(roleLog.items.some((x) => x.changes?.some((c) => c.label === "Rolle" && c.to === "Inaktiv")), "role changes are logged");
 
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);

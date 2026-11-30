@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Checklist table like the team's spreadsheet: rows = players, columns = duty × round.
-	import { cellKey, columnStatus, columnsOf, indexChecks, isExcluded, rowsOf, type Column } from '../checklist';
+	import { ROLES, cellKey, columnStatus, columnsOf, indexChecks, isExcluded, roleOf, rowsOf, type Column } from '../checklist';
 	import { formatDate } from '../format';
 	import type { TeamData } from '../team-data';
 	import type { DutyType, Member } from '../types';
@@ -11,6 +11,7 @@
 		showAllRounds = false,
 		editable = false,
 		excludeMode = false,
+		pending = new Set<string>(),
 		onToggle,
 		onToggleExclude
 	}: {
@@ -19,6 +20,8 @@
 		showAllRounds?: boolean;
 		editable?: boolean;
 		excludeMode?: boolean;
+		/** Cells currently being saved (cellKey) – shown dimmed. */
+		pending?: Set<string>;
 		onToggle?: (member: Member, col: Column) => void;
 		onToggleExclude?: (member: Member, type: DutyType) => void;
 	} = $props();
@@ -34,9 +37,9 @@
 			.sort((a, b) => columns.findIndex((c) => c.type.id === a.type.id) - columns.findIndex((c) => c.type.id === b.type.id))
 	);
 	const firstOfType = (col: Column, i: number) => i === 0 || columns[i - 1].type.id !== col.type.id;
-	const roleById = $derived(new Map(data.roles.map((r) => [r.id, r])));
-	const roleIcons = (m: Member) =>
-		(m.roles ?? []).map((id) => roleById.get(id)).filter((r) => r !== undefined);
+	const multipleGroups = $derived(new Set(rows.map(roleOf)).size > 1);
+	const groupLabel = (m: Member) => ROLES.find((r) => r.id === roleOf(m))?.plural ?? '';
+	const startsGroup = (i: number) => multipleGroups && (i === 0 || roleOf(rows[i - 1]) !== roleOf(rows[i]));
 	const doneText = (c: { done_at: string; checked_by: string }) =>
 		`erledigt${c.done_at ? ' am ' + formatDate(c.done_at) : ''}${c.checked_by ? ' · abgehakt von ' + c.checked_by : ''}`;
 </script>
@@ -56,12 +59,12 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each rows as m (m.id)}
-				<tr class:me={m.id === me}>
-					<td class="name">
-						{m.name}
-						{#each roleIcons(m) as r (r.id)}<span class="role" title={r.name}>{r.icon || r.name}</span>{/each}
-					</td>
+			{#each rows as m, i (m.id)}
+				{#if startsGroup(i)}
+					<tr class="group"><td class="name" colspan="99">{groupLabel(m)}</td></tr>
+				{/if}
+				<tr class:me={m.id === me} class:inactive={roleOf(m) === 'inactive'}>
+					<td class="name" title={roleOf(m) === 'inactive' ? 'inaktiv' : undefined}>{m.name}</td>
 					{#if excludeMode}
 						{#each groups as g (g.type.id)}
 							{@const out = isExcluded(m, g.type.id)}
@@ -86,6 +89,7 @@
 									<button
 										class="box"
 										class:on={!!c}
+										class:pending={pending.has(cellKey(m.id, col.type.id, col.round))}
 										aria-pressed={!!c}
 										aria-label={`${m.name} – ${col.label}`}
 										title={c ? `${doneText(c)} – Klick zum Entfernen` : 'Als erledigt abhaken'}
@@ -164,9 +168,25 @@
 		z-index: 1;
 		min-width: 6.5rem;
 	}
-	.role {
-		margin-left: 0.3rem;
-		font-size: 0.85rem;
+	tr.group td {
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--muted);
+		background: var(--bg);
+		padding-top: 0.5rem;
+	}
+	/* Inactive: name in a lighter color, boxes dimmed (no opacity on the sticky name cell). */
+	tr.inactive td.name {
+		color: var(--muted);
+		opacity: 0.75;
+	}
+	tr.inactive .box {
+		opacity: 0.4;
+	}
+	.box.pending {
+		opacity: 0.5;
 	}
 	.sep {
 		border-left: 1px solid var(--line);
@@ -245,9 +265,6 @@
 		.box {
 			width: 1.45rem;
 			height: 1.45rem;
-		}
-		.role {
-			margin-left: 0.15rem;
 		}
 	}
 	.sr-only {

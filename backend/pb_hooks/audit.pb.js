@@ -17,7 +17,7 @@ onRecordCreateRequest(
     e.next();
     audit.write(e, "create", null, audit.snapshot(e.record));
   },
-  "duty_checks", "members", "duty_types", "events", "teams", "team_roles",
+  "duty_checks", "members", "duty_types", "events", "teams",
 );
 
 onRecordUpdateRequest(
@@ -27,7 +27,7 @@ onRecordUpdateRequest(
     e.next();
     audit.write(e, "update", before, audit.snapshot(e.record));
   },
-  "duty_checks", "members", "duty_types", "events", "teams", "team_roles",
+  "duty_checks", "members", "duty_types", "events", "teams",
 );
 
 onRecordDeleteRequest(
@@ -39,23 +39,16 @@ onRecordDeleteRequest(
     e.next();
     audit.save(e, prepared);
   },
-  "duty_checks", "members", "duty_types", "events", "teams", "team_roles",
+  "duty_checks", "members", "duty_types", "events", "teams",
 );
 
-// New teams (created in the dashboard) get the default duties and roles.
+// New teams (created in the dashboard) get the default duties.
 onRecordAfterCreateSuccess((e) => {
   const team = e.record;
   const defaults = {
     duty_types: [
       { name: "Leibchen", icon: "🎽", sort: 1, rounds: 1 },
       { name: "Trikots", icon: "👕", sort: 2, rounds: 1 },
-    ],
-    team_roles: [
-      { name: "Kapitän:in", icon: "©️", sort: 1 },
-      { name: "Torwart:in", icon: "🧤", sort: 2 },
-      { name: "Trainer:in", icon: "📋", sort: 3 },
-      { name: "Kassenwart:in", icon: "💶", sort: 4 },
-      { name: "Betreuer:in", icon: "🩹", sort: 5 },
     ],
   };
   for (const name of Object.keys(defaults)) {

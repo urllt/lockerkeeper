@@ -6,6 +6,7 @@
 	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
 	import { columnStatus, currentRound, indexChecks, rowsOf, roundCount } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
+	import NextUp from '#lib/components/NextUp.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
 
 	const key = $derived(page.params.key ?? '');
@@ -110,6 +111,8 @@
 	</div>
 
 	{#if tab === 'dienste'}
+		<NextUp {data} {me} />
+
 		<div class="row between" style="margin-bottom: .75rem">
 			<label class="row small">
 				Ich bin
@@ -126,17 +129,10 @@
 		<DutyMatrix {data} {me} {showAllRounds} />
 
 		<div class="stack" style="margin-top: 1rem">
-			{#each summary as s (s.type.id)}
-				<p class="small">
-					<strong>{s.type.icon} {s.type.name} – Runde {s.round}:</strong>
-					{#if s.open.length}
-						noch offen: {s.open.map((m) => m.name).join(', ')}
-					{:else}
-						alle erledigt ✓
-					{/if}
-				</p>
-			{/each}
-			<p class="muted small">Leeres Feld = macht bei diesem Dienst nicht mit. „Ich bin“ wird nur auf diesem Gerät gespeichert.</p>
+			<p class="muted small">
+				Leeres Feld = macht bei diesem Dienst nicht mit. Blasse Namen sind gerade inaktiv. „Ich bin“ wird nur auf diesem
+				Gerät gespeichert. Abhaken können nur Trainer:in und Kassenwart:in.
+			</p>
 			<div>
 				<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
 					Per WhatsApp teilen

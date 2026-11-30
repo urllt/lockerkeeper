@@ -3,13 +3,16 @@
 Who has washed the jerseys? A small duty checklist for a handball team, designed to grow
 into more team features later (attendance, fines, team cash …).
 
-- **Duty checklist** like the team's spreadsheet: rows = players, columns = duty × round
-  (*Leibchen 1, Leibchen 2, Trikots 1 …*). The coach ticks who has washed. Players can be
-  excluded from single duties (empty cell). No automatic suggestions.
+- **Duty checklist** like the team's spreadsheet: rows = members, columns = duty × round
+  (*Leibchen 1, Leibchen 2, Trikots 1 …*). Coach or treasurer tick who has washed (any number of
+  boxes in a row). Players can be excluded from single duties (empty cell). Above the table: a
+  numbered list of who is still open in the current round. No automatic suggestions.
+- **Member roles:** player, inactive (name shown faded, doesn't count) or coach/support staff.
+  Lists are sorted players → inactive → staff, each alphabetically.
 - **Players & parents** open a secret team link, no login needed: checklist (read-only) with
   "I am …" highlighting, upcoming events, calendar subscription, WhatsApp sharing.
 - **Coach & treasurer** log in (button top right, profile menu with their details) to tick boxes,
-  start new rounds, manage events, members, team roles and settings.
+  start new rounds, manage events, members, roles and settings.
 - **Change log** ("Protokoll"): every tick and every change, with who did it and when – written by
   the server, nobody can edit it. Ready for fines and team cash later.
 
@@ -40,7 +43,7 @@ Dockerfile, docker-compose.yml
 
 | Who | How | Can do |
 |-----|-----|--------|
-| Visitor | Link `https://…/t/<team-key>` | Read checklist, members (names, roles), events of that team |
+| Visitor | Link `https://…/t/<team-key>` | Read checklist (no ticking), member names, events of that team |
 | Staff (`users`, role `coach`/`treasurer`) | E-mail + password at `/admin` | Manage everything of **their own team**, read its change log, edit own profile |
 | Superuser | PocketBase dashboard `/_/` | Create teams & staff accounts, backups |
 
@@ -68,7 +71,8 @@ Create a superuser once (or use the link that's printed in terminal 1):
 .pocketbase/pocketbase superuser upsert admin@example.com 'choose-a-password' --dir=backend/pb_data --migrationsDir=backend/pb_migrations
 ```
 
-Optional – demo data (the team's spreadsheet: 12 players, 2 rounds each) and a staff login
+Optional – demo data (the team's spreadsheet: 12 players, 2 rounds each, plus one inactive
+player and two staff members) and a staff login
 `coach@example.com` / `coach-demo-123`:
 
 ```bash
@@ -162,7 +166,7 @@ No open router ports, works with changing IPs and DS-Lite/CGNAT, free HTTPS.
 ## Change log ("Protokoll")
 
 `backend/pb_hooks/audit.pb.js` writes an entry to `audit_log` for every create/update/delete
-made through the API (ticks, members, events, duties, roles, team settings): who, when, a
+made through the API (ticks, members and their roles, events, duties, team settings): who, when, a
 readable summary and the changed fields (before → after). Staff can read their team's log
 under *Protokoll* and filter by area, person or text. Nobody can edit or delete entries via the
 API. To log a new collection (e.g. `fines`, `transactions`), add its name to the three hook
