@@ -32,3 +32,15 @@ export async function act(fn: () => Promise<unknown>) {
 	}
 	await reload();
 }
+
+/** Runs an action without a full reload (the caller updates `admin.data` itself). */
+export async function quick<T>(fn: () => Promise<T>): Promise<T | undefined> {
+	try {
+		const result = await fn();
+		admin.error = '';
+		return result;
+	} catch (e) {
+		admin.error = errorMessage(e);
+		await reload();
+	}
+}

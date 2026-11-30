@@ -40,23 +40,80 @@ if (!existing.items.length) {
     email: COACH_EMAIL,
     password: COACH_PASSWORD,
     passwordConfirm: COACH_PASSWORD,
-    name: "Coach",
+    name: "Coach Demo",
     role: "coach",
     team: team.id,
     verified: true,
   });
 }
 
-const create = (col, body) => api("POST", `/api/collections/${col}/records`, admin, { team: team.id, ...body });
+// Everything below is done as the coach, so the change log ("Protokoll") shows real entries.
+const coach = (await api("POST", "/api/collections/users/auth-with-password", null, {
+  identity: COACH_EMAIL,
+  password: COACH_PASSWORD,
+})).token;
+const create = (col, body) => api("POST", `/api/collections/${col}/records`, coach, { team: team.id, ...body });
+const filter = (f) => encodeURIComponent(f);
 
-const names = ["Anna", "Ben", "Carla", "David", "Emil", "Finja", "Greta", "Hannes", "Ida", "Jonas"];
-for (const name of names) await create("members", { name, active: name !== "Jonas" });
+const existingMembers = await api("GET", `/api/collections/members/records?perPage=1&filter=${filter(`team="${team.id}"`)}`, admin);
+if (existingMembers.totalItems > 0) {
+  console.log(`Team "${team.name}" already has members – nothing seeded.`);
+  console.log(`Public link: ${BASE}/t/${team.public_key}`);
+  console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+  process.exit(0);
+}
 
+// Duty types (created by the migrations): two rounds each.
+const types = (await api("GET", `/api/collections/duty_types/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
+const typeId = (name) => types.find((t) => t.name === name)?.id;
+for (const t of types) await api("PATCH", `/api/collections/duty_types/records/${t.id}`, coach, { rounds: 2 });
+const roles = (await api("GET", `/api/collections/team_roles/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
+const roleId = (name) => roles.find((r) => r.name === name)?.id;
+const roleOf = { Alex: "Kapitän:in", Obi: "Torwart:in", Henry: "Torwart:in" };
+const L = typeId("Leibchen");
+const T = typeId("Trikots");
+
+// Same list as the team's spreadsheet. x = excluded from Trikots.
+//            name        excluded   Leibchen 1/2   Trikots 1/2
+const sheet = [
+  ["Aaron",    true,  [1],   []],
+  ["Benni",    true,  [],    []],
+  ["Marc",     true,  [1],   []],
+  ["Samu",     false, [],    [1]],
+  ["Alex",     false, [1],   [1, 2]],
+  ["Felix",    false, [1],   [1, 2]],
+  ["Henry",    false, [],    [1, 2]],
+  ["Jonathan", false, [1],   [1, 2]],
+  ["Julius",   false, [],    [1]],
+  ["Linus",    false, [],    [1, 2]],
+  ["Luis",     false, [],    [1]],
+  ["Obi",      false, [],    [1, 2]],
+];
+let checks = 0;
+for (const [i, [name, excluded, leibchen, trikots]] of sheet.entries()) {
+  const m = await create("members", {
+    name,
+    active: true,
+    sort: i + 1,
+    excluded_duty_types: excluded && T ? [T] : [],
+    roles: roleOf[name] && roleId(roleOf[name]) ? [roleId(roleOf[name])] : [],
+  });
+  for (const [type, rounds] of [[L, leibchen], [T, trikots]]) {
+    for (const round of rounds) {
+      if (!type) continue;
+      const done = new Date(Date.now() - (30 - round * 10 - i) * 86400000).toISOString().replace("T", " ");
+      await create("duty_checks", { member: m.id, duty_type: type, round, done_at: done });
+      checks++;
+    }
+  }
+}
+
+// A few games.
 const opponents = ["TV Musterstadt", "HSG Beispieltal", "SG Nordufer", "TSV Bergheim", "HC Rotwald", "SV Lindenhof"];
 const nextSaturday = new Date();
 nextSaturday.setDate(nextSaturday.getDate() + ((6 - nextSaturday.getDay() + 7) % 7 || 7));
 nextSaturday.setHours(18, 0, 0, 0);
-for (let i = -3; i < 9; i++) {
+for (let i = -2; i < 6; i++) {
   const d = new Date(nextSaturday);
   d.setDate(d.getDate() + i * 7);
   const home = i % 2 === 0;
@@ -69,18 +126,6 @@ for (let i = -3; i < 9; i++) {
   });
 }
 
-// Log in as the coach and let the rotation fill everything (past + future).
-const coach = (await api("POST", "/api/collections/users/auth-with-password", null, {
-  identity: COACH_EMAIL,
-  password: COACH_PASSWORD,
-})).token;
-const from = new Date(nextSaturday.getTime() - 30 * 86400000).toISOString();
-const rot = await api("POST", "/api/team-duty/rotation", coach, { from, to: new Date(nextSaturday.getTime() + 70 * 86400000).toISOString() });
-
-// Mark past duties as done.
-const past = await api("GET", `/api/collections/duties/records?perPage=200&filter=${encodeURIComponent(`event.start < "${new Date().toISOString().replace("T", " ")}"`)}`, admin);
-for (const d of past.items) await api("PATCH", `/api/collections/duties/records/${d.id}`, admin, { status: "done" });
-
-console.log(`Seeded team "${team.name}" with ${names.length} members, 12 games and ${rot.created} duties.`);
+console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks and 8 games.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);
 console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);

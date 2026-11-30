@@ -13,8 +13,8 @@
 	}
 </script>
 
-<h1>👕 Team-Dienste</h1>
-<p class="muted">Wer wäscht als Nächstes die Trikots? Hier siehst du es.</p>
+<h1>🤾 Team-Dienste</h1>
+<p class="muted">Wer hat schon gewaschen? Die Dienstliste deines Teams.</p>
 
 {#if last}
 	<div class="card">
@@ -30,7 +30,3 @@
 		<button class="primary" type="submit">Öffnen</button>
 	</div>
 </form>
-
-<footer class="small">
-	<a href={resolve('/admin')}>Login für Trainer &amp; Kassenwart</a>
-</footer>

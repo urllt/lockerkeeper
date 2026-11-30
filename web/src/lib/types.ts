@@ -13,6 +13,18 @@ export interface Member extends BaseRecord {
 	team: string;
 	name: string;
 	active: boolean;
+	sort: number;
+	/** Duty types this member doesn't take part in (empty cells in the checklist). */
+	excluded_duty_types: string[];
+	/** Team functions (captain, goalkeeper, …). */
+	roles: string[];
+}
+
+export interface TeamRole extends BaseRecord {
+	team: string;
+	name: string;
+	icon: string;
+	sort: number;
 }
 
 export interface DutyType extends BaseRecord {
@@ -20,6 +32,8 @@ export interface DutyType extends BaseRecord {
 	name: string;
 	icon: string;
 	sort: number;
+	/** Number of rounds (columns) in the checklist. */
+	rounds: number;
 }
 
 export type EventKind = 'game' | 'training' | 'other';
@@ -33,15 +47,38 @@ export interface TeamEvent extends BaseRecord {
 	home: boolean;
 }
 
-export type DutyStatus = 'planned' | 'done';
-
-export interface Duty extends BaseRecord {
+/** One ticked box in the checklist: member did duty X in round N. */
+export interface DutyCheck extends BaseRecord {
 	team: string;
-	event: string;
 	duty_type: string;
 	member: string;
-	status: DutyStatus;
+	round: number;
+	done_at: string;
 	note: string;
+	/** Name of the staff member who ticked it (set by the server). */
+	checked_by: string;
+}
+
+export interface AuditChange {
+	field: string;
+	label: string;
+	from: string;
+	to: string;
+}
+
+/** Entry of the change log ("Protokoll"), written by the server only. */
+export interface AuditEntry {
+	id: string;
+	created: string;
+	team: string;
+	actor: string;
+	actor_name: string;
+	actor_role: string;
+	action: 'create' | 'update' | 'delete';
+	collection: string;
+	record_id: string;
+	summary: string;
+	changes: AuditChange[] | null;
 }
 
 export interface StaffUser extends BaseRecord {
@@ -49,10 +86,7 @@ export interface StaffUser extends BaseRecord {
 	name: string;
 	role: 'coach' | 'treasurer';
 	team: string;
-}
-
-export interface PlannedDuty {
-	event: string;
-	duty_type: string;
-	member: string;
+	avatar: string;
+	verified: boolean;
+	expand?: { team?: Team };
 }

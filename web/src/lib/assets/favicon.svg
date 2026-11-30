@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="52">👕</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Handball: ball with the typical curved panel seams -->
+  <circle cx="32" cy="32" r="29" fill="#f5b82e" stroke="#1c2430" stroke-width="3.5"/>
+  <g fill="none" stroke="#1c2430" stroke-width="3" stroke-linecap="round">
+    <path d="M32 3.5c-7 8-9 18-4 28.5s3.5 21-4 28.5"/>
+    <path d="M4.5 27c9-3.5 18.5-2.5 23.5 4.5s15 9 31 3.5"/>
+    <path d="M13 10c7 2.5 11 9.5 13 15"/>
+    <path d="M51 54c-7-2.5-11-9.5-13-15"/>
+  </g>
+</svg>

@@ -41,7 +41,7 @@ body {
 }
 
 main {
-	max-width: 760px;
+	max-width: 1000px;
 	margin: 0 auto;
 	padding: 1rem 1rem 4rem;
 }
@@ -159,3 +159,35 @@ nav.tabs a.active { color: var(--text); border-bottom-color: var(--accent); }
 details > summary { cursor: pointer; font-weight: 600; margin: 1.5rem 0 0.75rem; }
 
 footer { margin-top: 3rem; text-align: center; }
+
+/* Segmented tabs (public page) */
+.segmented {
+	display: inline-flex;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 3px;
+	background: var(--card);
+	margin: 0.75rem 0 1rem;
+}
+.segmented button {
+	border: none;
+	background: transparent;
+	padding: 0.45rem 1.1rem;
+	border-radius: 7px;
+	color: var(--muted);
+}
+.segmented button.active {
+	background: var(--accent);
+	color: #fff;
+}
+nav.tabs a.public-link { margin-left: auto; font-size: 0.875rem; }
+textarea.input {
+	font: inherit;
+	padding: 0.5rem;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	color: var(--text);
+	width: 100%;
+}
+.nowrap { white-space: nowrap; }

@@ -1,9 +1,9 @@
 {
   "name": "team-duty",
   "private": true,
-  "description": "Who washes the jerseys next? Duty planner for sports teams.",
+  "description": "Duty checklist for sports teams: who has washed the jerseys?",
   "scripts": {
-    "test": "node --test backend/tests/*.test.mjs",
+    "test": "node --test backend/tests/*.test.mjs web/src/lib/*.test.ts",
     "test:e2e": "node scripts/smoke-test.mjs",
     "seed": "node scripts/seed-demo.mjs",
     "backend": "./scripts/dev-backend.sh",
