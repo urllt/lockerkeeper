@@ -269,8 +269,40 @@ try {
   check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "player" } })).status >= 400, "a coach can't change their own permission");
   check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move accounts to another team");
   check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400, "a coach can't change someone's e-mail");
-  const promote = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { role: "treasurer" } });
-  check(promote.status === 200 && promote.json.role === "treasurer", "a coach can make someone treasurer");
+  // Permissions follow the member roles.
+  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { role: "treasurer" } })).status >= 400, "nobody sets a permission directly");
+  await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: A, body: { roles: ["player", "treasurer"] } });
+  const afterRole = (await api("GET", `/api/collections/users/records/${pending.id}`, { token: A })).json;
+  check(afterRole.role === "treasurer", "ticking Kassenwart for a member makes the linked account treasurer");
+  await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: A, body: { roles: ["player"] } });
+  check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: A })).json.role === "player", "removing the role takes the permission away again");
+
+  // A coach can't lock themselves out.
+  // ms[1] (Ben) has no Trainer role: linking the coach to it adds the role automatically.
+  const selfLink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[1].id } });
+  const benRoles = (await api("GET", `/api/collections/members/records/${ms[1].id}`, { token: A })).json.roles;
+  check(selfLink.status === 200 && selfLink.json.role === "coach" && benRoles.includes("coach") && benRoles.includes("player"),
+    "a coach can link themselves to any name – it gets the Trainer role, other roles stay");
+  const ownRow = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { roles: [...benRoles, "staff"] } });
+  check(ownRow.status === 200, "a coach can change other roles in their own row");
+  const relink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[0].id } });
+  check(relink.status === 200 && relink.json.role === "coach", "a coach can move their link to another name");
+  const selfDemote = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: ["staff"] } });
+  check(selfDemote.status === 400, "a coach can't remove their own Trainer role");
+  check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: "" } })).status === 400, "a coach can't unlink themselves (would lose the coach rights)");
+
+  // The treasurer can't change members or team settings – only exemptions, rounds and the team fund.
+  const T = treasurer.token;
+  check((await mk(T, "members", { team: teamA.id, name: "New", roles: ["player"] })).status >= 400, "the treasurer can't add members");
+  check((await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: T, body: { name: "Renamed" } })).status === 404, "the treasurer can't rename members");
+  check((await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: T, body: { roles: ["coach"] } })).status === 404, "the treasurer can't change roles");
+  check((await api("DELETE", `/api/collections/members/records/${ms[1].id}`, { token: T })).status === 404, "the treasurer can't delete members");
+  check((await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: T, body: { excluded_contributions: [contrib.json.id] } })).status === 200, "the treasurer can exempt members from contributions");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { name: "Hacked" } })).status === 404, "the treasurer can't change team settings");
+  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { name: "X" } })).status === 404, "the treasurer can't rename duties");
+  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { rounds: 3 } })).status === 200, "the treasurer can add rounds");
+  check((await mk(T, "duty_types", { team: teamA.id, name: "Neu", sort: 9 })).status >= 400, "the treasurer can't create duties");
+  check((await mk(T, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income", description: "Kasse ok" })).status === 200, "the treasurer still manages the team fund");
   const accLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "users"')}`, { token: A })).json;
   check(accLog.items.some((x) => x.summary.startsWith("Kontoanfrage: Carl")) && accLog.items.some((x) => x.summary === "Konto freigegeben: Carl"),
     "registration and approval appear in the change log");

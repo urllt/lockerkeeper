@@ -100,7 +100,7 @@
 	<p class="muted small" style="margin-top: .75rem">
 		{#if isStaff()}
 			Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den
-			Haken. Inaktive (blass) zählen nicht mit. Rollen verteilst du im Tab „Mitglieder“.
+			Haken. Inaktive (blass) zählen nicht mit. Rollen verteilt der Trainer im Tab „Mitglieder“.
 		{:else}
 			Deine Zeile ist hervorgehoben. Abhaken können nur Trainer und Kassenwart. Inaktive (blass) zählen nicht mit.
 		{/if}

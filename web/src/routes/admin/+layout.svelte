@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { auth, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
+	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { errorMessage } from '#lib/pb.ts';
 	import type { LayoutProps } from './$types';
@@ -77,16 +77,19 @@
 	const tabs = $derived([
 		{ href: resolve('/admin'), label: 'Dienste' },
 		{ href: resolve('/admin/events'), label: 'Termine' },
-		...(isStaff() ? [{ href: resolve('/admin/members'), label: 'Mitglieder' }] : []),
+		{ href: resolve('/admin/members'), label: 'Mitglieder' },
 		{ href: resolve('/admin/kasse'), label: 'Kasse' },
 		...(isStaff() ? [{ href: resolve('/admin/log'), label: 'Protokoll' }] : []),
-		...(isStaff() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen' }] : [])
+		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen' }] : [])
 	]);
 	const isActive = (href: string) =>
 		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(href);
 	const publicLink = $derived(admin.data ? resolve('/t/[key]', { key: admin.data.team.public_key }) : '');
-	// Pages only for coach / treasurer.
-	const staffOnly = $derived(['/admin/members', '/admin/log', '/admin/settings'].some((p) => page.url.pathname.startsWith(p)));
+	// Change log: coach + treasurer. Team settings: coach only.
+	const forbidden = $derived(
+		(page.url.pathname.startsWith('/admin/log') && !isStaff()) ||
+			(page.url.pathname.startsWith('/admin/settings') && !isCoach())
+	);
 </script>
 
 {#if !auth.user}
@@ -140,8 +143,8 @@
 
 	{#if admin.error}<p class="error">⚠️ {admin.error}</p>{/if}
 
-	{#if staffOnly && !isStaff()}
-		<p class="notice">Dieser Bereich ist nur für Trainer und Kassenwarte.</p>
+	{#if forbidden}
+		<p class="notice">Dieser Bereich ist nur für Trainer{page.url.pathname.startsWith('/admin/log') ? ' und Kassenwarte' : ''}.</p>
 	{:else if admin.data}
 		{@render children()}
 	{:else if admin.loading}

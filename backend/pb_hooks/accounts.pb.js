@@ -22,6 +22,64 @@ onRecordCreate((e) => {
   e.next();
 }, "users");
 
+// Account permission follows the linked member's roles (set on approval or when the link changes).
+onRecordUpdateRequest((e) => {
+  const acc = require(`${__hooks}/lib/accounts.js`);
+  const body = e.requestInfo().body || {};
+  const superuserSetsRole = e.hasSuperuserAuth() && body.role !== undefined;
+  if (!superuserSetsRole && (body.member !== undefined || body.status !== undefined)) {
+    const memberId = e.record.getString("member");
+    if (memberId || body.member !== undefined) {
+      let permission = acc.permissionForMember(e.app, memberId);
+      const original = e.record.original();
+      // A coach linking themselves to a name: that person gets the Trainer role, so the
+      // coach stays admin and is part of the team list at the same time.
+      if (memberId && e.auth && e.auth.id === e.record.id && original.getString("role") === "coach" && permission !== "coach") {
+        const m = e.app.findRecordById("members", memberId);
+        m.set("roles", [...m.getStringSlice("roles"), "coach"]);
+        e.app.save(m);
+        permission = "coach";
+      }
+      acc.guardSelf(e, original, permission);
+      e.record.set("role", permission);
+    }
+  }
+  e.next();
+}, "users");
+
+// Changing a member's roles updates the linked account's permission.
+onRecordUpdateRequest((e) => {
+  const acc = require(`${__hooks}/lib/accounts.js`);
+  const body = e.requestInfo().body || {};
+  if (body.roles === undefined) return e.next();
+  const permission = acc.permissionFromRoles(e.record.getStringSlice("roles"));
+  const linked = e.app.findRecordsByFilter("users", "member = {:m}", "", 0, 0, { m: e.record.id });
+  for (const u of linked) acc.guardSelf(e, u, permission);
+  e.next();
+  for (const u of linked) {
+    if (u.getString("role") !== permission) {
+      u.set("role", permission);
+      e.app.save(u);
+    }
+  }
+}, "members");
+
+// Deleting a member: a linked account loses its rights (becomes a player without a name).
+onRecordDeleteRequest((e) => {
+  const acc = require(`${__hooks}/lib/accounts.js`);
+  const linked = e.app.findRecordsByFilter("users", "member = {:m}", "", 0, 0, { m: e.record.id });
+  for (const u of linked) acc.guardSelf(e, u, "player");
+  e.next();
+  for (const u of linked) {
+    try {
+      const fresh = e.app.findRecordById("users", u.id);
+      fresh.set("role", "player");
+      fresh.set("member", "");
+      e.app.save(fresh);
+    } catch (_) {}
+  }
+}, "members");
+
 /** GET /api/team-duty/invite/{key} – team name + names to pick from when registering. */
 routerAdd("GET", "/api/team-duty/invite/{key}", (e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);

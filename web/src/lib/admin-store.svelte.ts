@@ -14,7 +14,6 @@ export async function reload() {
 	admin.loading = true;
 	try {
 		admin.data = await loadTeamData({ teamId: auth.user.team });
-		admin.error = '';
 	} catch (e) {
 		admin.error = errorMessage(e);
 	} finally {
@@ -22,11 +21,11 @@ export async function reload() {
 	}
 }
 
-/** Runs an action, shows errors, reloads data afterwards. */
+/** Runs an action, shows errors (until the next action), reloads data afterwards. */
 export async function act(fn: () => Promise<unknown>) {
+	admin.error = '';
 	try {
 		await fn();
-		admin.error = '';
 	} catch (e) {
 		admin.error = errorMessage(e);
 	}

@@ -1,6 +1,7 @@
 // Login accounts of the team – only loaded for coaches (the server only allows coaches to list them).
 import { errorMessage, pb } from './pb';
 import { reload } from './admin-store.svelte';
+import { auth } from './auth.svelte';
 import type { StaffUser } from './types';
 
 export const accounts = $state<{ list: StaffUser[]; inviteKey: string; error: string; loaded: boolean }>({
@@ -34,7 +35,11 @@ async function run(fn: () => Promise<unknown>) {
 }
 
 export const updateAccount = (a: StaffUser, body: Record<string, unknown>) =>
-	run(() => pb.collection('users').update(a.id, body));
+	run(async () => {
+		await pb.collection('users').update(a.id, body);
+		// Own account changed (e.g. linked to a name): refresh the session data.
+		if (a.id === auth.user?.id) await pb.collection('users').authRefresh({ expand: 'team' });
+	});
 
 export const deleteAccount = (a: StaffUser) => run(() => pb.collection('users').delete(a.id));
 

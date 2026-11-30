@@ -27,4 +27,30 @@ function logEntry(app, data) {
   }
 }
 
-module.exports = { teamByInvite, requireCoachTeam, logEntry };
+/** Login permission from the member roles: Trainer → coach, Kassenwart → treasurer, else player. */
+function permissionFromRoles(roles) {
+  const list = roles || [];
+  if (list.indexOf("coach") >= 0) return "coach";
+  if (list.indexOf("treasurer") >= 0) return "treasurer";
+  return "player";
+}
+
+function permissionForMember(app, memberId) {
+  if (!memberId) return "player";
+  try {
+    return permissionFromRoles(app.findRecordById("members", memberId).getStringSlice("roles"));
+  } catch (_) {
+    return "player";
+  }
+}
+
+/** A coach can't take away their own coach rights (would lock them out). */
+function guardSelf(e, user, newPermission) {
+  if (e.auth && e.auth.id === user.id && user.getString("role") === "coach" && newPermission !== "coach") {
+    throw new BadRequestError(
+      "Du kannst dir die Trainer-Rechte nicht selbst entziehen. Das muss ein anderer Trainer machen.",
+    );
+  }
+}
+
+module.exports = { teamByInvite, requireCoachTeam, logEntry, permissionFromRoles, permissionForMember, guardSelf };

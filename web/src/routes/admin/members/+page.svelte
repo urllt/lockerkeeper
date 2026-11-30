@@ -5,7 +5,7 @@
 	import { accounts, deleteAccount, loadAccounts, updateAccount } from '#lib/accounts-store.svelte.ts';
 	import Accounts from '#lib/components/Accounts.svelte';
 	import { GROUPS, ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
-	import type { Member, MemberRole, Permission, StaffUser } from '#lib/types.ts';
+	import type { Member, MemberRole, StaffUser } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	// Players, then inactive, then coaches / support staff / treasurer – each alphabetically.
@@ -23,12 +23,8 @@
 	const accountOf = $derived(new Map(approved.filter((a) => a.member).map((a) => [a.member, a])));
 	const unlinked = $derived(approved.filter((a) => !a.member || !data.members.some((m) => m.id === a.member)));
 	const linkedMembers = $derived(new Set(accounts.list.map((a) => a.member).filter(Boolean)));
-	const columns = $derived(ROLES.length + 2 + (isCoach() ? 1 : 0));
+	const columns = $derived(ROLES.length + 2);
 
-	function unlink(a: StaffUser) {
-		if (!confirm(`Zugang von ${a.email} vom Namen lösen? Der Zugang bleibt bestehen und erscheint unten bei „Ohne Namen“.`)) return;
-		updateAccount(a, { member: '' });
-	}
 	function removeAccess(a: StaffUser) {
 		if (!confirm(`Zugang von ${a.name || a.email} löschen? Die Person kann sich dann nicht mehr anmelden. Der Name in der Liste bleibt.`)) return;
 		deleteAccount(a);
@@ -53,11 +49,16 @@
 		if (name && name !== m.name) act(() => pb.collection('members').update(m.id, { name }));
 	}
 
-	/** Roles: any combination per member – only the coach changes them. */
-	function toggleRole(m: Member, role: MemberRole) {
+	/** Roles: any combination per member – only the coach changes them. The linked login's
+	 * permission follows on the server, so the account list is reloaded afterwards. */
+	async function toggleRole(m: Member, role: MemberRole, box: HTMLInputElement) {
 		const current = rolesOf(m);
 		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
-		act(() => pb.collection('members').update(m.id, { roles: next }));
+		await act(() => pb.collection('members').update(m.id, { roles: next }));
+		// If the server refused (e.g. own Trainer role), show the real state again.
+		const fresh = data.members.find((x) => x.id === m.id);
+		box.checked = fresh ? rolesOf(fresh).includes(role) : box.checked;
+		if (isCoach()) loadAccounts();
 	}
 
 	function remove(m: Member) {
@@ -66,24 +67,15 @@
 	}
 </script>
 
-{#snippet access(a: StaffUser)}
-	{@const self = a.id === auth.user?.id}
-	<div class="access">
-		<span class="mail" title={a.email}>{a.email}</span>
-		{#if self}
-			<span class="small">{roleLabel[a.role]} (du)</span>
-		{:else}
-			<select value={a.role} onchange={(e) => updateAccount(a, { role: e.currentTarget.value as Permission })} aria-label={`Berechtigung von ${a.name || a.email}`}>
-				<option value="player">{roleLabel.player}</option>
-				<option value="treasurer">{roleLabel.treasurer}</option>
-				<option value="coach">{roleLabel.coach}</option>
-			</select>
-			<span class="actions">
-				{#if a.member}<button class="link small" onclick={() => unlink(a)}>lösen</button>{/if}
-				<button class="link small danger-link" onclick={() => removeAccess(a)}>Zugang löschen</button>
-			</span>
-		{/if}
-	</div>
+{#snippet keyBadge(a: StaffUser)}
+	<button
+		class="key"
+		title={`Login: ${a.email} · Berechtigung: ${roleLabel[a.role]}${a.id === auth.user?.id ? ' (du)' : ' – klicken, um den Zugang zu löschen'}`}
+		onclick={() => a.id !== auth.user?.id && removeAccess(a)}
+		aria-label={`Zugang von ${a.name || a.email}`}
+	>
+		🔑 <span>{roleLabel[a.role]}</span>
+	</button>
 {/snippet}
 
 {#if isCoach()}
@@ -91,6 +83,7 @@
 {/if}
 
 <h2>Mitglieder</h2>
+{#if isCoach()}
 <form class="card stack" onsubmit={add}>
 	<h3>Mitglieder hinzufügen</h3>
 	<textarea class="input" rows="3" bind:value={names} placeholder="Namen, einer pro Zeile oder mit Komma getrennt"></textarea>
@@ -103,6 +96,7 @@
 	<div><button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button></div>
 	<p class="muted small">Datenschutz: Die Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
+{/if}
 
 {#if groups.length || unlinked.length}
 	<div class="card" style="overflow-x: auto">
@@ -111,7 +105,6 @@
 				<tr>
 					<th>Name</th>
 					{#each ROLES as r (r.id)}<th>{r.label}</th>{/each}
-					{#if isCoach()}<th class="left">Zugang</th>{/if}
 					<th></th>
 				</tr>
 			</thead>
@@ -124,23 +117,27 @@
 						{@const a = accountOf.get(m.id)}
 						<tr class:inactive={g.id === 'inactive'}>
 							<td class="name">
-								<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
+								{#if isCoach()}
+									<div class="row" style="flex-wrap: nowrap">
+										<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
+										{#if a}{@render keyBadge(a)}{/if}
+									</div>
+								{:else}
+									<span class="plain">{m.name}</span>
+								{/if}
 							</td>
 							{#each ROLES as r (r.id)}
 								<td>
-									<input
-										type="checkbox"
-										checked={rolesOf(m).includes(r.id)}
-										disabled={!isCoach()}
-										onchange={() => toggleRole(m, r.id)}
-										aria-label={`${m.name}: ${r.label}`}
-									/>
+									{#if isCoach()}
+										<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={(e) => toggleRole(m, r.id, e.currentTarget)}
+											aria-label={`${m.name}: ${r.label}`} />
+									{:else}
+										<span class="tick" class:on={rolesOf(m).includes(r.id)} role="img"
+											aria-label={`${r.label}: ${rolesOf(m).includes(r.id) ? 'ja' : 'nein'}`}>{#if rolesOf(m).includes(r.id)}✓{/if}</span>
+									{/if}
 								</td>
 							{/each}
-							{#if isCoach()}
-								<td class="left">{#if a}{@render access(a)}{:else}<span class="muted small">kein Zugang</span>{/if}</td>
-							{/if}
-							<td><button class="small danger" onclick={() => remove(m)} title="Mitglied löschen">✕</button></td>
+							<td>{#if isCoach()}<button class="small danger" onclick={() => remove(m)} title="Mitglied löschen">✕</button>{/if}</td>
 						</tr>
 					{/each}
 				{/each}
@@ -150,21 +147,18 @@
 						<td colspan={columns}>Zugänge ohne Namen in der Liste <span class="count">({unlinked.length})</span></td>
 					</tr>
 					{#each unlinked as a (a.id)}
+						{@const self = a.id === auth.user?.id}
 						<tr>
 							<td class="name">
-								{#if a.id === auth.user?.id}
-									<span>{a.name || '–'}</span>
-								{:else}
-									<select value="" onchange={(e) => updateAccount(a, { member: e.currentTarget.value })} aria-label={`Namen für ${a.name || a.email} wählen`}>
-										<option value="">{a.name || a.email} – mit Namen verknüpfen …</option>
+								<select value="" onchange={(e) => updateAccount(a, { member: e.currentTarget.value })}
+										aria-label={self ? 'Mich mit meinem Namen verknüpfen' : `Namen für ${a.name || a.email} wählen`}>
+										<option value="">{self ? `${a.name || 'Ich'} – mich mit meinem Namen verknüpfen …` : `${a.name || a.email} – mit Namen verknüpfen …`}</option>
 										{#each rowsOf(data.members) as m (m.id)}
 											<option value={m.id} disabled={linkedMembers.has(m.id)}>{m.name}</option>
 										{/each}
 									</select>
-								{/if}
 							</td>
-							<td colspan={ROLES.length}></td>
-							<td class="left">{@render access(a)}</td>
+							<td colspan={ROLES.length} class="left">{@render keyBadge(a)} <span class="muted small">{a.email}</span></td>
 							<td></td>
 						</tr>
 					{/each}
@@ -177,13 +171,11 @@
 {/if}
 
 <p class="muted small">
-	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' (ändern kann sie nur der Trainer)'}. <strong>Inaktiv</strong> =
+	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' – ändern kann sie nur der Trainer'}. <strong>Inaktiv</strong> =
 	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler.
-	{#if isCoach()}
-		<br /><strong>Zugang</strong> = Login für die App. <strong>Spieler</strong> sehen Dienste, Termine und die ganze Kasse,
-		können aber nichts ändern. <strong>Kassenwart</strong> und <strong>Trainer</strong> können alles bearbeiten; nur
-		Trainer verwalten Zugänge. Deine eigene Berechtigung kann nur ein anderer Trainer ändern.
-	{/if}
+	<br />Die Rollen bestimmen auch, was jemand in der App darf: <strong>Trainer</strong> verwalten alles,
+	<strong>Kassenwart</strong> bearbeitet Dienste, Termine und Kasse, alle anderen können alles sehen, aber nichts ändern.
+	{#if isCoach()}🔑 = hat einen Login (antippen, um ihn zu löschen).{/if}
 </p>
 
 <style>
@@ -196,33 +188,27 @@
 		width: 100%;
 		min-width: 8rem;
 	}
+	.members td.name .row input {
+		flex: 1;
+	}
 	.members .left {
 		text-align: left;
 	}
-	.access {
-		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
-		min-width: 11rem;
-	}
-	.access .mail {
-		font-size: 0.8rem;
+	.key {
+		flex: none;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		padding: 0.15rem 0.55rem;
+		font-size: 0.75rem;
 		color: var(--muted);
-		max-width: 14rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		background: transparent;
 	}
-	.access select {
-		padding: 0.25rem 0.4rem;
-		font-size: 0.875rem;
+	.plain {
+		display: inline-block;
+		padding: 0.45rem 0;
 	}
-	.access .actions {
-		display: flex;
-		gap: 0.6rem;
-	}
-	.danger-link {
-		color: var(--danger) !important;
+	tr.inactive .plain {
+		color: var(--muted);
 	}
 	tr.group td {
 		font-size: 0.75rem;

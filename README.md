@@ -55,9 +55,15 @@ Dockerfile, docker-compose.yml
 | Who | How | Can do |
 |-----|-----|--------|
 | Visitor | Link `https://…/t/<team-key>` | Read checklist (no ticking), member names, events of that team |
-| Player account (`users`, role `player`) | Registered via invite link, approved by a coach | Read duties, events and the **whole team fund**; own profile; delete own account |
-| Treasurer / coach (`role` `treasurer` / `coach`) | Same login | Change everything of **their own team** incl. the team fund; read the change log |
-| Coach only | | Approve accounts, set permissions, invite link, member roles |
+| Player account | Registered via invite link, approved by a coach | Read duties, events, members with roles and the **whole team fund**; own profile; delete own account |
+| Treasurer (member role *Kassenwart*) | Same login | + tick duties, rounds, exemptions, events, team fund, change log – **not** members or team settings |
+| Coach (member role *Trainer*) | Same login | Everything of the own team: members, roles, accounts, invite link, settings – like an admin, while being part of the team list |
+
+The login permission follows the **roles in the member list**: tick *Trainer* → the linked login
+becomes coach, *Kassenwart* → treasurer, otherwise player. The server sets it (nobody can set a
+permission directly), and a coach can't take away their own Trainer role (no lock-out). A coach
+links their own login to their name in *Mitglieder* → "Zugänge ohne Namen in der Liste"; that
+name gets the Trainer role automatically.
 | Superuser | PocketBase dashboard `/_/` | Create teams & staff accounts, backups |
 
 The key is sent as the `X-Team-Key` header and checked by PocketBase **access rules in the
@@ -192,8 +198,9 @@ Security measures (all enforced on the server, see `backend/pb_migrations/176500
 and `backend/pb_hooks/accounts.pb.js`; `npm run test:e2e` checks them):
 
 - Only **approved** accounts get any data; pending accounts can't log in at all.
-- Nobody can change their own permission, team or name link; a coach can't change their own
-  permission, other people's e-mail or password, or move accounts to another team.
+- Permissions follow the member roles and are set by the server only; nobody can raise their own
+  permission. A coach can't remove their own Trainer role, change other people's e-mail or
+  password, or move accounts to another team. The treasurer can't change members or settings.
 - Registration doesn't reveal whether an e-mail is already registered.
 - Rate limits on login, code requests and registration. Behind Cloudflare the real visitor IP
   (`CF-Connecting-IP`) is used. If you expose the app **without** Cloudflare, remove that header
