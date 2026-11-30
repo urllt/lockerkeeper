@@ -88,9 +88,13 @@ export interface StaffUser extends BaseRecord {
 
 // ---- Team fund ("Kasse") – only coach and treasurer logins can read or change it ----
 
+export type PenaltyKind = 'money' | 'other';
+
+/** Entry of the fines catalogue. Non-monetary fines ("other") have amount 0. */
 export interface PenaltyType extends BaseRecord {
 	team: string;
 	name: string;
+	kind: PenaltyKind | '';
 	amount: number;
 }
 
@@ -99,9 +103,12 @@ export interface Penalty extends BaseRecord {
 	member: string;
 	penalty_type: string;
 	title: string;
+	/** 0 = non-monetary fine (marked done instead of paid) */
 	amount: number;
 	date: string;
 	note: string;
+	/** When a non-monetary fine was done. */
+	done_at: string;
 }
 
 export interface Contribution extends BaseRecord {

@@ -148,7 +148,7 @@ try {
   check(roleLog.items.some((x) => x.changes?.some((c) => c.label === "Rollen" && c.to === "Spieler, Kassenwart, Inaktiv")), "role changes are logged");
 
   // Team fund ("Kasse") -----------------------------------------------------------------
-  const pType = await mk(A, "penalty_types", { team: teamA.id, name: "Zu spät", amount: 2 });
+  const pType = await mk(A, "penalty_types", { team: teamA.id, name: "Zu spät", amount: 2, kind: "money" });
   check(pType.status === 200, "coach creates a fine in the catalogue");
   const pen = await mk(A, "penalties", { team: teamA.id, member: ms[0].id, penalty_type: pType.json.id, title: "Zu spät", amount: 2, date: inDays(0) });
   check(pen.status === 200, "coach gives a fine to a member");
@@ -179,6 +179,16 @@ try {
   const txLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "transactions"')}`, { token: A })).json;
   check(txLog.items.some((x) => x.summary === "Buchung storniert: +2,00 € Strafe: Zu spät (Anna)"), "treasury changes appear in the change log");
   check(txLog.items.some((x) => x.summary.startsWith("Buchung hinzugefügt: −35,50 € Neue Bälle")), "expenses appear in the change log");
+
+  // Non-monetary fines -------------------------------------------------------------------
+  const cake = await mk(A, "penalty_types", { team: teamA.id, name: "Kuchen mitbringen", amount: 0, kind: "other" });
+  check(cake.status === 200 && cake.json.kind === "other", "catalogue can hold non-monetary fines");
+  const cakePen = await mk(A, "penalties", { team: teamA.id, member: ms[1].id, penalty_type: cake.json.id, title: "Kuchen mitbringen", amount: 0, date: inDays(0) });
+  check(cakePen.status === 200, "a non-monetary fine (amount 0) can be given");
+  const doneCake = await api("PATCH", `/api/collections/penalties/records/${cakePen.json.id}`, { token: A, body: { done_at: inDays(0) } });
+  check(doneCake.status === 200 && doneCake.json.done_at, "a non-monetary fine can be marked as done");
+  const cakeLog = (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('summary ~ "Kuchen mitbringen"')}`, { token: A })).json;
+  check(cakeLog.items.some((x) => x.summary === "Strafe erledigt: Kuchen mitbringen – Ben"), "marking it done is logged");
 
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);

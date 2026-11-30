@@ -1,144 +1,145 @@
 <script lang="ts">
-	// Fines: catalogue, giving fines to members, marking them as paid (creates a transaction).
+	// Fines: given from the catalogue only. Money fines are paid (creates a transaction),
+	// non-monetary fines (e.g. "Kuchen mitbringen") are marked as done.
+	import { resolve } from '$app/paths';
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { euro, openPerMember, penaltyPayments } from '#lib/treasury.ts';
+	import { euro, isMonetary, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
-	import type { Penalty, PenaltyType } from '#lib/types.ts';
+	import type { Penalty } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	const people = $derived(rowsOf(data.members));
 	const memberName = $derived(new Map(data.members.map((m) => [m.id, m.name])));
 	const paid = $derived(penaltyPayments(treasury.transactions));
+	const isSettled = (p: Penalty) => (isMonetary(p) ? paid.has(p.id) : !!p.done_at);
 
-	let showPaid = $state(false);
-	const list = $derived(showPaid ? treasury.penalties : treasury.penalties.filter((p) => !paid.has(p.id)));
-	const openByMember = $derived(
-		[...openPerMember(data.members, treasury.penalties, [], treasury.transactions).entries()]
-			.filter(([, v]) => v.penalties > 0)
-			.map(([id, v]) => ({ name: memberName.get(id) ?? '?', amount: v.penalties }))
-			.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'))
-	);
+	let showSettled = $state(false);
+	const list = $derived(showSettled ? treasury.penalties : treasury.penalties.filter((p) => !isSettled(p)));
 
-	// ---- Give a fine -------------------------------------------------------------------
-	const emptyForm = () => ({ member: '', type: '', title: '', amount: '', date: todayInput(), note: '' });
-	let form = $state(emptyForm());
-
-	function pickType(id: string) {
-		form.type = id;
-		const t = treasury.penaltyTypes.find((x) => x.id === id);
-		if (t) {
-			form.title = t.name;
-			form.amount = String(t.amount).replace('.', ',');
+	// Open money per person + open non-monetary fines per person.
+	const openByMember = $derived.by(() => {
+		const money = openPerMember(data.members, treasury.penalties, [], treasury.transactions);
+		const other = new Map<string, string[]>();
+		for (const p of treasury.penalties) {
+			if (!isMonetary(p) && !p.done_at) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
 		}
-	}
+		const ids = new Set([...[...money.entries()].filter(([, v]) => v.penalties > 0).map(([id]) => id), ...other.keys()]);
+		return [...ids]
+			.map((id) => ({ name: memberName.get(id) ?? '?', amount: money.get(id)?.penalties ?? 0, other: other.get(id) ?? [] }))
+			.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'));
+	});
+
+	// ---- Give a fine (from the catalogue) -----------------------------------------------
+	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '' });
+	let form = $state(emptyForm());
+	const selectedType = $derived(treasury.penaltyTypes.find((t) => t.id === form.type));
 
 	async function give(e: SubmitEvent) {
 		e.preventDefault();
-		const amount = Math.abs(Number(String(form.amount).replace(',', '.')));
+		const t = selectedType;
+		if (!t) return;
 		await treasuryAct(() =>
 			pb.collection('penalties').create({
 				team: data.team.id,
 				member: form.member,
-				penalty_type: form.type,
-				title: form.title.trim(),
-				amount,
+				penalty_type: t.id,
+				title: t.name,
+				amount: t.kind === 'other' ? 0 : t.amount,
 				date: dateInputToPb(form.date),
 				note: form.note.trim()
 			})
 		);
-		if (!treasury.error) form = { ...emptyForm(), date: form.date };
+		if (!treasury.error) form = { ...emptyForm(), date: form.date, type: form.type };
 	}
 
-	function markPaid(p: Penalty) {
-		treasuryAct(() =>
-			pb.collection('transactions').create({
-				team: data.team.id,
-				date: todayPb(),
-				amount: p.amount,
-				category: 'penalty',
-				description: `Strafe: ${p.title}`,
-				member: p.member,
-				penalty: p.id
-			})
-		);
+	function settle(p: Penalty) {
+		if (isMonetary(p)) {
+			treasuryAct(() =>
+				pb.collection('transactions').create({
+					team: data.team.id,
+					date: todayPb(),
+					amount: p.amount,
+					category: 'penalty',
+					description: `Strafe: ${p.title}`,
+					member: p.member,
+					penalty: p.id
+				})
+			);
+		} else {
+			treasuryAct(() => pb.collection('penalties').update(p.id, { done_at: todayPb() }));
+		}
 	}
 
-	function cancelPayment(p: Penalty) {
-		const t = paid.get(p.id);
-		if (!t || !confirm(`Zahlung für „${p.title}“ von ${memberName.get(p.member)} stornieren?`)) return;
-		treasuryAct(() => pb.collection('transactions').delete(t.id));
+	function reopen(p: Penalty) {
+		const who = memberName.get(p.member);
+		if (isMonetary(p)) {
+			const t = paid.get(p.id);
+			if (!t || !confirm(`Zahlung für „${p.title}“ von ${who} stornieren?`)) return;
+			treasuryAct(() => pb.collection('transactions').delete(t.id));
+		} else {
+			if (!confirm(`„${p.title}“ von ${who} wieder als offen markieren?`)) return;
+			treasuryAct(() => pb.collection('penalties').update(p.id, { done_at: '' }));
+		}
 	}
 
 	function remove(p: Penalty) {
 		if (!confirm(`Strafe „${p.title}“ für ${memberName.get(p.member)} löschen?`)) return;
 		treasuryAct(() => pb.collection('penalties').delete(p.id));
 	}
-
-	// ---- Catalogue -----------------------------------------------------------------------
-	let newType = $state({ name: '', amount: '' });
-	async function addType(e: SubmitEvent) {
-		e.preventDefault();
-		await treasuryAct(() =>
-			pb.collection('penalty_types').create({
-				team: data.team.id,
-				name: newType.name.trim(),
-				amount: Math.abs(Number(String(newType.amount).replace(',', '.')))
-			})
-		);
-		if (!treasury.error) newType = { name: '', amount: '' };
-	}
-	const updateType = (t: PenaltyType, patch: Partial<PenaltyType>) =>
-		treasuryAct(() => pb.collection('penalty_types').update(t.id, patch));
-	function removeType(t: PenaltyType) {
-		if (!confirm(`„${t.name}“ aus dem Strafenkatalog löschen? Bereits vergebene Strafen bleiben.`)) return;
-		treasuryAct(() => pb.collection('penalty_types').delete(t.id));
-	}
 </script>
 
 <form class="card stack" onsubmit={give}>
 	<h3>Strafe vergeben</h3>
-	<div class="form-grid">
-		<label class="field">
-			Mitglied
-			<select bind:value={form.member} required>
-				<option value="" disabled>– wählen –</option>
-				{#each people as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
-			</select>
-		</label>
-		<label class="field">
-			Aus Katalog
-			<select value={form.type} onchange={(e) => pickType(e.currentTarget.value)}>
-				<option value="">– frei eingeben –</option>
-				{#each treasury.penaltyTypes as t (t.id)}<option value={t.id}>{t.name} ({euro(t.amount)})</option>{/each}
-			</select>
-		</label>
-		<label class="field">Grund <input bind:value={form.title} placeholder="z. B. Zu spät zum Training" required /></label>
-		<label class="field">Betrag (€) <input inputmode="decimal" bind:value={form.amount} placeholder="2,00" required /></label>
-		<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
-		<label class="field">Notiz (optional) <input bind:value={form.note} /></label>
-	</div>
-	<div><button class="primary" type="submit">Strafe vergeben</button></div>
+	{#if treasury.penaltyTypes.length}
+		<div class="form-grid">
+			<label class="field">
+				Mitglied
+				<select bind:value={form.member} required>
+					<option value="" disabled>– wählen –</option>
+					{#each people as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+				</select>
+			</label>
+			<label class="field" style="grid-column: span 2">
+				Strafe
+				<select bind:value={form.type} required>
+					<option value="" disabled>– aus dem Katalog wählen –</option>
+					{#each treasury.penaltyTypes as t (t.id)}
+						<option value={t.id}>{t.name} – {t.kind === 'other' ? penaltyKindLabel.other : euro(t.amount)}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
+			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} /></label>
+		</div>
+		<div><button class="primary" type="submit">Strafe vergeben</button></div>
+	{:else}
+		<p class="muted">
+			Der Strafenkatalog ist noch leer. Lege zuerst Strafen im Tab
+			<a href={resolve('/admin/kasse/katalog')}>Strafenkatalog</a> an.
+		</p>
+	{/if}
 </form>
 
 {#if openByMember.length}
-	<h2>Offene Strafen pro Person</h2>
+	<h2>Offen pro Person</h2>
 	<div class="card">
 		<p class="names">
-			{#each openByMember as o, i (o.name)}<span class="nowrap"><strong>{o.name}</strong> {euro(o.amount)}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
+			{#each openByMember as o, i (o.name)}<span class="nowrap"><strong>{o.name}</strong>
+				{[o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ')}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
 		</p>
 	</div>
 {/if}
 
 <div class="row between">
-	<h2>{showPaid ? 'Alle Strafen' : 'Offene Strafen'}</h2>
-	<label class="check small"><input type="checkbox" bind:checked={showPaid} /> auch bezahlte</label>
+	<h2>{showSettled ? 'Alle Strafen' : 'Offene Strafen'}</h2>
+	<label class="check small"><input type="checkbox" bind:checked={showSettled} /> auch bezahlte / erledigte</label>
 </div>
 <div class="card" style="overflow-x: auto">
 	<table>
-		<thead><tr><th>Datum</th><th>Mitglied</th><th>Grund</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
+		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
 		<tbody>
 			{#each list as p (p.id)}
 				{@const t = paid.get(p.id)}
@@ -146,45 +147,26 @@
 					<td class="nowrap">{formatDate(p.date)}</td>
 					<td>{memberName.get(p.member) ?? '(gelöscht)'}</td>
 					<td>{p.title}{#if p.note}<div class="muted small">{p.note}</div>{/if}</td>
-					<td class="nowrap">{euro(p.amount)}</td>
+					<td class="nowrap">{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</td>
 					<td class="nowrap">
-						{#if t}
+						{#if isMonetary(p) && t}
 							<span class="badge ok" title={t.booked_by ? `gebucht von ${t.booked_by}` : ''}>bezahlt {formatDate(t.date)}</span>
-							<button class="small" onclick={() => cancelPayment(p)}>Stornieren</button>
+							<button class="small" onclick={() => reopen(p)}>Stornieren</button>
+						{:else if !isMonetary(p) && p.done_at}
+							<span class="badge ok">erledigt {formatDate(p.done_at)}</span>
+							<button class="small" onclick={() => reopen(p)}>Wieder offen</button>
 						{:else}
-							<button class="small primary" onclick={() => markPaid(p)}>Bezahlt</button>
+							<button class="small primary" onclick={() => settle(p)}>{isMonetary(p) ? 'Bezahlt' : 'Erledigt'}</button>
 						{/if}
 					</td>
-					<td>{#if !t}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
+					<td>{#if !isSettled(p)}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="6" class="muted">{showPaid ? 'Noch keine Strafen.' : 'Keine offenen Strafen. 🎉'}</td></tr>
+				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. 🎉'}</td></tr>
 			{/each}
 		</tbody>
 	</table>
 </div>
-
-<details>
-	<summary>Strafenkatalog</summary>
-	<div class="card stack">
-		{#each treasury.penaltyTypes as t (t.id)}
-			<div class="row">
-				<input class="grow" value={t.name} aria-label="Name"
-					onchange={(e) => e.currentTarget.value.trim() && updateType(t, { name: e.currentTarget.value.trim() })} />
-				<input value={String(t.amount).replace('.', ',')} inputmode="decimal" style="width: 6rem" aria-label="Betrag"
-					onchange={(e) => updateType(t, { amount: Math.abs(Number(e.currentTarget.value.replace(',', '.'))) || 0 })} />
-				<span class="muted">€</span>
-				<button class="small danger" onclick={() => removeType(t)} title="Löschen">✕</button>
-			</div>
-		{/each}
-		<form class="row" onsubmit={addType}>
-			<input class="grow" bind:value={newType.name} placeholder="z. B. Handy beim Training" required aria-label="Name" />
-			<input bind:value={newType.amount} inputmode="decimal" placeholder="1,00" style="width: 6rem" required aria-label="Betrag" />
-			<span class="muted">€</span>
-			<button type="submit">Hinzufügen</button>
-		</form>
-	</div>
-</details>
 
 <style>
 	td:nth-child(2),

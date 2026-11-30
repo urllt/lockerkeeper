@@ -44,7 +44,8 @@ const penalty = (id: string, memberId: string, amount: number): Penalty => ({
 	title: 'Zu spät',
 	amount,
 	date: '',
-	note: ''
+	note: '',
+	done_at: ''
 });
 
 const members = [member('anna'), member('ben'), member('carl', ['inactive']), member('dora', ['player'], ['c1'])];
@@ -69,7 +70,7 @@ test('contribution status ignores inactive and exempt members', () => {
 });
 
 test('open amounts per member and in total', () => {
-	const penalties = [penalty('p1', 'ben', 2), penalty('p2', 'anna', 5)];
+	const penalties = [penalty('p1', 'ben', 2), penalty('p2', 'anna', 5), penalty('p3', 'anna', 0)];
 	const open = openPerMember(members, penalties, [contribution], transactions);
 	assert.deepEqual(open.get('anna'), { penalties: 5, contributions: 0 });
 	assert.deepEqual(open.get('ben'), { penalties: 0, contributions: 20 });

@@ -130,7 +130,11 @@ const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().s
 const book = (body) => create("transactions", body);
 const catalogue = {};
 for (const [name, amount] of [["Zu spät zum Training", 2], ["Training verpasst ohne Abmeldung", 5], ["Handy beim Training", 1], ["Trikot vergessen", 3]]) {
-  catalogue[name] = (await create("penalty_types", { name, amount })).id;
+  catalogue[name] = (await create("penalty_types", { name, amount, kind: "money" })).id;
+}
+// Non-monetary fines.
+for (const name of ["Kuchen fürs Team mitbringen", "Kiste Getränke nach dem Spiel"]) {
+  catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other" })).id;
 }
 const fines = [
   ["Samu", "Zu spät zum Training", -20, true],
@@ -144,6 +148,8 @@ for (const [who, what, offset, isPaid] of fines) {
   const p = await create("penalties", { member: memberIds[who], penalty_type: catalogue[what], title: what, amount, date: day(offset) });
   if (isPaid) await book({ date: day(offset + 2), amount, category: "penalty", description: `Strafe: ${what}`, member: memberIds[who], penalty: p.id });
 }
+await create("penalties", { member: memberIds["Henry"], penalty_type: catalogue["Kuchen fürs Team mitbringen"], title: "Kuchen fürs Team mitbringen", amount: 0, date: day(-4) });
+await create("penalties", { member: memberIds["Obi"], penalty_type: catalogue["Kiste Getränke nach dem Spiel"], title: "Kiste Getränke nach dem Spiel", amount: 0, date: day(-18), done_at: day(-13) });
 const season = await create("contributions", { name: "Saisonbeitrag 2026/27", amount: 30, due: day(14) });
 const december = await create("contributions", { name: "Weihnachtsfeier", amount: 10, due: day(10) });
 // Staff don't pay in the demo.

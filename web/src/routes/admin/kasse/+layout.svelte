@@ -21,6 +21,7 @@
 	const tabs = [
 		{ href: resolve('/admin/kasse'), label: 'Buchungen' },
 		{ href: resolve('/admin/kasse/strafen'), label: 'Strafen' },
+		{ href: resolve('/admin/kasse/katalog'), label: 'Strafenkatalog' },
 		{ href: resolve('/admin/kasse/beitraege'), label: 'Beiträge' }
 	];
 </script>
