@@ -65,6 +65,7 @@ const RELATION = {
 
 const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, booked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
 const KIND = { game: "Spiel", training: "Training", other: "Sonstiges" };
+const PENALTY_KIND = { money: "Geldstrafe", other: "Sachstrafe" };
 const CATEGORY = { contribution: "Beitrag", penalty: "Strafe", income: "Einnahme", expense: "Ausgabe" };
 
 /** 12.5 → "12,50 €", with sign if requested. */
@@ -99,7 +100,7 @@ function describe(input) {
       const ids = Array.isArray(value) ? value : value ? [value] : [];
       return ids.map((id) => nameOf(RELATION[field], id)).join(", ");
     }
-    if (field === "kind") return KIND[value] || String(value || "");
+    if (field === "kind") return (collection === "penalty_types" ? PENALTY_KIND : KIND)[value] || String(value || "");
     if (field === "category") return CATEGORY[value] || String(value || "");
     if (field === "amount") return value === "" || value === null || value === undefined ? "" : euro(value, collection === "transactions");
     if (field === "roles") return (Array.isArray(value) ? value : value ? [value] : []).map((r) => ROLE[r] || r).join(", ");
@@ -136,7 +137,11 @@ function describe(input) {
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);
     summary = `Buchung ${{ create: "hinzugefügt", update: "geändert", delete: "storniert" }[action]}: ${parts.filter(Boolean).join(" ")}`;
   } else if (collection === "penalties") {
-    summary = `Strafe ${VERB[action]}: ${current.title} – ${nameOf("members", current.member)} (${euro(current.amount)})`;
+    const what = Number(current.amount) > 0 ? ` (${euro(current.amount)})` : " (Sachstrafe)";
+    summary = `Strafe ${VERB[action]}: ${current.title} – ${nameOf("members", current.member)}${what}`;
+    if (action === "update" && changes.length === 1 && changes[0].field === "done_at") {
+      summary = `Strafe ${changes[0].to ? "erledigt" : "wieder offen"}: ${current.title} – ${nameOf("members", current.member)}`;
+    }
   } else {
     const noun = NOUN[collection] || collection;
     let label = current.name || current.title || "";

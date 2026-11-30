@@ -55,3 +55,13 @@ test("treasury entries are readable", () => {
   const p = describe({ collection: "penalties", action: "create", after: { title: "Zu spät", amount: 2, member: "m1" }, nameOf: nameOf2 });
   assert.equal(p.summary, "Strafe hinzugefügt: Zu spät – Alex (2,00 €)");
 });
+
+test("non-monetary fines", () => {
+  const before = { title: "Kuchen mitbringen", amount: 0, member: "m1", done_at: "" };
+  const created = describe({ collection: "penalties", action: "create", after: before, nameOf });
+  assert.equal(created.summary, "Strafe hinzugefügt: Kuchen mitbringen – Alex (Sachstrafe)");
+  const done = describe({ collection: "penalties", action: "update", before, after: { ...before, done_at: "2026-12-01 12:00:00.000Z" }, nameOf });
+  assert.equal(done.summary, "Strafe erledigt: Kuchen mitbringen – Alex");
+  const type = describe({ collection: "penalty_types", action: "create", after: { name: "Kuchen", kind: "other", amount: 0 }, nameOf });
+  assert.ok(type.changes.some((c) => c.label === "Art" && c.to === "Sachstrafe"));
+});

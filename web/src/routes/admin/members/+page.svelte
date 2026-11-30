@@ -13,14 +13,14 @@
 	);
 
 	let names = $state('');
-	let newRole = $state<MemberRole>('player');
+	let newRoles = $state<MemberRole[]>(['player']);
 
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
 		// Several names at once: one per line or comma separated.
 		const list = names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
 		await act(async () => {
-			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: [newRole] });
+			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: newRoles });
 		});
 		if (!admin.error) names = '';
 	}
@@ -40,14 +40,12 @@
 	<h3>Mitglieder hinzufügen</h3>
 	<textarea class="input" rows="3" bind:value={names} placeholder="Namen, einer pro Zeile oder mit Komma getrennt"></textarea>
 	<div class="row">
-		<label class="row small">
-			als
-			<select bind:value={newRole}>
-				{#each ROLES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
-			</select>
-		</label>
-		<button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button>
+		<span class="small muted">Rollen:</span>
+		{#each ROLES as r (r.id)}
+			<label class="check small"><input type="checkbox" value={r.id} bind:group={newRoles} /> {r.label}</label>
+		{/each}
 	</div>
+	<div><button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button></div>
 	<p class="muted small">Datenschutz: Die Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
 

@@ -28,6 +28,11 @@ export function totals(transactions: Transaction[]) {
 	return { balance: cents(income - expenses), income: cents(income), expenses: cents(expenses) };
 }
 
+/** Non-monetary fines (e.g. "Kuchen mitbringen") have no amount and are marked done instead of paid. */
+export const isMonetary = (p: { amount: number }) => (p.amount || 0) > 0;
+
+export const penaltyKindLabel = { money: 'Geldstrafe', other: 'Sachstrafe' } as const;
+
 /** penalty id → its payment */
 export function penaltyPayments(transactions: Transaction[]) {
 	const map = new Map<string, Transaction>();
@@ -72,7 +77,7 @@ export function openPerMember(
 		entry[key] = cents(entry[key] + amount);
 		result.set(id, entry);
 	};
-	for (const p of penalties) if (!paidPenalties.has(p.id)) add(p.member, 'penalties', p.amount);
+	for (const p of penalties) if (isMonetary(p) && !paidPenalties.has(p.id)) add(p.member, 'penalties', p.amount);
 	for (const c of contributions) {
 		for (const m of contributionStatus(c, members, paidContributions).open) add(m.id, 'contributions', c.amount);
 	}
