@@ -13,6 +13,7 @@
 		todayInput
 	} from '#lib/format.ts';
 	import type { EventKind, TeamEvent } from '#lib/types.ts';
+	import { isStaff } from '#lib/auth.svelte.ts';
 
 	const data = $derived(admin.data!);
 
@@ -45,7 +46,7 @@
 	async function saveEvent(ev: SubmitEvent) {
 		ev.preventDefault();
 		const base = { team: data.team.id, title: form.title.trim(), kind: form.kind, location: form.location.trim(), home: form.home };
-		await act(async () => {
+		const ok = await act(async () => {
 			if (form.id) {
 				await pb.collection('events').update(form.id, { ...base, start: fromInputParts(form.date, form.time) });
 			} else {
@@ -55,7 +56,7 @@
 				}
 			}
 		});
-		if (!admin.error) {
+		if (ok) {
 			form = emptyForm();
 			showForm = false;
 		}
@@ -98,7 +99,7 @@
 			<button type="button" onclick={() => ((showForm = false), (form = emptyForm()))}>Abbrechen</button>
 		</div>
 	</form>
-{:else}
+{:else if isStaff()}
 	<div class="row">
 		<button class="primary" onclick={() => (showForm = true)}>+ Termin</button>
 	</div>
@@ -118,12 +119,14 @@
 					{formatDateTime(e.start)} · {kindLabel[e.kind]}{#if e.kind === 'game'} · {e.home ? 'Heim' : 'Auswärts'}{/if}{#if e.location} · {e.location}{/if}
 				</div>
 			</div>
-			<div class="row">
-				<button class="small" onclick={() => editEvent(e)}>Bearbeiten</button>
-				<button class="small danger" onclick={() => deleteEvent(e)}>Löschen</button>
-			</div>
+			{#if isStaff()}
+				<div class="row">
+					<button class="small" onclick={() => editEvent(e)}>Bearbeiten</button>
+					<button class="small danger" onclick={() => deleteEvent(e)}>Löschen</button>
+				</div>
+			{/if}
 		</div>
 	</div>
 {:else}
-	<p class="muted">Noch keine Termine. Lege oben einen an.</p>
+	<p class="muted">Noch keine Termine.</p>
 {/each}

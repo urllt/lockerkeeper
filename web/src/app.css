@@ -16,8 +16,10 @@
 	line-height: 1.45;
 }
 
+/* Dark mode: follows the device ("auto"), or what the user picked in the top bar
+   (stored in localStorage, applied in app.html before the page is drawn). */
 @media (prefers-color-scheme: dark) {
-	:root {
+	:root:not([data-theme='light']) {
 		--bg: #0f141a;
 		--card: #18202a;
 		--text: #e6edf3;
@@ -30,6 +32,25 @@
 		--danger: #ff6b6b;
 		--me: #3a3216;
 	}
+}
+:root[data-theme='dark'] {
+	--bg: #0f141a;
+	--card: #18202a;
+	--text: #e6edf3;
+	--muted: #9aa7b4;
+	--line: #2a3542;
+	--accent: #4c9aff;
+	--accent-soft: #1a2a40;
+	--ok: #4ac26b;
+	--ok-soft: #15301f;
+	--danger: #ff6b6b;
+	--me: #3a3216;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -163,6 +184,8 @@ footer { margin-top: 3rem; text-align: center; }
 /* Segmented tabs (public page) */
 .segmented {
 	display: inline-flex;
+	max-width: 100%;
+	overflow-x: auto;
 	border: 1px solid var(--line);
 	border-radius: 10px;
 	padding: 3px;
@@ -170,6 +193,7 @@ footer { margin-top: 3rem; text-align: center; }
 	margin: 0.75rem 0 1rem;
 }
 .segmented button {
+	white-space: nowrap;
 	border: none;
 	background: transparent;
 	padding: 0.45rem 1.1rem;
@@ -221,4 +245,13 @@ button.tick:hover {
 }
 .tick.pending {
 	opacity: 0.4;
+}
+button.link {
+	border: none;
+	background: none;
+	padding: 0;
+	color: var(--accent);
+	text-decoration: underline;
+	font: inherit;
+	cursor: pointer;
 }

@@ -1,8 +1,9 @@
 import { auth } from './auth.svelte';
 import { errorMessage, pb } from './pb';
+import { showToast } from './toast.svelte';
 import type { Contribution, Penalty, PenaltyType, Transaction } from './types';
 
-/** Team fund data – only loaded for coach and treasurer logins. */
+/** Team fund data – visible to every approved account of the team. */
 export const treasury = $state<{
 	penaltyTypes: PenaltyType[];
 	penalties: Penalty[];
@@ -12,7 +13,9 @@ export const treasury = $state<{
 	error: string;
 }>({ penaltyTypes: [], penalties: [], contributions: [], transactions: [], loaded: false, error: '' });
 
-export const canManageTreasury = () => auth.user?.role === 'coach' || auth.user?.role === 'treasurer';
+/** Everybody in the team sees the whole team fund; only coach and treasurer change it. */
+export const canViewTreasury = () => !!auth.user;
+export const canManageTreasury = () => !!auth.user && (auth.roles.includes('coach') || auth.roles.includes('treasurer'));
 
 export async function reloadTreasury() {
 	if (!auth.user) return;
@@ -31,14 +34,16 @@ export async function reloadTreasury() {
 }
 
 /** Runs a change and reloads the team fund afterwards (errors are shown in the Kasse tab). */
-export async function treasuryAct(fn: () => Promise<unknown>) {
+export async function treasuryAct(fn: () => Promise<unknown>): Promise<boolean> {
+	let ok = true;
 	try {
 		await fn();
-		treasury.error = '';
 	} catch (e) {
-		treasury.error = errorMessage(e);
+		ok = false;
+		showToast(errorMessage(e));
 	}
 	await reloadTreasury();
+	return ok;
 }
 
 /** Today as PocketBase date (noon UTC, so the day never shifts with time zones). */

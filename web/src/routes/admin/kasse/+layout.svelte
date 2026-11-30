@@ -3,14 +3,14 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { canManageTreasury, reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
+	import { canViewTreasury, reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
 	import { euro, openTotals, totals } from '#lib/treasury.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	$effect(() => {
-		if (canManageTreasury()) reloadTreasury();
+		if (canViewTreasury()) reloadTreasury();
 	});
 
 	const sum = $derived(totals(treasury.transactions));
@@ -19,6 +19,7 @@
 	);
 
 	const tabs = [
+		{ href: resolve('/admin/kasse/meine'), label: 'Meine Übersicht' },
 		{ href: resolve('/admin/kasse'), label: 'Buchungen' },
 		{ href: resolve('/admin/kasse/strafen'), label: 'Strafen' },
 		{ href: resolve('/admin/kasse/katalog'), label: 'Strafenkatalog' },
@@ -26,8 +27,8 @@
 	];
 </script>
 
-{#if !canManageTreasury()}
-	<p class="notice">Die Kasse können nur Trainer und Kassenwarte sehen und bearbeiten.</p>
+{#if !canViewTreasury()}
+	<p class="notice">Bitte melde dich an, um die Kasse zu sehen.</p>
 {:else}
 	<div class="balance-grid">
 		<div class="card balance">
@@ -93,6 +94,7 @@
 		color: var(--danger);
 	}
 	.segmented a {
+		white-space: nowrap;
 		padding: 0.45rem 1.1rem;
 		border-radius: 7px;
 		color: var(--muted);

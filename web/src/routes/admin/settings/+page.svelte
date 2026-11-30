@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import { ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
-	import type { DutyType, Member, MemberRole } from '#lib/types.ts';
+	import type { DutyType } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
@@ -31,10 +30,10 @@
 	async function addType(e: SubmitEvent) {
 		e.preventDefault();
 		const sort = Math.max(0, ...data.dutyTypes.map((t) => t.sort)) + 1;
-		await act(() =>
+		const ok = await act(() =>
 			pb.collection('duty_types').create({ team: data.team.id, name: newType.name.trim(), icon: newType.icon.trim(), sort, rounds: 1 })
 		);
-		if (!admin.error) newType = { name: '', icon: '' };
+		if (ok) newType = { name: '', icon: '' };
 	}
 
 	function updateType(t: DutyType, patch: Partial<DutyType>) {
@@ -44,15 +43,6 @@
 	function removeType(t: DutyType) {
 		if (!confirm(`Dienst „${t.name}“ löschen? Alle Haken für diesen Dienst werden mitgelöscht.`)) return;
 		act(() => pb.collection('duty_types').delete(t.id));
-	}
-
-	// ---- Member roles ----------------------------------------------------------------
-	const people = $derived(rowsOf(data.members));
-
-	function toggleRole(m: Member, role: MemberRole) {
-		const current = rolesOf(m);
-		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
-		act(() => pb.collection('members').update(m.id, { roles: next }));
 	}
 
 	function move(t: DutyType, dir: -1 | 1) {
@@ -116,44 +106,4 @@
 	</form>
 </div>
 
-<h2>Rollen</h2>
-<div class="card" style="overflow-x: auto">
-	<p class="muted small" style="margin-top: 0">
-		Jede Person kann beliebig viele Rollen haben. <strong>Inaktiv</strong> = verletzt/pausiert: Name blass, zählt bei
-		den offenen Diensten nicht mit. Sortierung der Listen: Spieler, Inaktive, dann Trainer, Betreuer &amp; Kassenwart –
-		jeweils alphabetisch. Ohne Rolle zählt jemand als Spieler.
-	</p>
-	{#if people.length}
-		<table>
-			<thead>
-				<tr>
-					<th>Name</th>
-					{#each ROLES as r (r.id)}<th>{r.label}</th>{/each}
-				</tr>
-			</thead>
-			<tbody>
-				{#each people as m (m.id)}
-					<tr>
-						<td class:muted={groupOf(m) === 'inactive'}>{m.name}</td>
-						{#each ROLES as r (r.id)}
-							<td>
-								<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={() => toggleRole(m, r.id)}
-									aria-label={`${m.name}: ${r.label}`} />
-							</td>
-						{/each}
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{:else}
-		<p class="muted">Noch keine Mitglieder.</p>
-	{/if}
-</div>
-
-<h2>Zugänge</h2>
-<div class="card">
-	<p class="muted small">
-		Logins für Trainer und Kassenwarte legt der Administrator im PocketBase-Dashboard unter
-		<code>/_/</code> → Collection <code>users</code> an (Rolle und Team auswählen). Passwörter werden ebenfalls dort geändert.
-	</p>
-</div>
+<p class="muted small">Rollen, Konten und den Einladungslink verwaltet der Trainer im Tab „Mitglieder“.</p>

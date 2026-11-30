@@ -19,6 +19,11 @@ into more team features later (attendance, fines, team cash …).
   (fines from the catalogue, mark as paid / done), *Strafenkatalog* (every fine with its amount,
   plus non-monetary fines like "Kuchen mitbringen") and *Beiträge* (contribution list like the
   duty list – tick = paid). Paying a fine or contribution books it automatically.
+- **Accounts**: everybody can register via the team invite link; a coach approves new accounts
+  and sets permissions (player / treasurer / coach). Login with a 6-digit code by e-mail (or a
+  password); sessions last 90 days and renew on every visit, so regular users stay logged in.
+  Players see duties, events and the whole team fund (read-only) plus "Meine Übersicht".
+- **Light / dark mode** switch in the top bar (stored in the browser, default follows the device).
 - **Change log** ("Protokoll"): every tick and every change, with who did it and when – written by
   the server, nobody can edit it. Ready for fines and team cash later.
 
@@ -50,8 +55,17 @@ Dockerfile, docker-compose.yml
 | Who | How | Can do |
 |-----|-----|--------|
 | Visitor | Link `https://…/t/<team-key>` | Read checklist (no ticking), member names, events of that team |
-| Staff (`users`, role `coach`/`treasurer`) | E-mail + password at `/admin` | Manage everything of **their own team** incl. the team fund, read its change log, edit own profile |
-| Superuser | PocketBase dashboard `/_/` | Create teams & staff accounts, backups |
+| Player account | Registered via invite link, approved by a coach | Read duties, events, members with roles and the **whole team fund**; own profile; delete own account |
+| Treasurer (member role *Kassenwart*) | Same login | + tick duties, rounds, exemptions, events, team fund, change log – **not** members or team settings |
+| Coach (member role *Trainer*) | Same login | Everything of the own team: members, roles, accounts, invite link, settings – like an admin, while being part of the team list |
+
+**Permissions come only from the role ticks** of the member a login is linked to – every
+access rule on the server reads them directly (`@request.auth.member.roles`), there is no
+separate permission field. *Trainer* tick → admin, *Kassenwart* tick → duties, events, team fund
+and change log, otherwise view only. A login without a linked name can only view. A coach can't
+remove their own Trainer tick (no lock-out) and can link their own login to a name in
+*Mitglieder* (that name gets the Trainer tick). The **first login** the administrator creates for
+a team automatically gets an entry in the member list with the Trainer tick.
 
 The key is sent as the `X-Team-Key` header and checked by PocketBase **access rules in the
 database**, so the frontend can't accidentally leak data. Without the key, the API returns nothing.
@@ -136,8 +150,9 @@ migrations by hand like `1764460000_init_schema.js`.
    ```bash
    sudo docker exec -it team-duty /pb/pocketbase superuser upsert you@example.com 'strong-password' --dir=/pb/pb_data
    ```
-5. Open `http://<nas-ip>:8090/_/` → collection **users** → *New record*: e-mail, password,
-   `role` = coach or treasurer, `team` = your team, *verified* on. Repeat for the treasurer.
+5. Open `http://<nas-ip>:8090/_/` → collection **users** → *New record*: e-mail, password, name,
+   `team` = your team, *verified* on. This first login automatically appears in the member list
+   with the **Trainer** tick (= admin). Everybody else registers via the invite link.
 6. Log in at `http://<nas-ip>:8090/admin`, rename the team, add members and games, and share
    the team link.
 
@@ -170,6 +185,57 @@ No open router ports, works with changing IPs and DS-Lite/CGNAT, free HTTPS.
 - Get the team's OK (for minors: their parents') before publishing.
 - If the site is publicly reachable in Germany, add an Impressum/Datenschutz page.
 
+## Accounts & e-mail
+
+### How it works
+
+1. Coach: *Mitglieder* → copy the **Einladungslink** and post it in the team chat.
+2. Players open it, pick their name and enter their e-mail.
+   The account is **pending** – it can't log in yet.
+3. Coach: *Mitglieder* → **Anfragen** → check the name link → *Freigeben*.
+4. Players log in at `/admin` with a 6-digit code sent by e-mail. The session lasts 90 days and
+   is renewed on every visit.
+
+Security measures (all enforced on the server, see `backend/pb_migrations/1765000000_accounts.js`
+and `backend/pb_hooks/accounts.pb.js`; `npm run test:e2e` checks them):
+
+- Only **approved** accounts get any data; pending accounts can't log in at all.
+- Permissions come only from the role ticks, which only a coach can set; nobody can raise their own
+  rights. A coach can't remove their own Trainer role, change other people's e-mail or
+  password, or move accounts to another team. The treasurer can't change members or settings.
+- Registration doesn't reveal whether an e-mail is already registered.
+- Rate limits on login, code requests and registration. Behind Cloudflare the real visitor IP
+  (`CF-Connecting-IP`) is used. If you expose the app **without** Cloudflare, remove that header
+  in the dashboard (*Settings → Application → Trusted proxy*), otherwise visitors could fake it.
+- The invite key is a hidden field – only the coach can read it via `/api/team-duty/invite-key`.
+
+### Sending e-mails for free
+
+The login codes need an e-mail account the app can send from (SMTP). Two free options:
+
+**A) Gmail (easiest)** – create a new Gmail account for the team (e.g. `myteam.app@gmail.com`):
+
+1. Google account → *Security* → turn on **2-Step Verification**.
+2. Google account → search for **App passwords** → create one named "Team-App" → copy the
+   16-character password.
+3. PocketBase dashboard `/_/` → *Settings* → *Mail settings*:
+   - Sender name: `Team-Dienste`, sender address: the Gmail address
+   - *Use SMTP mail server*: on · Host `smtp.gmail.com` · Port `587` · TLS: off (STARTTLS is used)
+   - Username: the Gmail address · Password: the app password
+4. *Send test email* to yourself.
+
+Gmail allows a few hundred e-mails per day – plenty for a team.
+
+**B) Brevo (free plan, 300 e-mails/day)** – good once you have your own domain:
+create an account at brevo.com, verify your sender address, then use Host `smtp-relay.brevo.com`,
+Port `587`, and the SMTP login + SMTP key from *Brevo → SMTP & API*.
+
+Also set *Settings → Application → Application URL* to your public address
+(e.g. `https://dienste.your-domain.de`).
+
+Without e-mail settings, people can still log in with a password that the administrator sets
+in the dashboard (`users` collection).
+
 ## Change log ("Protokoll")
 
 `backend/pb_hooks/audit.pb.js` writes an entry to `audit_log` for every create/update/delete
@@ -183,7 +249,6 @@ registrations in `audit.pb.js` and a label in `pb_hooks/lib/audit.js`.
 
 The data model is built around **teams → members / events**, so these fit in naturally:
 
-- [ ] Show players their own open fines/contributions (needs personal player links)
 - [ ] Attendance (`attendance`: event, member, yes/no/maybe) – players confirm via the link
 - [ ] Link a tick to an event ("washed after the game vs. TV X")
 - [ ] Reminders (PocketBase `cronAdd` + SMTP)

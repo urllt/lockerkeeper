@@ -35,10 +35,12 @@ function actorInfo(e) {
   if (auth.collection().name === "_superusers") {
     return { id: "", name: `Administrator (${auth.getString("email")})`, role: "admin" };
   }
+  const { rolesOfAccount } = require("./accounts.js");
+  const roles = rolesOfAccount(e.app, auth);
   return {
     id: auth.id,
     name: auth.getString("name") || auth.getString("email"),
-    role: auth.getString("role"),
+    role: roles.indexOf("coach") >= 0 ? "coach" : roles.indexOf("treasurer") >= 0 ? "treasurer" : "player",
   };
 }
 

@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { euro, isMonetary, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
@@ -36,12 +36,13 @@
 	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '' });
 	let form = $state(emptyForm());
 	const selectedType = $derived(treasury.penaltyTypes.find((t) => t.id === form.type));
+	const descriptionOf = (p: Penalty) => treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? '';
 
 	async function give(e: SubmitEvent) {
 		e.preventDefault();
 		const t = selectedType;
 		if (!t) return;
-		await treasuryAct(() =>
+		const ok = await treasuryAct(() =>
 			pb.collection('penalties').create({
 				team: data.team.id,
 				member: form.member,
@@ -52,7 +53,7 @@
 				note: form.note.trim()
 			})
 		);
-		if (!treasury.error) form = { ...emptyForm(), date: form.date, type: form.type };
+		if (ok) form = { ...emptyForm(), date: form.date, type: form.type };
 	}
 
 	function settle(p: Penalty) {
@@ -91,6 +92,7 @@
 	}
 </script>
 
+{#if canManageTreasury()}
 <form class="card stack" onsubmit={give}>
 	<h3>Strafe vergeben</h3>
 	{#if treasury.penaltyTypes.length}
@@ -111,6 +113,9 @@
 					{/each}
 				</select>
 			</label>
+			{#if selectedType?.description}
+				<p class="notice small" style="grid-column: 1 / -1; margin: 0">{selectedType.description}</p>
+			{/if}
 			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
 			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} /></label>
 		</div>
@@ -122,6 +127,7 @@
 		</p>
 	{/if}
 </form>
+{/if}
 
 {#if openByMember.length}
 	<h2>Offen pro Person</h2>
@@ -146,20 +152,29 @@
 				<tr>
 					<td class="nowrap">{formatDate(p.date)}</td>
 					<td>{memberName.get(p.member) ?? '(gelöscht)'}</td>
-					<td>{p.title}{#if p.note}<div class="muted small">{p.note}</div>{/if}</td>
-					<td class="nowrap">{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</td>
+					<td>
+						{p.title}
+						{#if isMonetary(p) && descriptionOf(p)}<div class="muted small pre">{descriptionOf(p)}</div>{/if}
+						{#if p.note}<div class="muted small">Notiz: {p.note}</div>{/if}
+					</td>
+					<!-- Money: the amount. Non-monetary: what has to be done (the catalogue description). -->
+					<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)}>
+						{isMonetary(p) ? euro(p.amount) : descriptionOf(p) || penaltyKindLabel.other}
+					</td>
 					<td class="nowrap">
 						{#if isMonetary(p) && t}
 							<span class="badge ok" title={t.booked_by ? `gebucht von ${t.booked_by}` : ''}>bezahlt {formatDate(t.date)}</span>
-							<button class="small" onclick={() => reopen(p)}>Stornieren</button>
+							{#if canManageTreasury()}<button class="small" onclick={() => reopen(p)}>Stornieren</button>{/if}
 						{:else if !isMonetary(p) && p.done_at}
 							<span class="badge ok">erledigt {formatDate(p.done_at)}</span>
-							<button class="small" onclick={() => reopen(p)}>Wieder offen</button>
-						{:else}
+							{#if canManageTreasury()}<button class="small" onclick={() => reopen(p)}>Wieder offen</button>{/if}
+						{:else if canManageTreasury()}
 							<button class="small primary" onclick={() => settle(p)}>{isMonetary(p) ? 'Bezahlt' : 'Erledigt'}</button>
+						{:else}
+							<span class="badge">offen</span>
 						{/if}
 					</td>
-					<td>{#if !isSettled(p)}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
+					<td>{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. 🎉'}</td></tr>
@@ -178,5 +193,13 @@
 	.names {
 		margin: 0;
 		line-height: 1.8;
+	}
+	.pre {
+		white-space: pre-line;
+	}
+	td.what {
+		white-space: pre-line;
+		max-width: 18rem;
+		text-align: left;
 	}
 </style>

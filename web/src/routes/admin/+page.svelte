@@ -4,6 +4,7 @@
 	import { cellKey, indexChecks, roundCount, type Column } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
+	import { auth, isStaff } from '#lib/auth.svelte.ts';
 	import type { DutyCheck, DutyType, Member } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -62,10 +63,11 @@
 </script>
 
 {#if !data.dutyTypes.length}
-	<p class="notice">Lege unter „Einstellungen“ zuerst Dienste an (z. B. Trikots, Leibchen).</p>
+	<p class="notice">Es sind noch keine Dienste angelegt.</p>
 {:else}
-	<NextUp {data} />
+	<NextUp {data} me={auth.user?.member ?? ''} />
 
+	{#if isStaff()}
 	<div class="row between" style="margin-bottom: .75rem">
 		<div class="row">
 			<button class:primary={excludeMode} onclick={() => (excludeMode = !excludeMode)}>
@@ -85,6 +87,7 @@
 			{/each}
 		</div>
 	</div>
+	{/if}
 
 	{#if excludeMode}
 		<p class="notice small">
@@ -92,10 +95,14 @@
 		</p>
 	{/if}
 
-	<DutyMatrix {data} editable {excludeMode} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
+	<DutyMatrix {data} me={auth.user?.member ?? ''} editable={isStaff()} {excludeMode} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
 
 	<p class="muted small" style="margin-top: .75rem">
-		Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den
-		Haken. Inaktive (blass) zählen nicht mit. Rollen vergibst du unter „Einstellungen“.
+		{#if isStaff()}
+			Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den
+			Haken. Inaktive (blass) zählen nicht mit. Rollen verteilt der Trainer im Tab „Mitglieder“.
+		{:else}
+			Deine Zeile ist hervorgehoben. Abhaken können nur Trainer und Kassenwart. Inaktive (blass) zählen nicht mit.
+		{/if}
 	</p>
 {/if}

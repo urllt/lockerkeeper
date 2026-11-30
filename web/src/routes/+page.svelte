@@ -14,7 +14,7 @@
 </script>
 
 <h1>🤾 Team-Dienste</h1>
-<p class="muted">Wer hat schon gewaschen? Die Dienstliste deines Teams.</p>
+<p class="muted">Deine Team Management App</p>
 
 {#if last}
 	<div class="card">

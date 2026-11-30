@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import { GROUPS, ROLES, groupOf, roleLabels, rowsOf } from '#lib/checklist.ts';
-	import type { Member, MemberRole } from '#lib/types.ts';
+	import { auth, isCoach } from '#lib/auth.svelte.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
+	import { accounts, deleteAccount, loadAccounts, updateAccount } from '#lib/accounts-store.svelte.ts';
+	import Accounts from '#lib/components/Accounts.svelte';
+	import { GROUPS, ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
+	import type { Member, MemberRole, StaffUser } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	// Players, then inactive, then coaches / support staff / treasurer – each alphabetically.
@@ -12,6 +16,22 @@
 		)
 	);
 
+	// ---- Accounts (coach only) ------------------------------------------------------------
+	$effect(() => {
+		if (isCoach()) loadAccounts();
+	});
+	const approved = $derived(accounts.list.filter((a) => a.status === 'approved'));
+	const accountOf = $derived(new Map(approved.filter((a) => a.member).map((a) => [a.member, a])));
+	const unlinked = $derived(approved.filter((a) => !a.member || !data.members.some((m) => m.id === a.member)));
+	const linkedMembers = $derived(new Set(accounts.list.map((a) => a.member).filter(Boolean)));
+	const columns = $derived(ROLES.length + 2);
+
+	function removeAccess(a: StaffUser) {
+		if (!confirm(`Zugang von ${a.name || a.email} löschen? Die Person kann sich dann nicht mehr anmelden. Der Name in der Liste bleibt.`)) return;
+		deleteAccount(a);
+	}
+
+	// ---- Members ----------------------------------------------------------------------------
 	let names = $state('');
 	let newRoles = $state<MemberRole[]>(['player']);
 
@@ -19,10 +39,10 @@
 		e.preventDefault();
 		// Several names at once: one per line or comma separated.
 		const list = names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
-		await act(async () => {
+		const ok = await act(async () => {
 			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: newRoles });
 		});
-		if (!admin.error) names = '';
+		if (ok) names = '';
 	}
 
 	function rename(m: Member, name: string) {
@@ -30,12 +50,47 @@
 		if (name && name !== m.name) act(() => pb.collection('members').update(m.id, { name }));
 	}
 
+	/** Roles: any combination per member – only the coach changes them. The linked login's
+	 * permission follows on the server, so the account list is reloaded afterwards. */
+	async function toggleRole(m: Member, role: MemberRole, box: HTMLInputElement) {
+		const current = rolesOf(m);
+		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
+		if (role === 'coach' && m.id === auth.user?.member && !next.includes('coach')) {
+			box.checked = true;
+			showToast('Du kannst dir die Trainer-Rechte nicht selbst entziehen. Das muss ein anderer Trainer machen.');
+			return;
+		}
+		const ok = await act(() => pb.collection('members').update(m.id, { roles: next }));
+		// If the server refused (e.g. own Trainer role), show the real state again.
+		const fresh = data.members.find((x) => x.id === m.id);
+		box.checked = fresh ? rolesOf(fresh).includes(role) : box.checked;
+		if (isCoach()) loadAccounts();
+	}
+
 	function remove(m: Member) {
-		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen in den Einstellungen die Rolle „Inaktiv“ geben.`)) return;
+		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen die Rolle „Inaktiv“ geben.`)) return;
 		act(() => pb.collection('members').delete(m.id));
 	}
 </script>
 
+{#snippet login(a: StaffUser)}
+	{@const self = a.id === auth.user?.id}
+	<button
+		class="login tick on"
+		title={`Mit Login verknüpft: ${a.email}${self ? ' (du)' : ' – antippen, um den Login zu löschen'}`}
+		aria-label={`${a.name || a.email} hat einen Login`}
+		onclick={() => !self && removeAccess(a)}
+	>
+		✓
+	</button>
+{/snippet}
+
+{#if isCoach()}
+	<Accounts members={data.members} />
+{/if}
+
+<h2>Mitglieder</h2>
+{#if isCoach()}
 <form class="card stack" onsubmit={add}>
 	<h3>Mitglieder hinzufügen</h3>
 	<textarea class="input" rows="3" bind:value={names} placeholder="Namen, einer pro Zeile oder mit Komma getrennt"></textarea>
@@ -48,36 +103,134 @@
 	<div><button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button></div>
 	<p class="muted small">Datenschutz: Die Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
+{/if}
 
-{#each groups as g (g.id)}
-	<h2>{g.label} <span class="muted small">({g.members.length})</span></h2>
+{#if groups.length || unlinked.length}
 	<div class="card" style="overflow-x: auto">
-		<table>
+		<table class="members">
+			<thead>
+				<tr>
+					<th>Name</th>
+					{#each ROLES as r (r.id)}<th>{r.label}</th>{/each}
+					<th></th>
+				</tr>
+			</thead>
 			<tbody>
-				{#each g.members as m (m.id)}
-					<tr class:inactive={g.id === 'inactive'}>
-						<td style="width: 100%">
-							<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" style="width: 100%; min-width: 8rem" />
-						</td>
-						<td class="nowrap muted small">{roleLabels(m)}</td>
-						<td><button class="small danger" onclick={() => remove(m)} title="Löschen">✕</button></td>
+				{#each groups as g (g.id)}
+					<tr class="group">
+						<td colspan={columns}>{g.label} <span class="count">({g.members.length})</span></td>
 					</tr>
+					{#each g.members as m (m.id)}
+						{@const a = accountOf.get(m.id)}
+						<tr class:inactive={g.id === 'inactive'}>
+							<td class="name">
+								{#if isCoach()}
+									<div class="row" style="flex-wrap: nowrap">
+										<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
+										{#if a}{@render login(a)}{/if}
+									</div>
+								{:else}
+									<span class="plain">{m.name}</span>
+								{/if}
+							</td>
+							{#each ROLES as r (r.id)}
+								<td>
+									{#if isCoach()}
+										<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={(e) => toggleRole(m, r.id, e.currentTarget)}
+											aria-label={`${m.name}: ${r.label}`} />
+									{:else}
+										<span class="tick" class:on={rolesOf(m).includes(r.id)} role="img"
+											aria-label={`${r.label}: ${rolesOf(m).includes(r.id) ? 'ja' : 'nein'}`}>{#if rolesOf(m).includes(r.id)}✓{/if}</span>
+									{/if}
+								</td>
+							{/each}
+							<td>{#if isCoach()}<button class="small danger" onclick={() => remove(m)} title="Mitglied löschen">✕</button>{/if}</td>
+						</tr>
+					{/each}
 				{/each}
+
+				{#if isCoach() && unlinked.length}
+					<tr class="group">
+						<td colspan={columns}>Zugänge ohne Namen in der Liste <span class="count">({unlinked.length})</span></td>
+					</tr>
+					{#each unlinked as a (a.id)}
+						{@const self = a.id === auth.user?.id}
+						<tr>
+							<td class="name">
+								<select value="" onchange={(e) => updateAccount(a, { member: e.currentTarget.value })}
+										aria-label={self ? 'Mich mit meinem Namen verknüpfen' : `Namen für ${a.name || a.email} wählen`}>
+										<option value="">{self ? `${a.name || 'Ich'} – mich mit meinem Namen verknüpfen …` : `${a.name || a.email} – mit Namen verknüpfen …`}</option>
+										{#each rowsOf(data.members) as m (m.id)}
+											<option value={m.id} disabled={linkedMembers.has(m.id)}>{m.name}</option>
+										{/each}
+									</select>
+							</td>
+							<td colspan={ROLES.length} class="left">{@render login(a)} <span class="muted small">{a.email} · nur ansehen, bis der Login mit einem Namen verknüpft ist</span></td>
+							<td></td>
+						</tr>
+					{/each}
+				{/if}
 			</tbody>
 		</table>
 	</div>
 {:else}
 	<p class="muted">Noch keine Mitglieder.</p>
-{/each}
+{/if}
 
 <p class="muted small">
-	Rollen (auch mehrere pro Person) vergibst du unter „Einstellungen“. Dienste abhaken und Spieler von einzelnen
-	Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
-	blass und zählen bei den offenen Diensten nicht mit.
+	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' – ändern kann sie nur der Trainer'}. <strong>Inaktiv</strong> =
+	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler.
+	<br />Die Häkchen allein bestimmen, was jemand in der App darf: <strong>Trainer</strong> verwaltet alles,
+	<strong>Kassenwart</strong> bearbeitet Dienste, Termine und Kasse, alle anderen können alles sehen, aber nichts ändern.
+	{#if isCoach()}Ein heller Haken hinter dem Namen = mit einem Login (E-Mail) verknüpft; antippen, um den Login zu löschen.{/if}
 </p>
 
 <style>
-	tr.inactive input {
+	.members td.name {
+		width: 100%;
+		text-align: left;
+	}
+	.members td.name input,
+	.members td.name select {
+		width: 100%;
+		min-width: 8rem;
+	}
+	.members td.name .row input {
+		flex: 1;
+	}
+	.members .left {
+		text-align: left;
+	}
+	/* Light tick: this member is linked to a login (e-mail). */
+	.login {
+		flex: none;
+		opacity: 0.45;
+		cursor: pointer;
+	}
+	.login:hover {
+		opacity: 0.9;
+	}
+	.plain {
+		display: inline-block;
+		padding: 0.45rem 0;
+	}
+	tr.inactive .plain {
+		color: var(--muted);
+	}
+	tr.group td {
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--muted);
+		background: var(--bg);
+		padding-top: 0.6rem;
+		text-align: left;
+	}
+	tr.group .count {
+		font-weight: 400;
+	}
+	tr.inactive td.name input {
 		color: var(--muted);
 	}
 </style>

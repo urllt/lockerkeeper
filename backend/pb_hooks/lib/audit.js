@@ -16,6 +16,7 @@ const NOUN = {
   penalties: "Strafe",
   penalty_types: "Strafenkatalog",
   contributions: "Beitrag",
+  users: "Konto",
 };
 
 const VERB = {
@@ -50,6 +51,9 @@ const FIELD_LABEL = {
   contribution: "Beitrag",
   due: "Fällig am",
   excluded_contributions: "Befreit von Beitrag",
+  status: "Status",
+  role: "Berechtigung",
+  email: "E-Mail",
 };
 
 /** Relation fields → collection they point to (to show names instead of ids). */
@@ -63,7 +67,12 @@ const RELATION = {
   excluded_contributions: "contributions",
 };
 
-const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, booked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
+const IGNORED = {
+  id: 1, created: 1, updated: 1, team: 1, checked_by: 1, booked_by: 1, sort: 1, collectionId: 1, collectionName: 1,
+  verified: 1, emailVisibility: 1, avatar: 1, password: 1, tokenKey: 1,
+};
+const STATUS = { pending: "wartet auf Freigabe", approved: "freigegeben" };
+const PERMISSION = { player: "Spieler", treasurer: "Kassenwart", coach: "Trainer" };
 const KIND = { game: "Spiel", training: "Training", other: "Sonstiges" };
 const PENALTY_KIND = { money: "Geldstrafe", other: "Sachstrafe" };
 const CATEGORY = { contribution: "Beitrag", penalty: "Strafe", income: "Einnahme", expense: "Ausgabe" };
@@ -102,6 +111,8 @@ function describe(input) {
     }
     if (field === "kind") return (collection === "penalty_types" ? PENALTY_KIND : KIND)[value] || String(value || "");
     if (field === "category") return CATEGORY[value] || String(value || "");
+    if (field === "status") return STATUS[value] || String(value || "");
+    if (field === "role") return PERMISSION[value] || String(value || "");
     if (field === "amount") return value === "" || value === null || value === undefined ? "" : euro(value, collection === "transactions");
     if (field === "roles") return (Array.isArray(value) ? value : value ? [value] : []).map((r) => ROLE[r] || r).join(", ");
     if (typeof value === "boolean") return value ? "ja" : "nein";
@@ -136,6 +147,12 @@ function describe(input) {
     const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);
     summary = `Buchung ${{ create: "hinzugefügt", update: "geändert", delete: "storniert" }[action]}: ${parts.filter(Boolean).join(" ")}`;
+  } else if (collection === "users") {
+    const who = current.name || current.email || "";
+    const statusChange = changes.find((c) => c.field === "status");
+    if (action === "update" && statusChange && after.status === "approved") summary = `Konto freigegeben: ${who}`;
+    else if (action === "delete") summary = `Konto gelöscht: ${who}`;
+    else summary = `Konto ${VERB[action]}: ${who}`;
   } else if (collection === "penalties") {
     const what = Number(current.amount) > 0 ? ` (${euro(current.amount)})` : " (Sachstrafe)";
     summary = `Strafe ${VERB[action]}: ${current.title} – ${nameOf("members", current.member)}${what}`;

@@ -18,7 +18,7 @@ onRecordCreateRequest(
     audit.write(e, "create", null, audit.snapshot(e.record));
   },
   "duty_checks", "members", "duty_types", "events", "teams",
-  "transactions", "penalties", "penalty_types", "contributions",
+  "transactions", "penalties", "penalty_types", "contributions", "users",
 );
 
 onRecordUpdateRequest(
@@ -29,7 +29,7 @@ onRecordUpdateRequest(
     audit.write(e, "update", before, audit.snapshot(e.record));
   },
   "duty_checks", "members", "duty_types", "events", "teams",
-  "transactions", "penalties", "penalty_types", "contributions",
+  "transactions", "penalties", "penalty_types", "contributions", "users",
 );
 
 onRecordDeleteRequest(
@@ -42,7 +42,7 @@ onRecordDeleteRequest(
     audit.save(e, prepared);
   },
   "duty_checks", "members", "duty_types", "events", "teams",
-  "transactions", "penalties", "penalty_types", "contributions",
+  "transactions", "penalties", "penalty_types", "contributions", "users",
 );
 
 // New teams (created in the dashboard) get the default duties.

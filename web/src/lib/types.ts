@@ -76,10 +76,15 @@ export interface AuditEntry {
 	changes: AuditChange[] | null;
 }
 
+export type Permission = 'player' | 'treasurer' | 'coach';
+
+/** Login account. What it may do depends only on the role ticks of the linked member. */
 export interface StaffUser extends BaseRecord {
 	email: string;
 	name: string;
-	role: 'coach' | 'treasurer';
+	status: 'pending' | 'approved';
+	/** Linked member in the team list (its role ticks define the permissions). */
+	member: string;
 	team: string;
 	avatar: string;
 	verified: boolean;
@@ -96,6 +101,8 @@ export interface PenaltyType extends BaseRecord {
 	name: string;
 	kind: PenaltyKind | '';
 	amount: number;
+	/** Free text, e.g. what exactly a non-monetary fine means. */
+	description: string;
 }
 
 export interface Penalty extends BaseRecord {

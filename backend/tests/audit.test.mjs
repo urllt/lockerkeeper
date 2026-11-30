@@ -65,3 +65,14 @@ test("non-monetary fines", () => {
   const type = describe({ collection: "penalty_types", action: "create", after: { name: "Kuchen", kind: "other", amount: 0 }, nameOf });
   assert.ok(type.changes.some((c) => c.label === "Art" && c.to === "Sachstrafe"));
 });
+
+test("account approval and permission changes", () => {
+  const before = { name: "Lena", email: "lena@example.com", status: "pending", role: "player", tokenKey: "secret", verified: false };
+  const approved = describe({ collection: "users", action: "update", before, after: { ...before, status: "approved", verified: true }, nameOf });
+  assert.equal(approved.summary, "Konto freigegeben: Lena");
+  assert.deepEqual(approved.changes, [{ field: "status", label: "Status", from: "wartet auf Freigabe", to: "freigegeben" }]);
+  const promoted = describe({ collection: "users", action: "update", before: { ...before, status: "approved" }, after: { ...before, status: "approved", role: "treasurer" }, nameOf });
+  assert.equal(promoted.summary, "Konto geändert: Lena");
+  assert.equal(promoted.changes[0].to, "Kassenwart");
+  assert.equal(JSON.stringify(promoted).includes("secret"), false);
+});

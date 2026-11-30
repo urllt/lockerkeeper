@@ -2,7 +2,7 @@
 	// Transactions ("Buchungen"): every payment in or out of the team fund.
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { dateInputToPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { canManageTreasury, dateInputToPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { categoryLabel, euroSigned, transactionsCsv } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
@@ -22,7 +22,7 @@
 		e.preventDefault();
 		const amount = Math.abs(Number(String(form.amount).replace(',', '.')));
 		if (!amount) return;
-		await treasuryAct(() =>
+		const ok = await treasuryAct(() =>
 			pb.collection('transactions').create({
 				team: data.team.id,
 				date: dateInputToPb(form.date),
@@ -32,7 +32,7 @@
 				member: form.member
 			})
 		);
-		if (!treasury.error) form = emptyForm();
+		if (ok) form = emptyForm();
 	}
 
 	function cancel(t: Transaction) {
@@ -52,6 +52,7 @@
 	}
 </script>
 
+{#if canManageTreasury()}
 <form class="card stack" onsubmit={book}>
 	<h3>Neue Buchung</h3>
 	<div class="form-grid">
@@ -78,6 +79,7 @@
 	<div><button class="primary" type="submit">Buchen</button></div>
 	<p class="muted small">Strafen und Beiträge werden automatisch gebucht, wenn du sie in den Tabs „Strafen“ und „Beiträge“ als bezahlt markierst.</p>
 </form>
+{/if}
 
 <div class="row between">
 	<h2>Alle Buchungen</h2>
@@ -106,7 +108,7 @@
 					<td>{t.member ? memberName.get(t.member) ?? '(gelöscht)' : ''}</td>
 					<td><span class="badge">{categoryLabel[t.category]}</span></td>
 					<td class="nowrap amount" class:neg={t.amount < 0}>{euroSigned(t.amount)}</td>
-					<td><button class="small danger" onclick={() => cancel(t)} title="Stornieren">✕</button></td>
+					<td>{#if canManageTreasury()}<button class="small danger" onclick={() => cancel(t)} title="Stornieren">✕</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr><td colspan="6" class="muted">Noch keine Buchungen.</td></tr>

@@ -40,8 +40,8 @@ if (!existing.items.length) {
     email: COACH_EMAIL,
     password: COACH_PASSWORD,
     passwordConfirm: COACH_PASSWORD,
-    name: "Coach Demo",
-    role: "coach",
+    // The first login of a team automatically gets an entry "Tom" with the Trainer tick.
+    name: "Tom",
     team: team.id,
     verified: true,
   });
@@ -55,13 +55,14 @@ const coach = (await api("POST", "/api/collections/users/auth-with-password", nu
 const create = (col, body) => api("POST", `/api/collections/${col}/records`, coach, { team: team.id, ...body });
 const filter = (f) => encodeURIComponent(f);
 
-const existingMembers = await api("GET", `/api/collections/members/records?perPage=1&filter=${filter(`team="${team.id}"`)}`, admin);
-if (existingMembers.totalItems > 0) {
-  console.log(`Team "${team.name}" already has members – nothing seeded.`);
+const existingChecks = await api("GET", `/api/collections/duty_checks/records?perPage=1&filter=${filter(`team="${team.id}"`)}`, admin);
+if (existingChecks.totalItems > 0) {
+  console.log(`Team "${team.name}" already has data – nothing seeded.`);
   console.log(`Public link: ${BASE}/t/${team.public_key}`);
-  console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+  console.log(`Coach login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
   process.exit(0);
 }
+const already = new Set((await api("GET", `/api/collections/members/records?perPage=200&filter=${filter(`team="${team.id}"`)}`, admin)).items.map((m) => m.name));
 
 // Duty types (created by the migrations): two rounds each.
 const types = (await api("GET", `/api/collections/duty_types/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
@@ -95,7 +96,14 @@ for (const [i, [name, excluded, leibchen, trikots, roles]] of sheet.entries()) {
   // Coaches/staff don't wash in the demo; excluded players skip the jerseys.
   const isTeamStaff = !roles.includes("player") && !roles.includes("inactive");
   const excludedTypes = isTeamStaff ? [L, T] : excluded ? [T] : [];
-  const m = await create("members", { name, roles, excluded_duty_types: excludedTypes.filter(Boolean) });
+  let m;
+  if (already.has(name)) {
+    // "Tom" was created together with the coach login – just complete it.
+    const found = (await api("GET", `/api/collections/members/records?filter=${filter(`team="${team.id}" && name="${name}"`)}`, admin)).items[0];
+    m = await api("PATCH", `/api/collections/members/records/${found.id}`, coach, { excluded_duty_types: excludedTypes.filter(Boolean) });
+  } else {
+    m = await create("members", { name, roles, excluded_duty_types: excludedTypes.filter(Boolean) });
+  }
   memberIds[name] = m.id;
   for (const [type, rounds] of [[L, leibchen], [T, trikots]]) {
     for (const round of rounds) {
@@ -133,8 +141,11 @@ for (const [name, amount] of [["Zu spät zum Training", 2], ["Training verpasst 
   catalogue[name] = (await create("penalty_types", { name, amount, kind: "money" })).id;
 }
 // Non-monetary fines.
-for (const name of ["Kuchen fürs Team mitbringen", "Kiste Getränke nach dem Spiel"]) {
-  catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other" })).id;
+for (const [name, description] of [
+  ["Kuchen fürs Team mitbringen", "Selbstgebacken, zum nächsten Training – muss für die ganze Mannschaft reichen."],
+  ["Kiste Getränke nach dem Spiel", "Eine Kiste (Wasser, Apfelschorle oder Bier) direkt nach dem nächsten Heimspiel in die Kabine."],
+]) {
+  catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other", description })).id;
 }
 const fines = [
   ["Samu", "Zu spät zum Training", -20, true],
@@ -165,6 +176,25 @@ for (const name of ["Alex", "Felix", "Obi"]) {
 await book({ date: day(-25), amount: 150, category: "income", description: "Spende Autohaus Beispiel" });
 await book({ date: day(-12), amount: -64.9, category: "expense", description: "Neue Bälle (2 Stück)" });
 
-console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games and a team fund.`);
+// Accounts: an approved player (Samu) and an open request (Julius).
+const PLAYER_EMAIL = "spieler@example.com";
+const PLAYER_PASSWORD = "spieler-demo-123";
+await api("POST", "/api/collections/users/records", admin, {
+  email: PLAYER_EMAIL,
+  emailVisibility: true,
+  password: PLAYER_PASSWORD,
+  passwordConfirm: PLAYER_PASSWORD,
+  name: "Samu",
+  status: "approved",
+  team: team.id,
+  member: memberIds["Samu"],
+  verified: true,
+});
+const inviteKey = (await api("GET", `/api/collections/teams/records/${team.id}`, admin)).invite_key;
+await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"] });
+
+console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);
-console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+console.log(`Coach login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+console.log(`Player login: spieler@example.com / spieler-demo-123 (password login)`);
+console.log(`Invite link: ${BASE}/join/${inviteKey}`);

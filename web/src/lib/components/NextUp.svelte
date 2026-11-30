@@ -1,6 +1,7 @@
 <script lang="ts">
-	// "Noch offen" per duty: the current round and who still has to wash.
-	import { columnStatus, currentRound, indexChecks, rowsOf } from '../checklist';
+	// "Noch offen" per duty: the current round prominently, later rounds (2, 3, …) smaller
+	// and greyed out, so it is easy to see who is next and who comes after that.
+	import { columnStatus, currentRound, indexChecks, roundCount, rowsOf } from '../checklist';
 	import type { TeamData } from '../team-data';
 
 	let { data, me = '' }: { data: TeamData; me?: string } = $props();
@@ -11,8 +12,14 @@
 		[...data.dutyTypes]
 			.sort((a, b) => (a.sort || 0) - (b.sort || 0))
 			.map((type) => {
-				const round = currentRound(type, rows, data.checks, index);
-				return { type, round, ...columnStatus({ type, round, label: '' }, rows, index) };
+				const first = currentRound(type, rows, data.checks, index);
+				const last = roundCount(type, data.checks);
+				const rounds = [];
+				for (let round = first; round <= last; round++) {
+					const s = columnStatus({ type, round, label: '' }, rows, index);
+					if (s.open.length || round === first) rounds.push({ round, ...s });
+				}
+				return { type, rounds };
 			})
 	);
 </script>
@@ -20,15 +27,24 @@
 <div class="next">
 	{#each summary as s (s.type.id)}
 		<div class="card">
-			<h3>{s.type.icon} {s.type.name} – Runde {s.round}</h3>
-			{#if s.open.length}
-				<div class="muted small">Noch offen ({s.open.length} von {s.total}):</div>
-				<p class="names">
-					{#each s.open as m, i (m.id)}<span class:me={m.id === me}>{m.name}</span>{i < s.open.length - 1 ? ', ' : ''}{/each}
-				</p>
-			{:else}
-				<p class="ok">Alle erledigt ✓</p>
-			{/if}
+			<h3>{s.type.icon} {s.type.name}</h3>
+			{#each s.rounds as r, i (r.round)}
+				<div class="round" class:later={i > 0}>
+					<div class="label">
+						<span class="badge" class:current={i === 0}>Runde {r.round}</span>
+						{#if r.open.length}
+							<span class="muted small">noch offen: {r.open.length} von {r.total}</span>
+						{/if}
+					</div>
+					{#if r.open.length}
+						<p class="names">
+							{#each r.open as m, j (m.id)}<span class:me={m.id === me}>{m.name}</span>{j < r.open.length - 1 ? ', ' : ''}{/each}
+						</p>
+					{:else}
+						<p class="ok">Alle erledigt ✓</p>
+					{/if}
+				</div>
+			{/each}
 		</div>
 	{/each}
 </div>
@@ -36,25 +52,45 @@
 <style>
 	.next {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem;
 		margin-bottom: 1rem;
 	}
 	.next .card {
 		margin: 0;
 	}
+	.round + .round {
+		margin-top: 0.6rem;
+		padding-top: 0.6rem;
+		border-top: 1px dashed var(--line);
+	}
+	.label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.badge.current {
+		background: var(--accent);
+		color: #fff;
+	}
 	.names {
-		margin: 0.35rem 0 0;
+		margin: 0.3rem 0 0;
 		line-height: 1.6;
+	}
+	/* Later rounds: smaller and greyed out – current round first. */
+	.later .names {
+		font-size: 0.875rem;
+		color: var(--muted);
 	}
 	.names .me {
 		font-weight: 700;
 		background: var(--me);
 		border-radius: 4px;
+		color: var(--text);
 	}
 	.ok {
 		color: var(--ok);
-		margin: 0.4rem 0 0;
+		margin: 0.3rem 0 0;
 		font-weight: 600;
 	}
 </style>
