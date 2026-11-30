@@ -127,7 +127,7 @@ routerAdd(
       actor_name: e.auth.getString("name") || e.auth.getString("email"),
       actor_role: e.auth.getString("role"),
       action: "update",
-      collection: "teams",
+      collection: "invite", // shown under "Mitglieder" in the change log
       record_id: team.id,
       summary: "Neuer Einladungslink erzeugt (alter Link ungültig)",
     });

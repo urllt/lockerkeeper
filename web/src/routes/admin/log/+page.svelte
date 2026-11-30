@@ -8,16 +8,15 @@
 	import type { AuditEntry } from '#lib/types.ts';
 
 	const PER_PAGE = 50;
-	const areas = [
-		{ id: '', label: 'Alles' },
-		{ id: 'duty_checks', label: 'Haken' },
-		{ id: 'members', label: 'Mitglieder' },
-		{ id: 'events', label: 'Termine' },
-		{ id: 'treasury', label: 'Kasse' },
-		{ id: 'settings', label: 'Einstellungen' }
+	// Same names and order as the main tabs; each filter shows what is changed in that tab.
+	const areas: { id: string; label: string; collections: string[] }[] = [
+		{ id: '', label: 'Alles', collections: [] },
+		{ id: 'duties', label: 'Dienste', collections: ['duty_checks', 'duty_types'] },
+		{ id: 'events', label: 'Termine', collections: ['events'] },
+		{ id: 'members', label: 'Mitglieder', collections: ['members', 'users', 'invite'] },
+		{ id: 'treasury', label: 'Kasse', collections: ['transactions', 'penalties', 'penalty_types', 'contributions'] },
+		{ id: 'settings', label: 'Einstellungen', collections: ['teams'] }
 	];
-	const settingsCollections = ['duty_types', 'teams'];
-	const treasuryCollections = ['transactions', 'penalties', 'penalty_types', 'contributions'];
 
 	const data = $derived(admin.data!);
 
@@ -35,13 +34,8 @@
 	function filter() {
 		const parts = ['team = {:team}'];
 		const params: Record<string, unknown> = { team: data.team.id, actor, search };
-		const anyOf = (cols: string[]) => `(${cols.map((c) => `collection = "${c}"`).join(' || ')})`;
-		if (area === 'settings') parts.push(anyOf(settingsCollections));
-		else if (area === 'treasury') parts.push(anyOf(treasuryCollections));
-		else if (area) {
-			parts.push('collection = {:area}');
-			params.area = area;
-		}
+		const cols = areas.find((a) => a.id === area)?.collections ?? [];
+		if (cols.length) parts.push(`(${cols.map((c) => `collection = "${c}"`).join(' || ')})`);
 		if (actor) parts.push('actor_name = {:actor}');
 		if (search.trim()) parts.push('summary ~ {:search}');
 		return pb.filter(parts.join(' && '), params);
