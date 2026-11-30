@@ -141,8 +141,11 @@ for (const [name, amount] of [["Zu spät zum Training", 2], ["Training verpasst 
   catalogue[name] = (await create("penalty_types", { name, amount, kind: "money" })).id;
 }
 // Non-monetary fines.
-for (const name of ["Kuchen fürs Team mitbringen", "Kiste Getränke nach dem Spiel"]) {
-  catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other" })).id;
+for (const [name, description] of [
+  ["Kuchen fürs Team mitbringen", "Selbstgebacken, zum nächsten Training – muss für die ganze Mannschaft reichen."],
+  ["Kiste Getränke nach dem Spiel", "Eine Kiste (Wasser, Apfelschorle oder Bier) direkt nach dem nächsten Heimspiel in die Kabine."],
+]) {
+  catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other", description })).id;
 }
 const fines = [
   ["Samu", "Zu spät zum Training", -20, true],

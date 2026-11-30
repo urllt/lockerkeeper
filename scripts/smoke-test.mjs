@@ -192,8 +192,8 @@ try {
   check(txLog.items.some((x) => x.summary.startsWith("Buchung hinzugefügt: −35,50 € Neue Bälle")), "expenses appear in the change log");
 
   // Non-monetary fines -------------------------------------------------------------------
-  const cake = await mk(A, "penalty_types", { team: teamA.id, name: "Kuchen mitbringen", amount: 0, kind: "other" });
-  check(cake.status === 200 && cake.json.kind === "other", "catalogue can hold non-monetary fines");
+  const cake = await mk(A, "penalty_types", { team: teamA.id, name: "Kuchen mitbringen", amount: 0, kind: "other", description: "Selbstgebacken, für alle" });
+  check(cake.status === 200 && cake.json.kind === "other" && cake.json.description === "Selbstgebacken, für alle", "catalogue can hold non-monetary fines with a description");
   const cakePen = await mk(A, "penalties", { team: teamA.id, member: ms[1].id, penalty_type: cake.json.id, title: "Kuchen mitbringen", amount: 0, date: inDays(0) });
   check(cakePen.status === 200, "a non-monetary fine (amount 0) can be given");
   const doneCake = await api("PATCH", `/api/collections/penalties/records/${cakePen.json.id}`, { token: A, body: { done_at: inDays(0) } });

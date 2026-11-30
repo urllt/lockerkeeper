@@ -19,7 +19,7 @@
 
 	const parseAmount = (v: string) => Math.abs(Number(String(v).replace(',', '.'))) || 0;
 
-	let form = $state({ name: '', kind: 'money' as PenaltyKind, amount: '' });
+	let form = $state({ name: '', kind: 'money' as PenaltyKind, amount: '', description: '' });
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
 		const ok = await treasuryAct(() =>
@@ -27,10 +27,11 @@
 				team: data.team.id,
 				name: form.name.trim(),
 				kind: form.kind,
-				amount: form.kind === 'money' ? parseAmount(form.amount) : 0
+				amount: form.kind === 'money' ? parseAmount(form.amount) : 0,
+				description: form.description.trim()
 			})
 		);
-		if (ok) form = { name: '', kind: form.kind, amount: '' };
+		if (ok) form = { name: '', kind: form.kind, amount: '', description: '' };
 	}
 
 	const update = (t: PenaltyType, patch: Partial<PenaltyType>) => treasuryAct(() => pb.collection('penalty_types').update(t.id, patch));
@@ -62,6 +63,19 @@
 		{#if form.kind === 'money'}
 			<label class="field">Betrag (€) <input inputmode="decimal" bind:value={form.amount} placeholder="2,00" required /></label>
 		{/if}
+		<label class="field" style="grid-column: 1 / -1">
+			{form.kind === 'other' ? 'Was genau ist zu tun?' : 'Beschreibung (optional)'}
+			<textarea
+				class="input"
+				rows="2"
+				maxlength="500"
+				bind:value={form.description}
+				required={form.kind === 'other'}
+				placeholder={form.kind === 'other'
+					? 'z. B. Selbstgebackener Kuchen fürs nächste Training – muss für die ganze Mannschaft reichen'
+					: 'z. B. gilt ab 5 Minuten Verspätung'}
+			></textarea>
+		</label>
 	</div>
 	<div><button class="primary" type="submit">Hinzufügen</button></div>
 </form>
@@ -79,7 +93,10 @@
 					{#each g.items as t (t.id)}
 						{#if !canManageTreasury()}
 							<tr>
-								<td style="width: 100%">{t.name}</td>
+								<td style="width: 100%">
+									{t.name}
+									{#if t.description}<div class="muted small desc">{t.description}</div>{/if}
+								</td>
 								<td>{penaltyKindLabel[kindOf(t)]}</td>
 								{#if g.kind === 'money'}<td class="nowrap">{euro(t.amount)}</td>{/if}
 								<td class="muted small">{used.get(t.id) ?? 0}×</td>
@@ -90,6 +107,15 @@
 							<td style="width: 100%">
 								<input value={t.name} aria-label="Name" style="width: 100%; min-width: 10rem"
 									onchange={(e) => e.currentTarget.value.trim() && update(t, { name: e.currentTarget.value.trim() })} />
+								<textarea
+									class="input desc-input"
+									rows="1"
+									maxlength="500"
+									value={t.description ?? ''}
+									placeholder={kindOf(t) === 'other' ? 'Was genau ist zu tun?' : 'Beschreibung (optional)'}
+									aria-label={`Beschreibung von ${t.name}`}
+									onchange={(e) => update(t, { description: e.currentTarget.value.trim() })}
+								></textarea>
 							</td>
 							<td>
 								<select value={kindOf(t)} onchange={(e) => setKind(t, e.currentTarget.value as PenaltyKind)} aria-label={`Art von ${t.name}`}>
@@ -120,4 +146,18 @@
 <p class="muted small">
 	Strafen werden im Tab „Strafen“ immer aus diesem Katalog vergeben. Änderungen am Betrag gelten für neu vergebene
 	Strafen – bereits vergebene behalten ihren Betrag. Sachstrafen buchen kein Geld, sie werden als „erledigt“ markiert.
+	Die Beschreibung sehen alle bei der vergebenen Strafe.
 </p>
+
+<style>
+	.desc {
+		margin-top: 0.15rem;
+		white-space: pre-line;
+	}
+	.desc-input {
+		margin-top: 0.35rem;
+		font-size: 0.85rem;
+		resize: vertical;
+		min-height: 2.1rem;
+	}
+</style>

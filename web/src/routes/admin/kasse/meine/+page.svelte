@@ -62,7 +62,12 @@
 	<div class="card">
 		{#each openFines as p (p.id)}
 			<div class="row between line">
-				<span>{p.title} <span class="muted small">· {formatDate(p.date)}</span></span>
+				<span>
+					{p.title} <span class="muted small">· {formatDate(p.date)}</span>
+					{#if treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description}
+						<span class="muted small desc">{treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description}</span>
+					{/if}
+				</span>
 				<strong>{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</strong>
 			</div>
 		{:else}
@@ -124,6 +129,10 @@
 	.due-badge {
 		background: #fdecea;
 		color: var(--danger);
+	}
+	.desc {
+		display: block;
+		white-space: pre-line;
 	}
 	.line {
 		padding: 0.45rem 0;

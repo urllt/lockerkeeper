@@ -36,6 +36,7 @@
 	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '' });
 	let form = $state(emptyForm());
 	const selectedType = $derived(treasury.penaltyTypes.find((t) => t.id === form.type));
+	const descriptionOf = (p: Penalty) => treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? '';
 
 	async function give(e: SubmitEvent) {
 		e.preventDefault();
@@ -112,6 +113,9 @@
 					{/each}
 				</select>
 			</label>
+			{#if selectedType?.description}
+				<p class="notice small" style="grid-column: 1 / -1; margin: 0">{selectedType.description}</p>
+			{/if}
 			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
 			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} /></label>
 		</div>
@@ -148,7 +152,11 @@
 				<tr>
 					<td class="nowrap">{formatDate(p.date)}</td>
 					<td>{memberName.get(p.member) ?? '(gelöscht)'}</td>
-					<td>{p.title}{#if p.note}<div class="muted small">{p.note}</div>{/if}</td>
+					<td>
+						{p.title}
+						{#if descriptionOf(p)}<div class="muted small pre">{descriptionOf(p)}</div>{/if}
+						{#if p.note}<div class="muted small">Notiz: {p.note}</div>{/if}
+					</td>
 					<td class="nowrap">{isMonetary(p) ? euro(p.amount) : penaltyKindLabel.other}</td>
 					<td class="nowrap">
 						{#if isMonetary(p) && t}
@@ -182,5 +190,8 @@
 	.names {
 		margin: 0;
 		line-height: 1.8;
+	}
+	.pre {
+		white-space: pre-line;
 	}
 </style>

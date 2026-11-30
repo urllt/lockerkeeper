@@ -101,6 +101,8 @@ export interface PenaltyType extends BaseRecord {
 	name: string;
 	kind: PenaltyKind | '';
 	amount: number;
+	/** Free text, e.g. what exactly a non-monetary fine means. */
+	description: string;
 }
 
 export interface Penalty extends BaseRecord {
