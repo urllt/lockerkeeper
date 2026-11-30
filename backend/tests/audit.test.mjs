@@ -21,7 +21,7 @@ test("member update lists only changed fields, with names instead of ids", () =>
   const r = describe({ collection: "members", action: "update", before, after, nameOf });
   assert.equal(r.summary, "Mitglied geändert: Alex");
   assert.deepEqual(r.changes, [
-    { field: "roles", label: "Rollen", from: "Spieler:in", to: "Spieler:in, Kassenwart:in" },
+    { field: "roles", label: "Rollen", from: "Spieler", to: "Spieler, Kassenwart" },
     { field: "excluded_duty_types", label: "Ausgeschlossen von", from: "", to: "Trikots, Leibchen" },
   ]);
 });
@@ -41,4 +41,17 @@ test("events show title and date", () => {
   const r = describe({ collection: "events", action: "create", after: { title: "Heimspiel", start: "2026-12-05 17:00:00.000Z", kind: "game", home: true }, nameOf });
   assert.equal(r.summary, "Termin hinzugefügt: Heimspiel (2026-12-05)");
   assert.ok(r.changes.some((c) => c.label === "Art" && c.to === "Spiel"));
+});
+
+test("treasury entries are readable", () => {
+  const names2 = { ...names, "penalties/p1": "Zu spät" };
+  const nameOf2 = (col, id) => names2[`${col}/${id}`] ?? "(gelöscht)";
+  const tx = { amount: 20, category: "contribution", description: "Beitrag Januar", member: "m1", contribution: "c1", date: "2026-12-01 10:00:00.000Z" };
+  const r = describe({ collection: "transactions", action: "create", after: tx, nameOf: nameOf2 });
+  assert.equal(r.summary, "Buchung hinzugefügt: +20,00 € Beitrag Januar (Alex)");
+  assert.ok(r.changes.some((c) => c.label === "Art" && c.to === "Beitrag"));
+  const out = describe({ collection: "transactions", action: "delete", before: { amount: -12.5, category: "expense", description: "Bälle" }, nameOf: nameOf2 });
+  assert.equal(out.summary, "Buchung storniert: −12,50 € Bälle");
+  const p = describe({ collection: "penalties", action: "create", after: { title: "Zu spät", amount: 2, member: "m1" }, nameOf: nameOf2 });
+  assert.equal(p.summary, "Strafe hinzugefügt: Zu spät – Alex (2,00 €)");
 });

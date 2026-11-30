@@ -89,7 +89,7 @@
 									<span class="sr-only">ausgeschlossen</span>
 								{:else if editable}
 									<button
-										class="box"
+										class="tick"
 										class:on={!!c}
 										class:pending={pending.has(cellKey(m.id, col.type.id, col.round))}
 										aria-pressed={!!c}
@@ -101,7 +101,7 @@
 									</button>
 								{:else}
 									<span
-										class="box"
+										class="tick"
 										class:on={!!c}
 										role="img"
 										aria-label={c ? 'erledigt' : 'offen'}
@@ -190,11 +190,8 @@
 		color: var(--muted);
 		opacity: 0.75;
 	}
-	tr.inactive .box {
+	tr.inactive .tick {
 		opacity: 0.4;
-	}
-	.box.pending {
-		opacity: 0.5;
 	}
 	.sep {
 		border-left: 1px solid var(--line);
@@ -213,30 +210,6 @@
 	tfoot td.complete {
 		color: var(--ok);
 		font-weight: 600;
-	}
-	.box {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.6rem;
-		height: 1.6rem;
-		border: 2px solid var(--text);
-		border-radius: 6px;
-		background: var(--card);
-		color: var(--card);
-		font-weight: 700;
-		font-size: 1rem;
-		line-height: 1;
-		padding: 0;
-	}
-	.box.on {
-		background: var(--text);
-	}
-	button.box {
-		cursor: pointer;
-	}
-	button.box:hover {
-		border-color: var(--accent);
 	}
 	.pill {
 		font-size: 0.8rem;
@@ -269,10 +242,6 @@
 		}
 		.name {
 			min-width: 5.5rem;
-		}
-		.box {
-			width: 1.45rem;
-			height: 1.45rem;
 		}
 	}
 	.sr-only {

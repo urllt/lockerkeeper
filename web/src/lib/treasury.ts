@@ -1,0 +1,110 @@
+// Pure logic for the team fund ("Kasse"). No API code, so it can be unit tested.
+import { counts, rowsOf } from './checklist.ts';
+import type { Contribution, Member, Penalty, Transaction, TransactionCategory } from './types.ts';
+
+export const categoryLabel: Record<TransactionCategory, string> = {
+	contribution: 'Beitrag',
+	penalty: 'Strafe',
+	income: 'Einnahme',
+	expense: 'Ausgabe'
+};
+
+const euroFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+/** 12.5 → "12,50 €" */
+export const euro = (n: number) => euroFormat.format(n || 0);
+/** 12.5 → "+12,50 €", -3 → "−3,00 €" */
+export const euroSigned = (n: number) => (n < 0 ? '−' : '+') + euroFormat.format(Math.abs(n || 0));
+
+/** Rounds to cents to avoid floating point noise. */
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+export function totals(transactions: Transaction[]) {
+	let income = 0;
+	let expenses = 0;
+	for (const t of transactions) {
+		if (t.amount >= 0) income += t.amount;
+		else expenses += -t.amount;
+	}
+	return { balance: cents(income - expenses), income: cents(income), expenses: cents(expenses) };
+}
+
+/** penalty id → its payment */
+export function penaltyPayments(transactions: Transaction[]) {
+	const map = new Map<string, Transaction>();
+	for (const t of transactions) if (t.penalty) map.set(t.penalty, t);
+	return map;
+}
+
+/** `${contributionId}|${memberId}` → payment */
+export const contributionKey = (contributionId: string, memberId: string) => `${contributionId}|${memberId}`;
+export function contributionPayments(transactions: Transaction[]) {
+	const map = new Map<string, Transaction>();
+	for (const t of transactions) if (t.contribution && t.member) map.set(contributionKey(t.contribution, t.member), t);
+	return map;
+}
+
+export const isExempt = (m: Member, contributionId: string) => (m.excluded_contributions ?? []).includes(contributionId);
+
+/** Who still has to pay a contribution (inactive and exempt members don't count). */
+export function contributionStatus(c: Contribution, members: Member[], payments: Map<string, Transaction>) {
+	const due = rowsOf(members).filter((m) => counts(m) && !isExempt(m, c.id));
+	const open = due.filter((m) => !payments.has(contributionKey(c.id, m.id)));
+	return {
+		paid: due.length - open.length,
+		total: due.length,
+		open,
+		openAmount: cents(open.length * c.amount)
+	};
+}
+
+/** Open (unpaid) fines and contributions per member. */
+export function openPerMember(
+	members: Member[],
+	penalties: Penalty[],
+	contributions: Contribution[],
+	transactions: Transaction[]
+) {
+	const paidPenalties = penaltyPayments(transactions);
+	const paidContributions = contributionPayments(transactions);
+	const result = new Map<string, { penalties: number; contributions: number }>();
+	const add = (id: string, key: 'penalties' | 'contributions', amount: number) => {
+		const entry = result.get(id) ?? { penalties: 0, contributions: 0 };
+		entry[key] = cents(entry[key] + amount);
+		result.set(id, entry);
+	};
+	for (const p of penalties) if (!paidPenalties.has(p.id)) add(p.member, 'penalties', p.amount);
+	for (const c of contributions) {
+		for (const m of contributionStatus(c, members, paidContributions).open) add(m.id, 'contributions', c.amount);
+	}
+	return result;
+}
+
+/** Sum of all open fines and contributions. */
+export function openTotals(members: Member[], penalties: Penalty[], contributions: Contribution[], transactions: Transaction[]) {
+	let pen = 0;
+	let con = 0;
+	for (const v of openPerMember(members, penalties, contributions, transactions).values()) {
+		pen += v.penalties;
+		con += v.contributions;
+	}
+	return { penalties: cents(pen), contributions: cents(con) };
+}
+
+/** CSV export of transactions (semicolon separated, as Excel in Germany expects). */
+export function transactionsCsv(transactions: Transaction[], memberName: (id: string) => string) {
+	const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+	const lines = [['Datum', 'Art', 'Beschreibung', 'Mitglied', 'Betrag', 'Gebucht von'].join(';')];
+	for (const t of transactions) {
+		lines.push(
+			[
+				t.date.slice(0, 10),
+				categoryLabel[t.category],
+				esc(t.description),
+				esc(t.member ? memberName(t.member) : ''),
+				t.amount.toFixed(2).replace('.', ','),
+				esc(t.booked_by)
+			].join(';')
+		);
+	}
+	return lines.join('\r\n');
+}

@@ -14,6 +14,10 @@ into more team features later (attendance, fines, team cash …).
   "I am …" highlighting, upcoming events, calendar subscription, WhatsApp sharing.
 - **Coach & treasurer** log in (button top right, profile menu with their details) to tick boxes,
   start new rounds, manage events, members, roles and settings.
+- **Team fund** ("Kasse", only for coach and treasurer logins): balance, income, expenses and
+  open amounts at the top; sub-tabs *Buchungen* (every payment in/out, CSV export), *Strafen*
+  (fines catalogue, fines per member, mark as paid) and *Beiträge* (contribution list like the
+  duty list – tick = paid). Paying a fine or contribution books it automatically.
 - **Change log** ("Protokoll"): every tick and every change, with who did it and when – written by
   the server, nobody can edit it. Ready for fines and team cash later.
 
@@ -45,7 +49,7 @@ Dockerfile, docker-compose.yml
 | Who | How | Can do |
 |-----|-----|--------|
 | Visitor | Link `https://…/t/<team-key>` | Read checklist (no ticking), member names, events of that team |
-| Staff (`users`, role `coach`/`treasurer`) | E-mail + password at `/admin` | Manage everything of **their own team**, read its change log, edit own profile |
+| Staff (`users`, role `coach`/`treasurer`) | E-mail + password at `/admin` | Manage everything of **their own team** incl. the team fund, read its change log, edit own profile |
 | Superuser | PocketBase dashboard `/_/` | Create teams & staff accounts, backups |
 
 The key is sent as the `X-Team-Key` header and checked by PocketBase **access rules in the
@@ -73,7 +77,8 @@ Create a superuser once (or use the link that's printed in terminal 1):
 ```
 
 Optional – demo data (the team's spreadsheet: 12 players, 2 rounds each, plus one inactive
-player, a coach and a support staff member) and a staff login
+player, a coach, a support staff member and a team fund with fines and contributions) and a
+staff login
 `coach@example.com` / `coach-demo-123`:
 
 ```bash
@@ -177,8 +182,7 @@ registrations in `audit.pb.js` and a label in `pb_hooks/lib/audit.js`.
 
 The data model is built around **teams → members / events**, so these fit in naturally:
 
-- [ ] Fines catalogue + team cash for the treasurer (`fines`, `transactions`, role `treasurer`) –
-      automatically included in the change log
+- [ ] Show players their own open fines/contributions (needs personal player links)
 - [ ] Attendance (`attendance`: event, member, yes/no/maybe) – players confirm via the link
 - [ ] Link a tick to an event ("washed after the game vs. TV X")
 - [ ] Reminders (PocketBase `cronAdd` + SMTP)

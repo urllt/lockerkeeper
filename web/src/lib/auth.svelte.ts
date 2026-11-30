@@ -25,7 +25,7 @@ export function logout() {
 	pb.authStore.clear();
 }
 
-export const roleLabel: Record<string, string> = { coach: 'Trainer:in', treasurer: 'Kassenwart:in' };
+export const roleLabel: Record<string, string> = { coach: 'Trainer', treasurer: 'Kassenwart' };
 
 export function avatarUrl(user: StaffUser, size = '100x100') {
 	return user.avatar ? pb.files.getURL(user, user.avatar, { thumb: size }) : '';

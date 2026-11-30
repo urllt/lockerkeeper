@@ -2,8 +2,8 @@
 
 /**
  * Change log ("Protokoll"): every create/update/delete made through the API is written
- * to `audit_log` together with who did it. To log another collection later (fines,
- * transactions …), add its name to the three hook registrations below.
+ * to `audit_log` together with who did it – including everything in the team fund
+ * ("Kasse"). To log another collection, add its name to the three registrations below.
  *
  * Handlers run in separate JS runtimes, so everything they need is required inside.
  */
@@ -11,13 +11,14 @@
 onRecordCreateRequest(
   (e) => {
     const audit = require(`${__hooks}/lib/audit-hook.js`);
-    if (e.record.collection().name === "duty_checks") {
-      e.record.set("checked_by", audit.actorInfo(e).name);
-    }
+    const name = e.record.collection().name;
+    if (name === "duty_checks") e.record.set("checked_by", audit.actorInfo(e).name);
+    if (name === "transactions") e.record.set("booked_by", audit.actorInfo(e).name);
     e.next();
     audit.write(e, "create", null, audit.snapshot(e.record));
   },
   "duty_checks", "members", "duty_types", "events", "teams",
+  "transactions", "penalties", "penalty_types", "contributions",
 );
 
 onRecordUpdateRequest(
@@ -28,6 +29,7 @@ onRecordUpdateRequest(
     audit.write(e, "update", before, audit.snapshot(e.record));
   },
   "duty_checks", "members", "duty_types", "events", "teams",
+  "transactions", "penalties", "penalty_types", "contributions",
 );
 
 onRecordDeleteRequest(
@@ -40,6 +42,7 @@ onRecordDeleteRequest(
     audit.save(e, prepared);
   },
   "duty_checks", "members", "duty_types", "events", "teams",
+  "transactions", "penalties", "penalty_types", "contributions",
 );
 
 // New teams (created in the dashboard) get the default duties.

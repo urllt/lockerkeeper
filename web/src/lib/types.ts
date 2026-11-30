@@ -16,6 +16,8 @@ export interface Member extends BaseRecord {
 	roles: MemberRole[];
 	/** Duty types this member doesn't take part in (empty cells in the checklist). */
 	excluded_duty_types: string[];
+	/** Contributions this member doesn't have to pay. Only visible to coach/treasurer logins. */
+	excluded_contributions?: string[];
 }
 
 export type MemberRole = 'player' | 'inactive' | 'coach' | 'staff' | 'treasurer';
@@ -82,4 +84,44 @@ export interface StaffUser extends BaseRecord {
 	avatar: string;
 	verified: boolean;
 	expand?: { team?: Team };
+}
+
+// ---- Team fund ("Kasse") – only coach and treasurer logins can read or change it ----
+
+export interface PenaltyType extends BaseRecord {
+	team: string;
+	name: string;
+	amount: number;
+}
+
+export interface Penalty extends BaseRecord {
+	team: string;
+	member: string;
+	penalty_type: string;
+	title: string;
+	amount: number;
+	date: string;
+	note: string;
+}
+
+export interface Contribution extends BaseRecord {
+	team: string;
+	name: string;
+	amount: number;
+	due: string;
+}
+
+export type TransactionCategory = 'contribution' | 'penalty' | 'income' | 'expense';
+
+/** Money in (amount > 0) or out (amount < 0) of the team fund. */
+export interface Transaction extends BaseRecord {
+	team: string;
+	date: string;
+	amount: number;
+	category: TransactionCategory;
+	description: string;
+	member: string;
+	penalty: string;
+	contribution: string;
+	booked_by: string;
 }

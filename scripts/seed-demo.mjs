@@ -90,11 +90,13 @@ const sheet = [
   ["Sabine", true, [], [], ["staff", "treasurer"]],
 ];
 let checks = 0;
+const memberIds = {};
 for (const [i, [name, excluded, leibchen, trikots, roles]] of sheet.entries()) {
   // Coaches/staff don't wash in the demo; excluded players skip the jerseys.
   const isTeamStaff = !roles.includes("player") && !roles.includes("inactive");
   const excludedTypes = isTeamStaff ? [L, T] : excluded ? [T] : [];
   const m = await create("members", { name, roles, excluded_duty_types: excludedTypes.filter(Boolean) });
+  memberIds[name] = m.id;
   for (const [type, rounds] of [[L, leibchen], [T, trikots]]) {
     for (const round of rounds) {
       if (!type) continue;
@@ -123,6 +125,40 @@ for (let i = -2; i < 6; i++) {
   });
 }
 
-console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks and 8 games.`);
+// Team fund ("Kasse").
+const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10) + " 12:00:00.000Z";
+const book = (body) => create("transactions", body);
+const catalogue = {};
+for (const [name, amount] of [["Zu spät zum Training", 2], ["Training verpasst ohne Abmeldung", 5], ["Handy beim Training", 1], ["Trikot vergessen", 3]]) {
+  catalogue[name] = (await create("penalty_types", { name, amount })).id;
+}
+const fines = [
+  ["Samu", "Zu spät zum Training", -20, true],
+  ["Julius", "Handy beim Training", -15, false],
+  ["Luis", "Training verpasst ohne Abmeldung", -10, false],
+  ["Samu", "Trikot vergessen", -6, false],
+  ["Alex", "Zu spät zum Training", -3, true],
+];
+for (const [who, what, offset, isPaid] of fines) {
+  const amount = { "Zu spät zum Training": 2, "Training verpasst ohne Abmeldung": 5, "Handy beim Training": 1, "Trikot vergessen": 3 }[what];
+  const p = await create("penalties", { member: memberIds[who], penalty_type: catalogue[what], title: what, amount, date: day(offset) });
+  if (isPaid) await book({ date: day(offset + 2), amount, category: "penalty", description: `Strafe: ${what}`, member: memberIds[who], penalty: p.id });
+}
+const season = await create("contributions", { name: "Saisonbeitrag 2026/27", amount: 30, due: day(14) });
+const december = await create("contributions", { name: "Weihnachtsfeier", amount: 10, due: day(10) });
+// Staff don't pay in the demo.
+for (const name of ["Tom", "Sabine"]) {
+  await api("PATCH", `/api/collections/members/records/${memberIds[name]}`, coach, { excluded_contributions: [season.id, december.id] });
+}
+for (const name of ["Aaron", "Alex", "Felix", "Henry", "Jonathan", "Linus", "Marc", "Obi"]) {
+  await book({ date: day(-5), amount: 30, category: "contribution", description: "Saisonbeitrag 2026/27", member: memberIds[name], contribution: season.id });
+}
+for (const name of ["Alex", "Felix", "Obi"]) {
+  await book({ date: day(-1), amount: 10, category: "contribution", description: "Weihnachtsfeier", member: memberIds[name], contribution: december.id });
+}
+await book({ date: day(-25), amount: 150, category: "income", description: "Spende Autohaus Beispiel" });
+await book({ date: day(-12), amount: -64.9, category: "expense", description: "Neue Bälle (2 Stück)" });
+
+console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games and a team fund.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);
 console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);

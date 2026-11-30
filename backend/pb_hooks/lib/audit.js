@@ -12,6 +12,10 @@ const NOUN = {
   duty_types: "Dienst",
   events: "Termin",
   teams: "Team",
+  transactions: "Buchung",
+  penalties: "Strafe",
+  penalty_types: "Strafenkatalog",
+  contributions: "Beitrag",
 };
 
 const VERB = {
@@ -37,6 +41,15 @@ const FIELD_LABEL = {
   member: "Mitglied",
   duty_type: "Dienst",
   done_at: "Erledigt am",
+  amount: "Betrag",
+  date: "Datum",
+  category: "Art",
+  description: "Beschreibung",
+  penalty: "Strafe",
+  penalty_type: "Strafenkatalog",
+  contribution: "Beitrag",
+  due: "Fällig am",
+  excluded_contributions: "Befreit von Beitrag",
 };
 
 /** Relation fields → collection they point to (to show names instead of ids). */
@@ -44,11 +57,25 @@ const RELATION = {
   excluded_duty_types: "duty_types",
   member: "members",
   duty_type: "duty_types",
+  penalty: "penalties",
+  penalty_type: "penalty_types",
+  contribution: "contributions",
+  excluded_contributions: "contributions",
 };
 
-const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
+const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, booked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
 const KIND = { game: "Spiel", training: "Training", other: "Sonstiges" };
-const ROLE = { player: "Spieler:in", inactive: "Inaktiv", coach: "Trainer:in", staff: "Betreuer:in", treasurer: "Kassenwart:in" };
+const CATEGORY = { contribution: "Beitrag", penalty: "Strafe", income: "Einnahme", expense: "Ausgabe" };
+
+/** 12.5 → "12,50 €", with sign if requested. */
+function euro(value, signed) {
+  const n = Number(value) || 0;
+  const text = Math.abs(n).toFixed(2).replace(".", ",") + " €";
+  if (!signed) return (n < 0 ? "-" : "") + text;
+  return (n < 0 ? "−" : "+") + text;
+}
+
+const ROLE = { player: "Spieler", inactive: "Inaktiv", coach: "Trainer", staff: "Betreuer", treasurer: "Kassenwart" };
 
 /**
  * @param {{
@@ -73,6 +100,8 @@ function describe(input) {
       return ids.map((id) => nameOf(RELATION[field], id)).join(", ");
     }
     if (field === "kind") return KIND[value] || String(value || "");
+    if (field === "category") return CATEGORY[value] || String(value || "");
+    if (field === "amount") return value === "" || value === null || value === undefined ? "" : euro(value, collection === "transactions");
     if (field === "roles") return (Array.isArray(value) ? value : value ? [value] : []).map((r) => ROLE[r] || r).join(", ");
     if (typeof value === "boolean") return value ? "ja" : "nein";
     if (value === null || value === undefined) return "";
@@ -102,6 +131,12 @@ function describe(input) {
   if (collection === "duty_checks") {
     const what = `${nameOf("members", current.member)} – ${nameOf("duty_types", current.duty_type)} ${current.round}`;
     summary = { create: "Haken gesetzt", update: "Haken geändert", delete: "Haken entfernt" }[action] + ": " + what;
+  } else if (collection === "transactions") {
+    const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
+    if (current.member) parts.push(`(${nameOf("members", current.member)})`);
+    summary = `Buchung ${{ create: "hinzugefügt", update: "geändert", delete: "storniert" }[action]}: ${parts.filter(Boolean).join(" ")}`;
+  } else if (collection === "penalties") {
+    summary = `Strafe ${VERB[action]}: ${current.title} – ${nameOf("members", current.member)} (${euro(current.amount)})`;
   } else {
     const noun = NOUN[collection] || collection;
     let label = current.name || current.title || "";
@@ -114,4 +149,4 @@ function describe(input) {
   return { summary, changes };
 }
 
-module.exports = { describe, FIELD_LABEL };
+module.exports = { describe, FIELD_LABEL, euro };
