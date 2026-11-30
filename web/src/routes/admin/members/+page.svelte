@@ -2,9 +2,8 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin, act, reload } from '#lib/admin-store.svelte.ts';
 	import { isCoach } from '#lib/auth.svelte.ts';
-	import RoleTable from '#lib/components/RoleTable.svelte';
 	import Accounts from '#lib/components/Accounts.svelte';
-	import { GROUPS, ROLES, groupOf, roleLabels, rowsOf } from '#lib/checklist.ts';
+	import { GROUPS, ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
 	import type { Member, MemberRole } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -33,8 +32,15 @@
 		if (name && name !== m.name) act(() => pb.collection('members').update(m.id, { name }));
 	}
 
+	/** Roles: any combination per member – only the coach changes them. */
+	function toggleRole(m: Member, role: MemberRole) {
+		const current = rolesOf(m);
+		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
+		act(() => pb.collection('members').update(m.id, { roles: next }));
+	}
+
 	function remove(m: Member) {
-		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen in den Einstellungen die Rolle „Inaktiv“ geben.`)) return;
+		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen die Rolle „Inaktiv“ geben.`)) return;
 		act(() => pb.collection('members').delete(m.id));
 	}
 </script>
@@ -57,39 +63,78 @@
 	<p class="muted small">Datenschutz: Die Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
 
-{#each groups as g (g.id)}
-	<h2>{g.label} <span class="muted small">({g.members.length})</span></h2>
+{#if groups.length}
 	<div class="card" style="overflow-x: auto">
-		<table>
+		<table class="members">
+			<thead>
+				<tr>
+					<th>Name</th>
+					{#each ROLES as r (r.id)}<th>{r.label}</th>{/each}
+					<th></th>
+				</tr>
+			</thead>
 			<tbody>
-				{#each g.members as m (m.id)}
-					<tr class:inactive={g.id === 'inactive'}>
-						<td style="width: 100%">
-							<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" style="width: 100%; min-width: 8rem" />
-						</td>
-						<td class="nowrap muted small">{roleLabels(m)}</td>
-						<td><button class="small danger" onclick={() => remove(m)} title="Löschen">✕</button></td>
+				{#each groups as g (g.id)}
+					<tr class="group">
+						<td colspan={ROLES.length + 2}>{g.label} <span class="count">({g.members.length})</span></td>
 					</tr>
+					{#each g.members as m (m.id)}
+						<tr class:inactive={g.id === 'inactive'}>
+							<td class="name">
+								<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
+							</td>
+							{#each ROLES as r (r.id)}
+								<td>
+									<input
+										type="checkbox"
+										checked={rolesOf(m).includes(r.id)}
+										disabled={!isCoach()}
+										onchange={() => toggleRole(m, r.id)}
+										aria-label={`${m.name}: ${r.label}`}
+									/>
+								</td>
+							{/each}
+							<td><button class="small danger" onclick={() => remove(m)} title="Löschen">✕</button></td>
+						</tr>
+					{/each}
 				{/each}
 			</tbody>
 		</table>
 	</div>
 {:else}
 	<p class="muted">Noch keine Mitglieder.</p>
-{/each}
-
-<p class="muted small">
-	Dienste abhaken und Spieler von einzelnen Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
-	blass und zählen bei den offenen Diensten nicht mit.
-</p>
-
-{#if isCoach()}
-	<h2>Rollen verteilen</h2>
-	<RoleTable members={data.members} />
 {/if}
 
+<p class="muted small">
+	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' (ändern kann sie nur der Trainer)'}. <strong>Inaktiv</strong> =
+	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler. Sortierung:
+	Spieler, Inaktive, dann Trainer, Betreuer &amp; Kassenwart – jeweils alphabetisch. Dienste abhaken und Spieler von
+	einzelnen Diensten ausschließen: Tab „Dienste“.
+</p>
+
 <style>
-	tr.inactive input {
+	.members td.name {
+		width: 100%;
+		text-align: left;
+	}
+	.members td.name input {
+		width: 100%;
+		min-width: 8rem;
+	}
+	tr.group td {
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--muted);
+		background: var(--bg);
+		padding-top: 0.6rem;
+		text-align: left;
+	}
+	tr.group .count {
+		font-weight: 400;
+	}
+	tr.inactive td.name input {
 		color: var(--muted);
 	}
 </style>
