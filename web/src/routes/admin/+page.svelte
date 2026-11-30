@@ -1,24 +1,26 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act, quick } from '#lib/admin-store.svelte.ts';
-	import { cellKey, columnStatus, currentRound, indexChecks, roundCount, rowsOf, type Column } from '#lib/checklist.ts';
+	import { cellKey, indexChecks, roundCount, type Column } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
+	import NextUp from '#lib/components/NextUp.svelte';
 	import type { DutyCheck, DutyType, Member } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
-	const rows = $derived(rowsOf(data.members));
 	const index = $derived(indexChecks(data.checks));
 
 	let showAllRounds = $state(false);
 	let excludeMode = $state(false);
-	let busy = $state(false);
+	// Cells being saved right now – several boxes can be ticked quickly one after another.
+	let pending = $state(new Set<string>());
 
 	const hasOlderRounds = $derived(data.dutyTypes.some((t) => roundCount(t, data.checks) > 2));
 
 	async function toggle(m: Member, col: Column) {
-		if (busy) return;
-		busy = true;
-		const existing = index.get(cellKey(m.id, col.type.id, col.round));
+		const key = cellKey(m.id, col.type.id, col.round);
+		if (pending.has(key)) return; // this box is still being saved
+		pending = new Set(pending).add(key);
+		const existing = index.get(key);
 		if (existing) {
 			const ok = await quick(() => pb.collection('duty_checks').delete(existing.id));
 			if (ok) data.checks = data.checks.filter((c) => c.id !== existing.id);
@@ -34,7 +36,9 @@
 			);
 			if (created) data.checks = [...data.checks, created];
 		}
-		busy = false;
+		const next = new Set(pending);
+		next.delete(key);
+		pending = next;
 	}
 
 	async function toggleExclude(m: Member, type: DutyType) {
@@ -62,6 +66,8 @@
 {#if !data.dutyTypes.length}
 	<p class="notice">Lege unter „Einstellungen“ zuerst Dienste an (z. B. Trikots, Leibchen).</p>
 {:else}
+	<NextUp {data} />
+
 	<div class="row between" style="margin-bottom: .75rem">
 		<div class="row">
 			<button class:primary={excludeMode} onclick={() => (excludeMode = !excludeMode)}>
@@ -91,20 +97,10 @@
 		</p>
 	{/if}
 
-	<DutyMatrix {data} editable {excludeMode} {showAllRounds} onToggle={toggle} onToggleExclude={toggleExclude} />
+	<DutyMatrix {data} editable {excludeMode} {showAllRounds} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
 
-	<div class="stack" style="margin-top: 1rem">
-		{#each data.dutyTypes as t (t.id)}
-			{@const round = currentRound(t, rows, data.checks, index)}
-			{@const s = columnStatus({ type: t, round, label: '' }, rows, index)}
-			<p class="small">
-				<strong>{t.icon} {t.name} – Runde {round}:</strong>
-				{s.open.length ? `noch offen: ${s.open.map((m) => m.name).join(', ')}` : 'alle erledigt ✓ – Zeit für eine neue Runde'}
-			</p>
-		{/each}
-		<p class="muted small">
-			Kästchen anklicken = gewaschen (mit heutigem Datum). Nochmal klicken entfernt den Haken. Inaktive Mitglieder
-			werden ausgeblendet (unter „Mitglieder“).
-		</p>
-	</div>
+	<p class="muted small" style="margin-top: .75rem">
+		Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den
+		Haken. Inaktive (blass) zählen nicht mit. Rollen vergibst du unter „Einstellungen“.
+	</p>
 {/if}

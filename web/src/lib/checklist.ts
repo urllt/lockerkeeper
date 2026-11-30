@@ -1,6 +1,6 @@
 // Pure logic for the duty checklist (rows = members, columns = duty type × round).
 // No framework or API code here, so it can be unit tested with `node --test`.
-import type { DutyCheck, DutyType, Member } from './types.ts';
+import type { DutyCheck, DutyType, Member, MemberRole } from './types.ts';
 
 export interface Column {
 	type: DutyType;
@@ -23,11 +23,23 @@ export function indexChecks(checks: DutyCheck[]) {
 	return map;
 }
 
-/** Sheet order: manual `sort` first, then name. Only active members. */
+/** Role groups in list order. */
+export const ROLES: { id: MemberRole; label: string; plural: string }[] = [
+	{ id: 'player', label: 'Spieler:in', plural: 'Spieler:innen' },
+	{ id: 'inactive', label: 'Inaktiv', plural: 'Inaktiv' },
+	{ id: 'staff', label: 'Trainer/Betreuer', plural: 'Trainer & Betreuer' }
+];
+
+/** Members without a role count as players. */
+export const roleOf = (m: Member): MemberRole => m.role || 'player';
+
+/** Inactive members are shown, but don't count for a round. */
+export const counts = (m: Member) => roleOf(m) !== 'inactive';
+
+/** List order: players, inactive, staff – each alphabetically. */
 export function rowsOf(members: Member[]) {
-	return members
-		.filter((m) => m.active)
-		.sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, 'de'));
+	const rank = (m: Member) => ROLES.findIndex((r) => r.id === roleOf(m));
+	return [...members].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'));
 }
 
 export const isExcluded = (member: Member, typeId: string) => (member.excluded_duty_types ?? []).includes(typeId);
@@ -55,7 +67,7 @@ export function columnsOf(dutyTypes: DutyType[], checks: DutyCheck[], lastRounds
 }
 
 export function columnStatus(col: Column, rows: Member[], index: Map<string, DutyCheck>): ColumnStatus {
-	const eligible = rows.filter((m) => !isExcluded(m, col.type.id));
+	const eligible = rows.filter((m) => counts(m) && !isExcluded(m, col.type.id));
 	const open = eligible.filter((m) => !index.has(cellKey(m.id, col.type.id, col.round)));
 	return { done: eligible.length - open.length, total: eligible.length, open };
 }

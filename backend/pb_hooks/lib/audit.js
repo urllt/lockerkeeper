@@ -12,7 +12,6 @@ const NOUN = {
   duty_types: "Dienst",
   events: "Termin",
   teams: "Team",
-  team_roles: "Rolle",
 };
 
 const VERB = {
@@ -23,10 +22,8 @@ const VERB = {
 
 const FIELD_LABEL = {
   name: "Name",
-  active: "Aktiv",
-  sort: "Reihenfolge",
   excluded_duty_types: "Ausgeschlossen von",
-  roles: "Rollen",
+  role: "Rolle",
   icon: "Symbol",
   rounds: "Runden",
   title: "Titel",
@@ -45,13 +42,13 @@ const FIELD_LABEL = {
 /** Relation fields → collection they point to (to show names instead of ids). */
 const RELATION = {
   excluded_duty_types: "duty_types",
-  roles: "team_roles",
   member: "members",
   duty_type: "duty_types",
 };
 
-const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, collectionId: 1, collectionName: 1 };
+const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
 const KIND = { game: "Spiel", training: "Training", other: "Sonstiges" };
+const ROLE = { player: "Spieler:in", inactive: "Inaktiv", staff: "Trainer/Betreuer" };
 
 /**
  * @param {{
@@ -76,6 +73,7 @@ function describe(input) {
       return ids.map((id) => nameOf(RELATION[field], id)).join(", ");
     }
     if (field === "kind") return KIND[value] || String(value || "");
+    if (field === "role") return ROLE[value] || String(value || "");
     if (typeof value === "boolean") return value ? "ja" : "nein";
     if (value === null || value === undefined) return "";
     if (Array.isArray(value)) return value.join(", ");

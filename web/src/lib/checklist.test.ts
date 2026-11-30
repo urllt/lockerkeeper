@@ -6,14 +6,12 @@ import type { DutyCheck, DutyType, Member } from './types.ts';
 
 const base = { created: '', updated: '', team: 't' };
 const type = (id: string, name: string, sort: number, rounds: number): DutyType => ({ ...base, id, name, icon: '', sort, rounds });
-const member = (id: string, excluded: string[] = [], active = true, sort = 0): Member => ({
+const member = (id: string, excluded: string[] = [], role: Member['role'] = 'player'): Member => ({
 	...base,
 	id,
 	name: id[0].toUpperCase() + id.slice(1),
-	active,
-	sort,
-	excluded_duty_types: excluded,
-	roles: []
+	role,
+	excluded_duty_types: excluded
 });
 const check = (m: string, t: string, round: number): DutyCheck => ({
 	...base,
@@ -35,7 +33,7 @@ const members = [
 	member('samu'),
 	member('alex'),
 	member('julius'),
-	member('ex', [], false)
+	member('ex', [], 'inactive')
 ];
 const checks = [
 	check('aaron', 'leibchen', 1),
@@ -64,9 +62,24 @@ test('lastRounds only shows the newest rounds', () => {
 	assert.deepEqual(cols.map((c) => c.label), ['X 4', 'X 5']);
 });
 
-test('rows: only active members, sorted by sort then name', () => {
-	const rows = rowsOf([member('zoe', [], true, 0), member('anna', [], true, 1), member('ben', [], false)]);
-	assert.deepEqual(rows.map((m) => m.id), ['zoe', 'anna']);
+test('rows: players, then inactive, then staff – each alphabetically', () => {
+	const rows = rowsOf([
+		member('zoe'),
+		member('tom', [], 'staff'),
+		member('ben', [], 'inactive'),
+		member('anna'),
+		member('alf', [], 'staff'),
+		member('carl', [], '')
+	]);
+	assert.deepEqual(rows.map((m) => m.id), ['anna', 'carl', 'zoe', 'ben', 'alf', 'tom']);
+});
+
+test('inactive members are listed but do not count as open', () => {
+	const rows = rowsOf(members);
+	assert.ok(rows.some((m) => m.id === 'ex'));
+	const leibchen1 = columnsOf(types, checks).find((c) => c.label === 'Leibchen 1')!;
+	const status = columnStatus(leibchen1, rows, indexChecks(checks));
+	assert.equal(status.open.some((m) => m.id === 'ex'), false);
 });
 
 test('excluded members do not count for a column', () => {

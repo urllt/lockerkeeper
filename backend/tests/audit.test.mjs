@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { describe } = require("../pb_hooks/lib/audit.js");
 
-const names = { "members/m1": "Alex", "duty_types/t1": "Trikots", "duty_types/t2": "Leibchen", "team_roles/r1": "Kapitän:in" };
+const names = { "members/m1": "Alex", "duty_types/t1": "Trikots", "duty_types/t2": "Leibchen" };
 const nameOf = (col, id) => names[`${col}/${id}`] ?? "(gelöscht)";
 
 test("tick and untick", () => {
@@ -16,14 +16,13 @@ test("tick and untick", () => {
 });
 
 test("member update lists only changed fields, with names instead of ids", () => {
-  const before = { name: "Alex", active: true, excluded_duty_types: [], roles: [], sort: 1, updated: "a" };
-  const after = { name: "Alex", active: false, excluded_duty_types: ["t1", "t2"], roles: ["r1"], sort: 1, updated: "b" };
+  const before = { name: "Alex", role: "player", excluded_duty_types: [], updated: "a" };
+  const after = { name: "Alex", role: "inactive", excluded_duty_types: ["t1", "t2"], updated: "b" };
   const r = describe({ collection: "members", action: "update", before, after, nameOf });
   assert.equal(r.summary, "Mitglied geändert: Alex");
   assert.deepEqual(r.changes, [
-    { field: "active", label: "Aktiv", from: "ja", to: "nein" },
+    { field: "role", label: "Rolle", from: "Spieler:in", to: "Inaktiv" },
     { field: "excluded_duty_types", label: "Ausgeschlossen von", from: "", to: "Trikots, Leibchen" },
-    { field: "roles", label: "Rollen", from: "", to: "Kapitän:in" },
   ]);
 });
 

@@ -67,37 +67,33 @@ if (existingMembers.totalItems > 0) {
 const types = (await api("GET", `/api/collections/duty_types/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
 const typeId = (name) => types.find((t) => t.name === name)?.id;
 for (const t of types) await api("PATCH", `/api/collections/duty_types/records/${t.id}`, coach, { rounds: 2 });
-const roles = (await api("GET", `/api/collections/team_roles/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
-const roleId = (name) => roles.find((r) => r.name === name)?.id;
-const roleOf = { Alex: "Kapitän:in", Obi: "Torwart:in", Henry: "Torwart:in" };
 const L = typeId("Leibchen");
 const T = typeId("Trikots");
 
-// Same list as the team's spreadsheet. x = excluded from Trikots.
-//            name        excluded   Leibchen 1/2   Trikots 1/2
+// Same list as the team's spreadsheet (+ an inactive player and two staff members).
+//  name        excluded from Trikots   Leibchen rounds   Trikots rounds   role
 const sheet = [
-  ["Aaron",    true,  [1],   []],
-  ["Benni",    true,  [],    []],
-  ["Marc",     true,  [1],   []],
-  ["Samu",     false, [],    [1]],
-  ["Alex",     false, [1],   [1, 2]],
-  ["Felix",    false, [1],   [1, 2]],
-  ["Henry",    false, [],    [1, 2]],
-  ["Jonathan", false, [1],   [1, 2]],
-  ["Julius",   false, [],    [1]],
-  ["Linus",    false, [],    [1, 2]],
-  ["Luis",     false, [],    [1]],
-  ["Obi",      false, [],    [1, 2]],
+  ["Aaron", true, [1], [], "player"],
+  ["Benni", true, [], [], "player"],
+  ["Marc", true, [1], [], "player"],
+  ["Samu", false, [], [1], "player"],
+  ["Alex", false, [1], [1, 2], "player"],
+  ["Felix", false, [1], [1, 2], "player"],
+  ["Henry", false, [], [1, 2], "player"],
+  ["Jonathan", false, [1], [1, 2], "player"],
+  ["Julius", false, [], [1], "player"],
+  ["Linus", false, [], [1, 2], "player"],
+  ["Luis", false, [], [1], "player"],
+  ["Obi", false, [], [1, 2], "player"],
+  ["Jonas", false, [], [1], "inactive"],
+  ["Tom", true, [], [], "staff"],
+  ["Sabine", true, [], [], "staff"],
 ];
 let checks = 0;
-for (const [i, [name, excluded, leibchen, trikots]] of sheet.entries()) {
-  const m = await create("members", {
-    name,
-    active: true,
-    sort: i + 1,
-    excluded_duty_types: excluded && T ? [T] : [],
-    roles: roleOf[name] && roleId(roleOf[name]) ? [roleId(roleOf[name])] : [],
-  });
+for (const [i, [name, excluded, leibchen, trikots, role]] of sheet.entries()) {
+  // Staff don't wash in the demo; excluded players skip the jerseys.
+  const excludedTypes = role === "staff" ? [L, T] : excluded ? [T] : [];
+  const m = await create("members", { name, role, excluded_duty_types: excludedTypes.filter(Boolean) });
   for (const [type, rounds] of [[L, leibchen], [T, trikots]]) {
     for (const round of rounds) {
       if (!type) continue;
