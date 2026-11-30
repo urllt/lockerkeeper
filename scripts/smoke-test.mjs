@@ -228,6 +228,8 @@ try {
   check(pendingList.totalItems === 1 && pending.status === "pending" && pending.role === "player" && pending.team === teamA.id && pending.member === ms[2].id,
     "the new account is pending, a player, in the invite's team and linked to the chosen name");
   check((await api("GET", "/api/collections/users/records", { token: B })).json.items.every((u) => u.team === teamB.id), "coach B can't see team A's accounts");
+  const staffSeen = (await api("GET", `/api/collections/users/records/${treasurer.record.id}`, { token: A })).json;
+  check(staffSeen.email?.includes("@"), "the coach sees the e-mail of accounts created in the dashboard");
   check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: treasurer.token })).status === 404, "the treasurer can't see or approve accounts");
 
   // Give the pending account a known password (superuser) to test that it can't log in yet.

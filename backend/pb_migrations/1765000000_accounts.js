@@ -98,9 +98,10 @@ migrate(
     users.manageRule = null;
     app.save(users);
 
-    // Existing accounts were created by the administrator: approved.
+    // Existing accounts were created by the administrator: approved, e-mail visible to the coach.
     for (const u of app.findAllRecords("users")) {
       u.set("status", "approved");
+      u.set("emailVisibility", true);
       app.save(u);
     }
 

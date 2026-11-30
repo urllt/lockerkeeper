@@ -14,9 +14,11 @@ onRecordAuthRequest((e) => {
 }, "users");
 
 // Accounts created by the administrator in the dashboard are approved right away.
+// The e-mail is visible to the coach (the list/view rules only allow the person and their coach).
 onRecordCreate((e) => {
   if (!e.record.getString("status")) e.record.set("status", "approved");
   if (!e.record.getString("role")) e.record.set("role", "player");
+  e.record.set("emailVisibility", true);
   e.next();
 }, "users");
 
@@ -76,8 +78,6 @@ routerAdd("POST", "/api/team-duty/register", (e) => {
     const users = e.app.findCollectionByNameOrId("users");
     const user = new Record(users);
     user.set("email", email);
-    // Visible only to the person and their coach (see the users list/view rules) – needed for approval.
-    user.set("emailVisibility", true);
     user.set("name", name);
     // Players log in with e-mail codes; this random password is never shown to anyone.
     user.setPassword($security.randomString(40));
