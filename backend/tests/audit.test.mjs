@@ -16,12 +16,12 @@ test("tick and untick", () => {
 });
 
 test("member update lists only changed fields, with names instead of ids", () => {
-  const before = { name: "Alex", role: "player", excluded_duty_types: [], updated: "a" };
-  const after = { name: "Alex", role: "inactive", excluded_duty_types: ["t1", "t2"], updated: "b" };
+  const before = { name: "Alex", roles: ["player"], excluded_duty_types: [], updated: "a" };
+  const after = { name: "Alex", roles: ["player", "treasurer"], excluded_duty_types: ["t1", "t2"], updated: "b" };
   const r = describe({ collection: "members", action: "update", before, after, nameOf });
   assert.equal(r.summary, "Mitglied geändert: Alex");
   assert.deepEqual(r.changes, [
-    { field: "role", label: "Rolle", from: "Spieler:in", to: "Inaktiv" },
+    { field: "roles", label: "Rollen", from: "Spieler:in", to: "Spieler:in, Kassenwart:in" },
     { field: "excluded_duty_types", label: "Ausgeschlossen von", from: "", to: "Trikots, Leibchen" },
   ]);
 });

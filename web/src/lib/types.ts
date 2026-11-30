@@ -12,13 +12,13 @@ export interface Team extends BaseRecord {
 export interface Member extends BaseRecord {
 	team: string;
 	name: string;
-	/** player = takes part, inactive = injured/paused (shown faded), staff = coach & support staff */
-	role: MemberRole | '';
+	/** Any combination of roles; none = player. Inactive members are shown faded and don't count. */
+	roles: MemberRole[];
 	/** Duty types this member doesn't take part in (empty cells in the checklist). */
 	excluded_duty_types: string[];
 }
 
-export type MemberRole = 'player' | 'inactive' | 'staff';
+export type MemberRole = 'player' | 'inactive' | 'coach' | 'staff' | 'treasurer';
 
 export interface DutyType extends BaseRecord {
 	team: string;

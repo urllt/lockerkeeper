@@ -1,5 +1,5 @@
 <script lang="ts">
-	// "Noch offen" per duty: the current round and an enumeration of who still has to wash.
+	// "Noch offen" per duty: the current round and who still has to wash.
 	import { columnStatus, currentRound, indexChecks, rowsOf } from '../checklist';
 	import type { TeamData } from '../team-data';
 
@@ -23,11 +23,9 @@
 			<h3>{s.type.icon} {s.type.name} – Runde {s.round}</h3>
 			{#if s.open.length}
 				<div class="muted small">Noch offen ({s.open.length} von {s.total}):</div>
-				<ol>
-					{#each s.open as m (m.id)}
-						<li class:me={m.id === me}>{m.name}</li>
-					{/each}
-				</ol>
+				<p class="names">
+					{#each s.open as m, i (m.id)}<span class:me={m.id === me}>{m.name}</span>{i < s.open.length - 1 ? ', ' : ''}{/each}
+				</p>
 			{:else}
 				<p class="ok">Alle erledigt ✓</p>
 			{/if}
@@ -45,16 +43,11 @@
 	.next .card {
 		margin: 0;
 	}
-	ol {
-		margin: 0.4rem 0 0;
-		padding-left: 1.5rem;
-		columns: 2;
-		column-gap: 1.5rem;
+	.names {
+		margin: 0.35rem 0 0;
+		line-height: 1.6;
 	}
-	li {
-		padding: 0.1rem 0;
-	}
-	li.me {
+	.names .me {
 		font-weight: 700;
 		background: var(--me);
 		border-radius: 4px;

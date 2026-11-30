@@ -23,7 +23,7 @@ const VERB = {
 const FIELD_LABEL = {
   name: "Name",
   excluded_duty_types: "Ausgeschlossen von",
-  role: "Rolle",
+  roles: "Rollen",
   icon: "Symbol",
   rounds: "Runden",
   title: "Titel",
@@ -48,7 +48,7 @@ const RELATION = {
 
 const IGNORED = { id: 1, created: 1, updated: 1, team: 1, checked_by: 1, sort: 1, collectionId: 1, collectionName: 1 };
 const KIND = { game: "Spiel", training: "Training", other: "Sonstiges" };
-const ROLE = { player: "Spieler:in", inactive: "Inaktiv", staff: "Trainer/Betreuer" };
+const ROLE = { player: "Spieler:in", inactive: "Inaktiv", coach: "Trainer:in", staff: "Betreuer:in", treasurer: "Kassenwart:in" };
 
 /**
  * @param {{
@@ -73,7 +73,7 @@ function describe(input) {
       return ids.map((id) => nameOf(RELATION[field], id)).join(", ");
     }
     if (field === "kind") return KIND[value] || String(value || "");
-    if (field === "role") return ROLE[value] || String(value || "");
+    if (field === "roles") return (Array.isArray(value) ? value : value ? [value] : []).map((r) => ROLE[r] || r).join(", ");
     if (typeof value === "boolean") return value ? "ja" : "nein";
     if (value === null || value === undefined) return "";
     if (Array.isArray(value)) return value.join(", ");

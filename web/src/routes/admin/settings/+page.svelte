@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import { ROLES, roleOf, rowsOf } from '#lib/checklist.ts';
+	import { ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
 	import type { DutyType, Member, MemberRole } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -49,8 +49,10 @@
 	// ---- Member roles ----------------------------------------------------------------
 	const people = $derived(rowsOf(data.members));
 
-	function setRole(m: Member, role: MemberRole) {
-		act(() => pb.collection('members').update(m.id, { role }));
+	function toggleRole(m: Member, role: MemberRole) {
+		const current = rolesOf(m);
+		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
+		act(() => pb.collection('members').update(m.id, { roles: next }));
 	}
 
 	function move(t: DutyType, dir: -1 | 1) {
@@ -117,10 +119,9 @@
 <h2>Rollen</h2>
 <div class="card" style="overflow-x: auto">
 	<p class="muted small" style="margin-top: 0">
-		<strong>Spieler:in</strong> – macht bei den Diensten mit ·
-		<strong>Inaktiv</strong> – verletzt/pausiert, Name blass, zählt nicht mit ·
-		<strong>Trainer/Betreuer</strong> – steht am Ende der Liste.
-		Die Listen sind danach und alphabetisch sortiert.
+		Jede Person kann beliebig viele Rollen haben. <strong>Inaktiv</strong> = verletzt/pausiert: Name blass, zählt bei
+		den offenen Diensten nicht mit. Sortierung der Listen: Spieler:innen, Inaktive, dann Trainer, Betreuer &amp; Kasse –
+		jeweils alphabetisch. Ohne Rolle zählt jemand als Spieler:in.
 	</p>
 	{#if people.length}
 		<table>
@@ -133,10 +134,10 @@
 			<tbody>
 				{#each people as m (m.id)}
 					<tr>
-						<td class:muted={roleOf(m) === 'inactive'}>{m.name}</td>
+						<td class:muted={groupOf(m) === 'inactive'}>{m.name}</td>
 						{#each ROLES as r (r.id)}
 							<td>
-								<input type="radio" name={`role-${m.id}`} checked={roleOf(m) === r.id} onchange={() => setRole(m, r.id)}
+								<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={() => toggleRole(m, r.id)}
 									aria-label={`${m.name}: ${r.label}`} />
 							</td>
 						{/each}

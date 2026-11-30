@@ -4,7 +4,7 @@
 	import { errorMessage } from '#lib/pb.ts';
 	import { formatDateTime, kindIcon, kindLabel, toDate } from '#lib/format.ts';
 	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
-	import { columnStatus, currentRound, indexChecks, rowsOf, roundCount } from '#lib/checklist.ts';
+	import { columnStatus, currentRound, indexChecks, rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
@@ -16,7 +16,6 @@
 	let loading = $state(true);
 	let me = $state('');
 	let tab = $state<'dienste' | 'termine'>(location.hash === '#termine' ? 'termine' : 'dienste');
-	let showAllRounds = $state(false);
 	let showPast = $state(false);
 
 	$effect(() => {
@@ -48,7 +47,6 @@
 
 	const rows = $derived(data ? rowsOf(data.members) : []);
 	const index = $derived(indexChecks(data?.checks ?? []));
-	const hasOlderRounds = $derived(data?.dutyTypes.some((t) => roundCount(t, data!.checks) > 2) ?? false);
 
 	/** Per duty type: current round and who is still open – plain facts, no suggestion. */
 	const summary = $derived(
@@ -121,12 +119,9 @@
 					{#each rows as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
 				</select>
 			</label>
-			{#if hasOlderRounds}
-				<label class="check small"><input type="checkbox" bind:checked={showAllRounds} /> alle Runden</label>
-			{/if}
 		</div>
 
-		<DutyMatrix {data} {me} {showAllRounds} />
+		<DutyMatrix {data} {me} />
 
 		<div class="stack" style="margin-top: 1rem">
 			<p class="muted small">

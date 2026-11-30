@@ -1,16 +1,16 @@
 // Run with: npm test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, rowsOf } from './checklist.ts';
+import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, roleLabels, rowsOf } from './checklist.ts';
 import type { DutyCheck, DutyType, Member } from './types.ts';
 
 const base = { created: '', updated: '', team: 't' };
 const type = (id: string, name: string, sort: number, rounds: number): DutyType => ({ ...base, id, name, icon: '', sort, rounds });
-const member = (id: string, excluded: string[] = [], role: Member['role'] = 'player'): Member => ({
+const member = (id: string, excluded: string[] = [], roles: Member['roles'] = ['player']): Member => ({
 	...base,
 	id,
 	name: id[0].toUpperCase() + id.slice(1),
-	role,
+	roles,
 	excluded_duty_types: excluded
 });
 const check = (m: string, t: string, round: number): DutyCheck => ({
@@ -33,7 +33,7 @@ const members = [
 	member('samu'),
 	member('alex'),
 	member('julius'),
-	member('ex', [], 'inactive')
+	member('ex', [], ['inactive'])
 ];
 const checks = [
 	check('aaron', 'leibchen', 1),
@@ -62,16 +62,22 @@ test('lastRounds only shows the newest rounds', () => {
 	assert.deepEqual(cols.map((c) => c.label), ['X 4', 'X 5']);
 });
 
-test('rows: players, then inactive, then staff – each alphabetically', () => {
+test('rows: players, then inactive, then coaches/staff – each alphabetically', () => {
 	const rows = rowsOf([
 		member('zoe'),
-		member('tom', [], 'staff'),
-		member('ben', [], 'inactive'),
-		member('anna'),
-		member('alf', [], 'staff'),
-		member('carl', [], '')
+		member('tom', [], ['coach']),
+		member('ben', [], ['inactive']),
+		member('anna', [], ['player', 'treasurer']),
+		member('alf', [], ['staff', 'treasurer']),
+		member('carl', [], []),
+		member('dirk', [], ['player', 'inactive'])
 	]);
-	assert.deepEqual(rows.map((m) => m.id), ['anna', 'carl', 'zoe', 'ben', 'alf', 'tom']);
+	assert.deepEqual(rows.map((m) => m.id), ['anna', 'carl', 'zoe', 'ben', 'dirk', 'alf', 'tom']);
+});
+
+test('role labels list every role', () => {
+	assert.equal(roleLabels(member('x', [], ['coach', 'treasurer'])), 'Trainer:in, Kassenwart:in');
+	assert.equal(roleLabels(member('y', [], ['player', 'treasurer']), ['player']), 'Kassenwart:in');
 });
 
 test('inactive members are listed but do not count as open', () => {
