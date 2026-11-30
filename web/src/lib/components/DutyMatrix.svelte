@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Checklist table like the team's spreadsheet: rows = players, columns = duty × round.
-	import { ROLES, cellKey, columnStatus, columnsOf, indexChecks, isExcluded, roleOf, rowsOf, type Column } from '../checklist';
+	import { GROUPS, cellKey, columnStatus, columnsOf, groupOf, indexChecks, isExcluded, roleLabels, rowsOf, type Column } from '../checklist';
 	import { formatDate } from '../format';
 	import type { TeamData } from '../team-data';
 	import type { DutyType, Member } from '../types';
@@ -8,7 +8,6 @@
 	let {
 		data,
 		me = '',
-		showAllRounds = false,
 		editable = false,
 		excludeMode = false,
 		pending = new Set<string>(),
@@ -17,7 +16,6 @@
 	}: {
 		data: TeamData;
 		me?: string;
-		showAllRounds?: boolean;
 		editable?: boolean;
 		excludeMode?: boolean;
 		/** Cells currently being saved (cellKey) – shown dimmed. */
@@ -28,7 +26,8 @@
 
 	const rows = $derived(rowsOf(data.members));
 	const index = $derived(indexChecks(data.checks));
-	const columns = $derived(columnsOf(data.dutyTypes, data.checks, showAllRounds ? undefined : 2));
+	// Always all rounds.
+	const columns = $derived(columnsOf(data.dutyTypes, data.checks));
 	// Column groups per duty type (for the exclusion mode).
 	const groups = $derived(
 		data.dutyTypes
@@ -37,9 +36,9 @@
 			.sort((a, b) => columns.findIndex((c) => c.type.id === a.type.id) - columns.findIndex((c) => c.type.id === b.type.id))
 	);
 	const firstOfType = (col: Column, i: number) => i === 0 || columns[i - 1].type.id !== col.type.id;
-	const multipleGroups = $derived(new Set(rows.map(roleOf)).size > 1);
-	const groupLabel = (m: Member) => ROLES.find((r) => r.id === roleOf(m))?.plural ?? '';
-	const startsGroup = (i: number) => multipleGroups && (i === 0 || roleOf(rows[i - 1]) !== roleOf(rows[i]));
+	const multipleGroups = $derived(new Set(rows.map(groupOf)).size > 1);
+	const groupLabel = (m: Member) => GROUPS.find((g) => g.id === groupOf(m))?.label ?? '';
+	const startsGroup = (i: number) => multipleGroups && (i === 0 || groupOf(rows[i - 1]) !== groupOf(rows[i]));
 	const doneText = (c: { done_at: string; checked_by: string }) =>
 		`erledigt${c.done_at ? ' am ' + formatDate(c.done_at) : ''}${c.checked_by ? ' · abgehakt von ' + c.checked_by : ''}`;
 </script>
@@ -63,8 +62,11 @@
 				{#if startsGroup(i)}
 					<tr class="group"><td class="name" colspan="99">{groupLabel(m)}</td></tr>
 				{/if}
-				<tr class:me={m.id === me} class:inactive={roleOf(m) === 'inactive'}>
-					<td class="name" title={roleOf(m) === 'inactive' ? 'inaktiv' : undefined}>{m.name}</td>
+				{@const extra = roleLabels(m, ['player', 'inactive'])}
+				<tr class:me={m.id === me} class:inactive={groupOf(m) === 'inactive'}>
+					<td class="name" title={groupOf(m) === 'inactive' ? 'inaktiv' : undefined}>
+						{m.name}{#if extra}<span class="roles">{extra}</span>{/if}
+					</td>
 					{#if excludeMode}
 						{#each groups as g (g.type.id)}
 							{@const out = isExcluded(m, g.type.id)}
@@ -167,6 +169,12 @@
 		background: var(--card);
 		z-index: 1;
 		min-width: 6.5rem;
+	}
+	.roles {
+		display: block;
+		font-size: 0.7rem;
+		font-weight: 400;
+		color: var(--muted);
 	}
 	tr.group td {
 		font-size: 0.75rem;

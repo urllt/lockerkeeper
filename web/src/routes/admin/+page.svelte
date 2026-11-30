@@ -9,12 +9,10 @@
 	const data = $derived(admin.data!);
 	const index = $derived(indexChecks(data.checks));
 
-	let showAllRounds = $state(false);
 	let excludeMode = $state(false);
 	// Cells being saved right now – several boxes can be ticked quickly one after another.
 	let pending = $state(new Set<string>());
 
-	const hasOlderRounds = $derived(data.dutyTypes.some((t) => roundCount(t, data.checks) > 2));
 
 	async function toggle(m: Member, col: Column) {
 		const key = cellKey(m.id, col.type.id, col.round);
@@ -73,9 +71,6 @@
 			<button class:primary={excludeMode} onclick={() => (excludeMode = !excludeMode)}>
 				{excludeMode ? '✓ Fertig' : 'Spieler ausschließen'}
 			</button>
-			{#if hasOlderRounds && !excludeMode}
-				<label class="check small"><input type="checkbox" bind:checked={showAllRounds} /> alle Runden anzeigen</label>
-			{/if}
 		</div>
 		<div class="row">
 			{#each data.dutyTypes as t (t.id)}
@@ -97,7 +92,7 @@
 		</p>
 	{/if}
 
-	<DutyMatrix {data} editable {excludeMode} {showAllRounds} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
+	<DutyMatrix {data} editable {excludeMode} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
 
 	<p class="muted small" style="margin-top: .75rem">
 		Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den

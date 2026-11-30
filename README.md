@@ -5,10 +5,11 @@ into more team features later (attendance, fines, team cash …).
 
 - **Duty checklist** like the team's spreadsheet: rows = members, columns = duty × round
   (*Leibchen 1, Leibchen 2, Trikots 1 …*). Coach or treasurer tick who has washed (any number of
-  boxes in a row). Players can be excluded from single duties (empty cell). Above the table: a
-  numbered list of who is still open in the current round. No automatic suggestions.
-- **Member roles:** player, inactive (name shown faded, doesn't count) or coach/support staff.
-  Lists are sorted players → inactive → staff, each alphabetically.
+  boxes in a row), all rounds are always shown. Players can be excluded from single duties (empty
+  cell). Above the table: who is still open in the current round. No automatic suggestions.
+- **Member roles** (any combination per person): player, inactive (name shown faded, doesn't
+  count), coach, support staff, treasurer. Lists are sorted players → inactive → coaches/staff/
+  treasurer, each alphabetically.
 - **Players & parents** open a secret team link, no login needed: checklist (read-only) with
   "I am …" highlighting, upcoming events, calendar subscription, WhatsApp sharing.
 - **Coach & treasurer** log in (button top right, profile menu with their details) to tick boxes,
@@ -72,7 +73,7 @@ Create a superuser once (or use the link that's printed in terminal 1):
 ```
 
 Optional – demo data (the team's spreadsheet: 12 players, 2 rounds each, plus one inactive
-player and two staff members) and a staff login
+player, a coach and a support staff member) and a staff login
 `coach@example.com` / `coach-demo-123`:
 
 ```bash

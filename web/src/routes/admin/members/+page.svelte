@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import { ROLES, roleOf, rowsOf } from '#lib/checklist.ts';
+	import { GROUPS, ROLES, groupOf, roleLabels, rowsOf } from '#lib/checklist.ts';
 	import type { Member, MemberRole } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
-	// Players, then inactive, then coach & support staff – each alphabetically.
+	// Players, then inactive, then coaches / support staff / treasurer – each alphabetically.
 	const groups = $derived(
-		ROLES.map((r) => ({ ...r, members: rowsOf(data.members).filter((m) => roleOf(m) === r.id) })).filter(
+		GROUPS.map((g) => ({ ...g, members: rowsOf(data.members).filter((m) => groupOf(m) === g.id) })).filter(
 			(g) => g.members.length > 0
 		)
 	);
@@ -20,7 +20,7 @@
 		// Several names at once: one per line or comma separated.
 		const list = names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
 		await act(async () => {
-			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, role: newRole });
+			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: [newRole] });
 		});
 		if (!admin.error) names = '';
 	}
@@ -30,12 +30,8 @@
 		if (name && name !== m.name) act(() => pb.collection('members').update(m.id, { name }));
 	}
 
-	function setRole(m: Member, role: MemberRole) {
-		act(() => pb.collection('members').update(m.id, { role }));
-	}
-
 	function remove(m: Member) {
-		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen Rolle „Inaktiv“ wählen.`)) return;
+		if (!confirm(`${m.name} löschen? Alle Haken von ${m.name} werden mitgelöscht. Tipp: Stattdessen in den Einstellungen die Rolle „Inaktiv“ geben.`)) return;
 		act(() => pb.collection('members').delete(m.id));
 	}
 </script>
@@ -56,7 +52,7 @@
 </form>
 
 {#each groups as g (g.id)}
-	<h2>{g.plural} <span class="muted small">({g.members.length})</span></h2>
+	<h2>{g.label} <span class="muted small">({g.members.length})</span></h2>
 	<div class="card" style="overflow-x: auto">
 		<table>
 			<tbody>
@@ -65,11 +61,7 @@
 						<td style="width: 100%">
 							<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" style="width: 100%; min-width: 8rem" />
 						</td>
-						<td>
-							<select value={roleOf(m)} onchange={(e) => setRole(m, e.currentTarget.value as MemberRole)} aria-label={`Rolle von ${m.name}`}>
-								{#each ROLES as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
-							</select>
-						</td>
+						<td class="nowrap muted small">{roleLabels(m)}</td>
 						<td><button class="small danger" onclick={() => remove(m)} title="Löschen">✕</button></td>
 					</tr>
 				{/each}
@@ -81,7 +73,8 @@
 {/each}
 
 <p class="muted small">
-	Dienste abhaken und Spieler von einzelnen Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
+	Rollen (auch mehrere pro Person) vergibst du unter „Einstellungen“. Dienste abhaken und Spieler von einzelnen
+	Diensten ausschließen: Tab „Dienste“. Inaktive (verletzt, pausiert …) erscheinen
 	blass und zählen bei den offenen Diensten nicht mit.
 </p>
 

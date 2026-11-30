@@ -23,24 +23,51 @@ export function indexChecks(checks: DutyCheck[]) {
 	return map;
 }
 
-/** Role groups in list order. */
-export const ROLES: { id: MemberRole; label: string; plural: string }[] = [
-	{ id: 'player', label: 'Spieler:in', plural: 'Spieler:innen' },
-	{ id: 'inactive', label: 'Inaktiv', plural: 'Inaktiv' },
-	{ id: 'staff', label: 'Trainer/Betreuer', plural: 'Trainer & Betreuer' }
+/** All member roles (a member can have any combination). */
+export const ROLES: { id: MemberRole; label: string }[] = [
+	{ id: 'player', label: 'Spieler:in' },
+	{ id: 'inactive', label: 'Inaktiv' },
+	{ id: 'coach', label: 'Trainer:in' },
+	{ id: 'staff', label: 'Betreuer:in' },
+	{ id: 'treasurer', label: 'Kassenwart:in' }
 ];
 
-/** Members without a role count as players. */
-export const roleOf = (m: Member): MemberRole => m.role || 'player';
+export type Group = 'player' | 'inactive' | 'team';
+
+/** List groups in order: players, inactive, then coaches / support staff / treasurer. */
+export const GROUPS: { id: Group; label: string }[] = [
+	{ id: 'player', label: 'Spieler:innen' },
+	{ id: 'inactive', label: 'Inaktiv' },
+	{ id: 'team', label: 'Trainer, Betreuer & Kasse' }
+];
+
+/** Members without any role count as players. */
+export const rolesOf = (m: Member): MemberRole[] => (m.roles?.length ? m.roles : ['player']);
+
+export const hasRole = (m: Member, role: MemberRole) => rolesOf(m).includes(role);
+
+/** Inactive wins over player; members who are neither go to the coach/staff group. */
+export function groupOf(m: Member): Group {
+	if (hasRole(m, 'inactive')) return 'inactive';
+	if (hasRole(m, 'player')) return 'player';
+	return 'team';
+}
 
 /** Inactive members are shown, but don't count for a round. */
-export const counts = (m: Member) => roleOf(m) !== 'inactive';
+export const counts = (m: Member) => !hasRole(m, 'inactive');
 
-/** List order: players, inactive, staff – each alphabetically. */
+/** List order: players, inactive, coaches & staff – each alphabetically. */
 export function rowsOf(members: Member[]) {
-	const rank = (m: Member) => ROLES.findIndex((r) => r.id === roleOf(m));
+	const rank = (m: Member) => GROUPS.findIndex((g) => g.id === groupOf(m));
 	return [...members].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'));
 }
+
+/** Readable role list, e.g. "Trainer:in, Kassenwart:in". */
+export const roleLabels = (m: Member, skip: MemberRole[] = []) =>
+	rolesOf(m)
+		.filter((r) => !skip.includes(r))
+		.map((r) => ROLES.find((x) => x.id === r)?.label ?? r)
+		.join(', ');
 
 export const isExcluded = (member: Member, typeId: string) => (member.excluded_duty_types ?? []).includes(typeId);
 
