@@ -2,18 +2,21 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
-	import { formatDateTime, kindIcon, toDate } from '#lib/format.ts';
-	import { dutyIndex, dutyStats, loadTeamData, type TeamData } from '#lib/team-data.ts';
+	import { formatDateTime, kindIcon, kindLabel, toDate } from '#lib/format.ts';
+	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
+	import { columnStatus, currentRound, indexChecks, rowsOf, roundCount } from '#lib/checklist.ts';
+	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
 
 	const key = $derived(page.params.key ?? '');
-	const meStorageKey = $derived(`team-duty:me:${key}`);
 
 	let data = $state<TeamData | null>(null);
 	let error = $state('');
 	let loading = $state(true);
 	let me = $state('');
-	let showAllUpcoming = $state(false);
+	let tab = $state<'dienste' | 'termine'>(location.hash === '#termine' ? 'termine' : 'dienste');
+	let showAllRounds = $state(false);
+	let showPast = $state(false);
 
 	$effect(() => {
 		const k = key;
@@ -31,70 +34,58 @@
 			.finally(() => (loading = false));
 	});
 
+	function setTab(t: typeof tab) {
+		tab = t;
+		history.replaceState(history.state, '', `#${t}`);
+	}
+
 	function setMe(id: string) {
 		me = id;
-		if (id) localStorage.setItem(meStorageKey, id);
-		else localStorage.removeItem(meStorageKey);
+		if (id) localStorage.setItem(`team-duty:me:${key}`, id);
+		else localStorage.removeItem(`team-duty:me:${key}`);
 	}
 
-	const now = new Date();
-	// An event stays "upcoming" until 6 hours after it started (jerseys go home after the game).
-	const isUpcoming = (e: TeamEvent) => toDate(e.start).getTime() > now.getTime() - 6 * 3600 * 1000;
+	const rows = $derived(data ? rowsOf(data.members) : []);
+	const index = $derived(indexChecks(data?.checks ?? []));
+	const hasOlderRounds = $derived(data?.dutyTypes.some((t) => roundCount(t, data!.checks) > 2) ?? false);
 
-	const index = $derived(data ? dutyIndex(data.duties) : new Map());
-	const memberName = $derived(new Map(data?.members.map((m) => [m.id, m.name]) ?? []));
-	const withDuties = $derived(
-		data ? data.events.filter((e) => data!.dutyTypes.some((t) => index.has(`${e.id}|${t.id}`))) : []
+	/** Per duty type: current round and who is still open – plain facts, no suggestion. */
+	const summary = $derived(
+		data
+			? data.dutyTypes.map((type) => {
+					const round = currentRound(type, rows, data!.checks, index);
+					return { type, round, ...columnStatus({ type, round, label: '' }, rows, index) };
+				})
+			: []
 	);
-	const upcoming = $derived(withDuties.filter(isUpcoming));
-	const past = $derived(withDuties.filter((e) => !isUpcoming(e)).reverse());
-	const next = $derived(upcoming[0]);
-	const myUpcoming = $derived(
-		me ? upcoming.flatMap((e) => data!.dutyTypes.filter((t) => index.get(`${e.id}|${t.id}`)?.member === me).map((t) => ({ e, t }))) : []
+
+	const now = Date.now();
+	const upcoming = $derived(data?.events.filter((e) => toDate(e.start).getTime() > now - 3 * 3600 * 1000) ?? []);
+	const past = $derived(data?.events.filter((e) => toDate(e.start).getTime() <= now - 3 * 3600 * 1000).reverse() ?? []);
+
+	const calendarUrl = $derived(new URL(`/api/team-duty/ical/${encodeURIComponent(key)}`, location.origin).toString());
+
+	const shareText = $derived(
+		data
+			? `${data.team.name} – Dienste\n` +
+					summary
+						.map((s) => `${s.type.icon} ${s.type.name} (Runde ${s.round}): ${s.open.length ? 'noch offen: ' + s.open.map((m) => m.name).join(', ') : 'alle erledigt ✓'}`)
+						.join('\n') +
+					`\n\n${location.origin}/t/${key}`
+			: ''
 	);
-	const stats = $derived(data ? dutyStats(data) : new Map());
-	const activeMembers = $derived(data?.members.filter((m) => m.active) ?? []);
-
-	const calendarUrl = (memberId?: string) => {
-		const url = new URL(`/api/team-duty/ical/${encodeURIComponent(key)}`, location.origin);
-		if (memberId) url.searchParams.set('member', memberId);
-		return url.toString();
-	};
-	const webcal = (url: string) => url.replace(/^https?:/, 'webcal:');
-
-	function shareText(e: TeamEvent) {
-		const lines = data!.dutyTypes
-			.map((t) => {
-				const d = index.get(`${e.id}|${t.id}`);
-				return d ? `${t.icon} ${t.name}: ${memberName.get(d.member) ?? '?'}` : null;
-			})
-			.filter(Boolean);
-		return `${data!.team.name} – ${e.title} (${formatDateTime(e.start)})\n${lines.join('\n')}\n\n${location.href}`;
-	}
 </script>
 
 <svelte:head>
 	<title>{data ? `${data.team.name} – Dienste` : 'Team-Dienste'}</title>
 </svelte:head>
 
-{#snippet eventCard(e: TeamEvent, highlight = false)}
-	<div class="card" class:highlight>
-		<div class="row between">
-			<h3>{kindIcon[e.kind]} {e.title}</h3>
-		</div>
+{#snippet eventCard(e: TeamEvent)}
+	<div class="card">
+		<h3>{kindIcon[e.kind]} {e.title}</h3>
 		<div class="muted small">
-			{formatDateTime(e.start)}{#if e.location} · {e.location}{/if}
+			{formatDateTime(e.start)} · {kindLabel[e.kind]}{#if e.kind === 'game'} · {e.home ? 'Heim' : 'Auswärts'}{/if}{#if e.location} · {e.location}{/if}
 		</div>
-		{#each data!.dutyTypes as t (t.id)}
-			{@const d = index.get(`${e.id}|${t.id}`)}
-			{#if d}
-				<div class="duty" class:done={d.status === 'done'} class:me={d.member === me}>
-					<span>{t.icon} {t.name}</span>
-					<span class="who">{memberName.get(d.member) ?? '?'}</span>
-					{#if d.status === 'done'}<span class="badge ok">erledigt ✓</span>{/if}
-				</div>
-			{/if}
-		{/each}
 	</div>
 {/snippet}
 
@@ -108,93 +99,65 @@
 	<a href={resolve('/')}>Zur Startseite</a>
 {:else}
 	<h1>{data.team.name}</h1>
-	<p class="muted">Wer ist mit Waschen dran?</p>
 
-	<h2>Als Nächstes</h2>
-	{#if next}
-		{@render eventCard(next, true)}
-		<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText(next))}`}>
-			Per WhatsApp teilen
-		</a>
-	{:else}
-		<p class="muted">Aktuell sind keine Dienste geplant.</p>
-	{/if}
-
-	<h2>Ich bin …</h2>
-	<div class="card stack">
-		<select value={me} onchange={(ev) => setMe(ev.currentTarget.value)} aria-label="Ich bin">
-			<option value="">– Name auswählen –</option>
-			{#each activeMembers as m (m.id)}
-				<option value={m.id}>{m.name}</option>
-			{/each}
-		</select>
-		{#if me}
-			{#if myUpcoming.length}
-				<div>
-					<strong>Deine nächsten Dienste:</strong>
-					<ul>
-						{#each myUpcoming as { e, t } (e.id + t.id)}
-							<li>{t.icon} {t.name} – {e.title}, {formatDateTime(e.start)}</li>
-						{/each}
-					</ul>
-				</div>
-			{:else}
-				<p class="muted">Du hast gerade keine Dienste. 🎉</p>
-			{/if}
-			<div class="row">
-				<a class="button small" href={webcal(calendarUrl(me))}>📅 Meine Dienste im Kalender abonnieren</a>
-			</div>
-		{/if}
-		<p class="muted small">
-			Wird nur auf diesem Gerät gespeichert. Kalender-Link für alle Dienste:
-			<a href={webcal(calendarUrl())}>abonnieren</a>
-			· <a href={calendarUrl()}>.ics</a>
-		</p>
+	<div class="segmented" role="tablist">
+		<button role="tab" aria-selected={tab === 'dienste'} class:active={tab === 'dienste'} onclick={() => setTab('dienste')}>
+			Dienste
+		</button>
+		<button role="tab" aria-selected={tab === 'termine'} class:active={tab === 'termine'} onclick={() => setTab('termine')}>
+			Termine
+		</button>
 	</div>
 
-	{#if upcoming.length > 1}
-		<h2>Weitere Termine</h2>
-		{#each showAllUpcoming ? upcoming.slice(1) : upcoming.slice(1, 6) as e (e.id)}
-			{@render eventCard(e)}
-		{/each}
-		{#if !showAllUpcoming && upcoming.length > 6}
-			<button onclick={() => (showAllUpcoming = true)}>Alle {upcoming.length - 1} anzeigen</button>
+	{#if tab === 'dienste'}
+		<div class="row between" style="margin-bottom: .75rem">
+			<label class="row small">
+				Ich bin
+				<select value={me} onchange={(ev) => setMe(ev.currentTarget.value)}>
+					<option value="">– Name wählen –</option>
+					{#each rows as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+				</select>
+			</label>
+			{#if hasOlderRounds}
+				<label class="check small"><input type="checkbox" bind:checked={showAllRounds} /> alle Runden</label>
+			{/if}
+		</div>
+
+		<DutyMatrix {data} {me} {showAllRounds} />
+
+		<div class="stack" style="margin-top: 1rem">
+			{#each summary as s (s.type.id)}
+				<p class="small">
+					<strong>{s.type.icon} {s.type.name} – Runde {s.round}:</strong>
+					{#if s.open.length}
+						noch offen: {s.open.map((m) => m.name).join(', ')}
+					{:else}
+						alle erledigt ✓
+					{/if}
+				</p>
+			{/each}
+			<p class="muted small">Leeres Feld = macht bei diesem Dienst nicht mit. „Ich bin“ wird nur auf diesem Gerät gespeichert.</p>
+			<div>
+				<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
+					Per WhatsApp teilen
+				</a>
+			</div>
+		</div>
+	{:else}
+		{#if upcoming.length}
+			{#each upcoming as e (e.id)}{@render eventCard(e)}{/each}
+		{:else}
+			<p class="muted">Keine kommenden Termine.</p>
+		{/if}
+		<p class="muted small">
+			📅 Termine im Handy-Kalender: <a href={calendarUrl.replace(/^https?:/, 'webcal:')}>abonnieren</a> ·
+			<a href={calendarUrl}>.ics herunterladen</a>
+		</p>
+		{#if past.length}
+			<label class="check small" style="margin-top: 1rem"><input type="checkbox" bind:checked={showPast} /> vergangene Termine anzeigen</label>
+			{#if showPast}
+				<div style="margin-top: .75rem">{#each past.slice(0, 20) as e (e.id)}{@render eventCard(e)}{/each}</div>
+			{/if}
 		{/if}
 	{/if}
-
-	<details>
-		<summary>Statistik – wer hat wie oft gewaschen?</summary>
-		<div class="card">
-			<table>
-				<thead>
-					<tr>
-						<th>Name</th>
-						{#each data.dutyTypes as t (t.id)}<th title={t.name}>{t.icon || t.name}</th>{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each activeMembers as m (m.id)}
-						<tr class:me={m.id === me}>
-							<td>{m.name}</td>
-							{#each data.dutyTypes as t (t.id)}<td>{stats.get(m.id)?.get(t.id) ?? 0}</td>{/each}
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-			<p class="muted small">Gezählt werden vergangene Termine.</p>
-		</div>
-	</details>
-
-	{#if past.length}
-		<details>
-			<summary>Vergangene Termine</summary>
-			{#each past.slice(0, 15) as e (e.id)}
-				{@render eventCard(e)}
-			{/each}
-		</details>
-	{/if}
-
-	<footer class="small">
-		<a href={resolve('/admin')}>Login für Trainer &amp; Kassenwart</a>
-	</footer>
 {/if}

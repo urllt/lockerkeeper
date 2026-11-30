@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import type { DutyType } from '#lib/types.ts';
+	import { rowsOf } from '#lib/checklist.ts';
+	import type { DutyType, Member, TeamRole } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
@@ -30,7 +31,9 @@
 	async function addType(e: SubmitEvent) {
 		e.preventDefault();
 		const sort = Math.max(0, ...data.dutyTypes.map((t) => t.sort)) + 1;
-		await act(() => pb.collection('duty_types').create({ team: data.team.id, name: newType.name.trim(), icon: newType.icon.trim(), sort }));
+		await act(() =>
+			pb.collection('duty_types').create({ team: data.team.id, name: newType.name.trim(), icon: newType.icon.trim(), sort, rounds: 1 })
+		);
 		if (!admin.error) newType = { name: '', icon: '' };
 	}
 
@@ -39,8 +42,36 @@
 	}
 
 	function removeType(t: DutyType) {
-		if (!confirm(`Dienst „${t.name}“ löschen? Alle Einteilungen für diesen Dienst werden mitgelöscht.`)) return;
+		if (!confirm(`Dienst „${t.name}“ löschen? Alle Haken für diesen Dienst werden mitgelöscht.`)) return;
 		act(() => pb.collection('duty_types').delete(t.id));
+	}
+
+	// ---- Team roles ---------------------------------------------------------------
+	const people = $derived(rowsOf(data.members));
+	let newRole = $state({ name: '', icon: '' });
+
+	async function addRole(e: SubmitEvent) {
+		e.preventDefault();
+		const sort = Math.max(0, ...data.roles.map((r) => r.sort)) + 1;
+		await act(() =>
+			pb.collection('team_roles').create({ team: data.team.id, name: newRole.name.trim(), icon: newRole.icon.trim(), sort })
+		);
+		if (!admin.error) newRole = { name: '', icon: '' };
+	}
+
+	function updateRole(r: TeamRole, patch: Partial<TeamRole>) {
+		act(() => pb.collection('team_roles').update(r.id, patch));
+	}
+
+	function removeRole(r: TeamRole) {
+		if (!confirm(`Rolle „${r.name}“ löschen? Sie wird bei allen Mitgliedern entfernt.`)) return;
+		act(() => pb.collection('team_roles').delete(r.id));
+	}
+
+	function toggleRole(m: Member, r: TeamRole) {
+		const current = m.roles ?? [];
+		const next = current.includes(r.id) ? current.filter((id) => id !== r.id) : [...current, r.id];
+		act(() => pb.collection('members').update(m.id, { roles: next }));
 	}
 
 	function move(t: DutyType, dir: -1 | 1) {
@@ -85,6 +116,7 @@
 
 <h2>Dienste</h2>
 <div class="card stack">
+	<p class="muted small">Spalten der Dienstliste. Neue Runden startest du im Tab „Dienste“.</p>
 	{#each data.dutyTypes as t, i (t.id)}
 		<div class="row">
 			<input value={t.icon} style="width: 3.5rem; text-align: center" aria-label="Symbol"
@@ -98,10 +130,56 @@
 	{/each}
 	<form class="row" onsubmit={addType}>
 		<input bind:value={newType.icon} placeholder="🧴" style="width: 3.5rem; text-align: center" aria-label="Symbol" />
-		<input class="grow" bind:value={newType.name} placeholder="Neuer Dienst, z. B. Getränke mitbringen" required aria-label="Name" />
+		<input class="grow" bind:value={newType.name} placeholder="Neuer Dienst, z. B. Getränke" required aria-label="Name" />
 		<button type="submit">Hinzufügen</button>
 	</form>
 </div>
+
+<h2>Rollen im Team</h2>
+<div class="card stack">
+	<p class="muted small">Funktionen im Team, z. B. Kapitän:in oder Torwart:in. Das Symbol erscheint neben dem Namen in der Dienstliste.</p>
+	{#each data.roles as r (r.id)}
+		<div class="row">
+			<input value={r.icon} style="width: 3.5rem; text-align: center" aria-label="Symbol"
+				onchange={(e) => updateRole(r, { icon: e.currentTarget.value.trim() })} />
+			<input class="grow" value={r.name} aria-label="Rollenname"
+				onchange={(e) => e.currentTarget.value.trim() && updateRole(r, { name: e.currentTarget.value.trim() })} />
+			<button class="small danger" onclick={() => removeRole(r)} title="Löschen">✕</button>
+		</div>
+	{/each}
+	<form class="row" onsubmit={addRole}>
+		<input bind:value={newRole.icon} placeholder="⭐" style="width: 3.5rem; text-align: center" aria-label="Symbol" />
+		<input class="grow" bind:value={newRole.name} placeholder="Neue Rolle, z. B. Jugendwart:in" required aria-label="Rollenname" />
+		<button type="submit">Hinzufügen</button>
+	</form>
+</div>
+
+{#if data.roles.length && people.length}
+	<h3 style="margin-top: 1.25rem">Rollen zuweisen</h3>
+	<div class="card" style="overflow-x: auto">
+		<table>
+			<thead>
+				<tr>
+					<th>Name</th>
+					{#each data.roles as r (r.id)}<th title={r.name}>{r.icon} {r.name}</th>{/each}
+				</tr>
+			</thead>
+			<tbody>
+				{#each people as m (m.id)}
+					<tr>
+						<td>{m.name}</td>
+						{#each data.roles as r (r.id)}
+							<td>
+								<input type="checkbox" checked={(m.roles ?? []).includes(r.id)} onchange={() => toggleRole(m, r)}
+									aria-label={`${m.name} ist ${r.name}`} />
+							</td>
+						{/each}
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/if}
 
 <h2>Zugänge</h2>
 <div class="card">

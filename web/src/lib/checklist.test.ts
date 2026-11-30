@@ -1,0 +1,90 @@
+// Run with: npm test (from the repository root)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, rowsOf } from './checklist.ts';
+import type { DutyCheck, DutyType, Member } from './types.ts';
+
+const base = { created: '', updated: '', team: 't' };
+const type = (id: string, name: string, sort: number, rounds: number): DutyType => ({ ...base, id, name, icon: '', sort, rounds });
+const member = (id: string, excluded: string[] = [], active = true, sort = 0): Member => ({
+	...base,
+	id,
+	name: id[0].toUpperCase() + id.slice(1),
+	active,
+	sort,
+	excluded_duty_types: excluded,
+	roles: []
+});
+const check = (m: string, t: string, round: number): DutyCheck => ({
+	...base,
+	id: `${m}${t}${round}`,
+	member: m,
+	duty_type: t,
+	round,
+	done_at: '',
+	note: '',
+	checked_by: ''
+});
+
+// Same situation as the team's spreadsheet.
+const types = [type('trikots', 'Trikots', 2, 2), type('leibchen', 'Leibchen', 1, 2)];
+const members = [
+	member('aaron', ['trikots']),
+	member('benni', ['trikots']),
+	member('marc', ['trikots']),
+	member('samu'),
+	member('alex'),
+	member('julius'),
+	member('ex', [], false)
+];
+const checks = [
+	check('aaron', 'leibchen', 1),
+	check('marc', 'leibchen', 1),
+	check('alex', 'leibchen', 1),
+	check('samu', 'trikots', 1),
+	check('alex', 'trikots', 1),
+	check('julius', 'trikots', 1),
+	check('alex', 'trikots', 2)
+];
+
+test('columns are grouped by duty type in sort order, rounds ascending', () => {
+	assert.deepEqual(
+		columnsOf(types, checks).map((c) => c.label),
+		['Leibchen 1', 'Leibchen 2', 'Trikots 1', 'Trikots 2']
+	);
+});
+
+test('a round with ticks is never hidden, even if rounds is lower', () => {
+	const cols = columnsOf([type('x', 'X', 1, 1)], [check('alex', 'x', 3)]);
+	assert.deepEqual(cols.map((c) => c.round), [1, 2, 3]);
+});
+
+test('lastRounds only shows the newest rounds', () => {
+	const cols = columnsOf([type('x', 'X', 1, 5)], [], 2);
+	assert.deepEqual(cols.map((c) => c.label), ['X 4', 'X 5']);
+});
+
+test('rows: only active members, sorted by sort then name', () => {
+	const rows = rowsOf([member('zoe', [], true, 0), member('anna', [], true, 1), member('ben', [], false)]);
+	assert.deepEqual(rows.map((m) => m.id), ['zoe', 'anna']);
+});
+
+test('excluded members do not count for a column', () => {
+	const rows = rowsOf(members);
+	const index = indexChecks(checks);
+	const trikots1 = columnsOf(types, checks).find((c) => c.label === 'Trikots 1')!;
+	assert.equal(isExcluded(rows.find((m) => m.id === 'aaron')!, 'trikots'), true);
+	assert.deepEqual(columnStatus(trikots1, rows, index), { done: 3, total: 3, open: [] });
+	const leibchen1 = columnsOf(types, checks).find((c) => c.label === 'Leibchen 1')!;
+	const status = columnStatus(leibchen1, rows, index);
+	assert.equal(status.total, 6);
+	assert.deepEqual(status.open.map((m) => m.id).sort(), ['benni', 'julius', 'samu']);
+});
+
+test('current round is the oldest round with open boxes', () => {
+	const rows = rowsOf(members);
+	const index = indexChecks(checks);
+	assert.equal(currentRound(types[0], rows, checks, index), 2); // Trikots 1 is complete
+	assert.equal(currentRound(types[1], rows, checks, index), 1); // Leibchen 1 still open
+	assert.ok(index.has(cellKey('alex', 'trikots', 2)));
+});

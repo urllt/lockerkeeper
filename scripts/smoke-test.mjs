@@ -65,64 +65,92 @@ try {
   check(coachA?.token && coachB?.token, "staff accounts can log in");
   const A = coachA.token;
   const B = coachB.token;
+  const prof = await api("PATCH", `/api/collections/users/records/${coachA.record.id}?expand=team`, { token: A, body: { name: "Coach Anna" } });
+  check(prof.status === 200 && prof.json.name === "Coach Anna" && prof.json.expand?.team?.name === "Smoke A", "staff can edit their own profile name");
 
   // Staff writes within their own team -----------------------------------------
   const mk = (token, col, body) => api("POST", `/api/collections/${col}/records`, { token, body });
-  const type = (await mk(A, "duty_types", { team: teamA.id, name: "Trikots", icon: "👕", sort: 1 })).json;
+  const type = (await mk(A, "duty_types", { team: teamA.id, name: "Trikots", icon: "👕", sort: 1, rounds: 2 })).json;
   const ms = [];
   for (const name of ["Anna", "Ben", "Carl"]) ms.push((await mk(A, "members", { team: teamA.id, name, active: true })).json);
   const evs = [];
   for (const d of [3, 10, 17]) evs.push((await mk(A, "events", { team: teamA.id, title: `Spiel +${d}`, kind: "game", start: inDays(d) })).json);
   check(type.id && ms.every((m) => m.id) && evs.every((e) => e.id), "coach creates duty type, members, events");
 
-  const manual = await mk(A, "duties", { team: teamA.id, event: evs[0].id, duty_type: type.id, member: ms[2].id, status: "planned" });
-  check(manual.status === 200, "coach assigns a duty manually");
-
-  // Rotation --------------------------------------------------------------------
-  const rot = await api("POST", "/api/team-duty/rotation", { token: A, body: {} });
-  check(rot.status === 200 && rot.json.created === 2, `rotation fills the 2 open duties (got ${rot.json?.created})`);
-  const evTraining = (await mk(A, "events", { team: teamA.id, title: "Training", kind: "training", start: inDays(4) })).json;
-  const onlyGames = await api("POST", "/api/team-duty/rotation", { token: A, body: { kinds: ["game"], dry_run: true } });
-  const anyKind = await api("POST", "/api/team-duty/rotation", { token: A, body: { dry_run: true } });
-  check(onlyGames.json.planned.length === 0 && anyKind.json.planned.length === 1, "rotation with kinds=[game] skips trainings");
-  await api("DELETE", `/api/collections/events/records/${evTraining.id}`, { token: A });
-  const anon = await api("POST", "/api/team-duty/rotation", { body: {} });
-  check(anon.status === 401, "rotation requires login");
+  const tick = (token, body) => mk(token, "duty_checks", { team: teamA.id, duty_type: type.id, done_at: inDays(0), ...body });
+  check((await tick(A, { member: ms[0].id, round: 1 })).status === 200, "coach ticks a box");
+  check((await tick(A, { member: ms[1].id, round: 1 })).status === 200, "coach ticks another box");
+  check((await tick(A, { member: ms[0].id, round: 1 })).status >= 400, "the same box can't be ticked twice");
+  check((await tick(A, { member: ms[2].id, round: 0 })).status >= 400, "round must be 1 or higher");
+  const excl = await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: A, body: { excluded_duty_types: [type.id] } });
+  check(excl.status === 200 && excl.json.excluded_duty_types[0] === type.id, "coach excludes a player from a duty");
 
   // Public read with the secret key ------------------------------------------------
-  const pub = (key) => api("GET", `/api/collections/duties/records?filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { headers: key ? { "X-Team-Key": key } : {} });
-  check((await pub(teamA.public_key)).json.totalItems === 3, "public visitors with the key see the duties");
+  const pub = (key) => api("GET", `/api/collections/duty_checks/records?filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { headers: key ? { "X-Team-Key": key } : {} });
+  check((await pub(teamA.public_key)).json.totalItems === 2, "public visitors with the key see the checklist");
   check((await pub()).json.totalItems === 0, "without key nothing is visible");
   check((await pub("wrong-key")).json.totalItems === 0, "a wrong key shows nothing");
   check((await pub(teamB.public_key)).json.totalItems === 0, "another team's key doesn't unlock this team");
   const teamView = await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${teamA.public_key}"`)}`, { headers: { "X-Team-Key": teamA.public_key } });
   check(teamView.json.items?.[0]?.name === "Smoke A", "team can be looked up by its key");
-  const pubWrite = await mk(undefined, "members", { team: teamA.id, name: "Hacker", active: true });
-  check(pubWrite.status >= 400, "public visitors cannot write");
+  check((await mk(undefined, "members", { team: teamA.id, name: "Hacker", active: true })).status >= 400, "public visitors cannot add members");
+  check((await mk(undefined, "duty_checks", { team: teamA.id, duty_type: type.id, member: ms[2].id, round: 1 })).status >= 400, "public visitors cannot tick boxes");
 
   // Team isolation --------------------------------------------------------------
   check((await api("GET", "/api/collections/events/records", { token: B })).json.totalItems === 0, "coach B can't see team A's events");
+  check((await api("GET", "/api/collections/duty_checks/records", { token: B })).json.totalItems === 0, "coach B can't see team A's checklist");
   check((await mk(B, "members", { team: teamA.id, name: "X", active: true })).status >= 400, "coach B can't add members to team A");
   const upd = await api("PATCH", `/api/collections/events/records/${evs[0].id}`, { token: B, body: { title: "hacked" } });
   check(upd.status === 404, "coach B can't edit team A's events");
   const typeB = (await mk(B, "duty_types", { team: teamB.id, name: "B", sort: 1 })).json;
+  const sneaky = await mk(B, "duty_checks", { team: teamB.id, duty_type: typeB.id, member: ms[0].id, round: 1 });
+  check(sneaky.status >= 400, "coach B can't tick a box for team A's member");
+  const someCheck = (await pub(teamA.public_key)).json.items[0];
+  const del = await api("DELETE", `/api/collections/duty_checks/records/${someCheck.id}`, { token: B });
+  check(del.status === 404, "coach B can't remove team A's ticks");
   const evB = (await mk(B, "events", { team: teamB.id, title: "B", kind: "game", start: inDays(5) })).json;
-  const sneaky = await mk(B, "duties", { team: teamB.id, event: evB.id, duty_type: typeB.id, member: ms[0].id, status: "planned" });
-  check(sneaky.status >= 400, "coach B can't assign team A's member in a team B duty");
   const move = await api("PATCH", `/api/collections/events/records/${evB.id}`, { token: B, body: { team: teamA.id } });
   check(move.status >= 400, "coach B can't move records into team A");
+  const untick = await api("DELETE", `/api/collections/duty_checks/records/${someCheck.id}`, { token: A });
+  check(untick.status === 204, "coach A can remove a tick");
 
   // Staff can't change their own role/team -----------------------------------------
   const self = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { team: teamB.id } });
   check(self.status >= 400, "staff can't change their own team");
+  const role = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "treasurer" } });
+  check(role.status >= 400, "staff can't change their own role");
+
+
+  // Change log -----------------------------------------------------------------------
+  const logA = (await api("GET", "/api/collections/audit_log/records?sort=-created&perPage=200", { token: A })).json;
+  const summaries = (logA.items || []).map((x) => x.summary);
+  check(summaries.includes("Haken gesetzt: Anna – Trikots 1"), "ticks are logged");
+  check(summaries.includes("Haken entfernt: Anna – Trikots 1") || summaries.includes("Haken entfernt: Ben – Trikots 1"), "removed ticks are logged");
+  const exclEntry = logA.items.find((x) => x.summary === "Mitglied geändert: Carl");
+  check(exclEntry?.changes?.[0]?.to === "Trikots", "member changes are logged with readable values");
+  check(logA.items.every((x) => x.actor === coachA.record.id || x.actor_name.startsWith("Administrator")), "log shows who made the change");
+  const firstTick = (await pub(teamA.public_key)).json.items[0];
+  check(firstTick?.checked_by === "Coach Anna" || firstTick?.checked_by?.includes("@"), "tick remembers who set it");
+  check((await api("GET", "/api/collections/audit_log/records", { token: B })).json.items.every((x) => x.team === teamB.id), "coach B only sees team B's log");
+  check((await api("GET", "/api/collections/audit_log/records", { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "public visitors can't read the log");
+  check((await mk(A, "audit_log", { team: teamA.id, action: "create", collection: "x", summary: "fake" })).status >= 400, "nobody can write fake log entries");
+  check((await api("DELETE", `/api/collections/audit_log/records/${logA.items[0].id}`, { token: A })).status >= 400, "nobody can delete log entries");
+
+  // Team roles ------------------------------------------------------------------------
+  const rolesA = (await api("GET", "/api/collections/team_roles/records", { token: A })).json;
+  check(rolesA.totalItems === 5, "new teams get the 5 default roles");
+  const withRole = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: [rolesA.items[0].id] } });
+  check(withRole.status === 200 && withRole.json.roles.length === 1, "coach assigns a role to a member");
+  const rolesB = (await api("GET", "/api/collections/team_roles/records", { token: B })).json;
+  const foreignRole = await api("PATCH", `/api/collections/team_roles/records/${rolesA.items[0].id}`, { token: B, body: { name: "hacked" } });
+  check(rolesB.items.every((r) => r.team === teamB.id) && foreignRole.status === 404, "roles are team-private for staff");
 
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);
   check(ics.status === 200 && ics.headers.get("content-type").startsWith("text/calendar"), "calendar feed is served");
-  check((ics.text.match(/BEGIN:VEVENT/g) || []).length === 3, "calendar contains the 3 events with duties");
-  const mine = await api("GET", `/api/team-duty/ical/${teamA.public_key}?member=${ms[2].id}`);
-  check((mine.text.match(/BEGIN:VEVENT/g) || []).length === 1, "personal calendar only has own duties");
+  check((ics.text.match(/BEGIN:VEVENT/g) || []).length === 3, "calendar contains the team's 3 events");
   check((await api("GET", "/api/team-duty/ical/doesnotexist")).status === 404, "unknown key gives 404");
+  check((await api("POST", "/api/team-duty/rotation", { token: A, body: {} })).status === 404, "old rotation endpoint is gone");
 } finally {
   for (const id of createdUsers) await api("DELETE", `/api/collections/users/records/${id}`, { token: admin });
   for (const t of [teamA, teamB]) if (t?.id) await api("DELETE", `/api/collections/teams/records/${t.id}`, { token: admin });

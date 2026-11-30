@@ -1,70 +1,44 @@
 /**
- * Minimal iCalendar (RFC 5545) builder for the duty calendar feed – pure logic.
+ * Minimal iCalendar (RFC 5545) builder for the team's event calendar – pure logic,
+ * no PocketBase APIs, so it can be unit tested with Node (see backend/tests).
  */
 
-const { toTime } = require("./rotation.js");
-
 const EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
+const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
 
 /**
  * @param {{
  *   team: { id: string, name: string },
- *   events: { id: string, title: string, start: string, location?: string, kind?: string }[],
- *   duties: { id: string, event: string, duty_type: string, member: string }[],
- *   dutyTypes: { id: string, name: string, icon?: string }[],
- *   members: { id: string, name: string }[],
- *   memberId?: string,   // only this member's duties ("my calendar")
+ *   events: { id: string, title: string, start: string, location?: string, kind?: string, home?: boolean }[],
  *   now?: Date,
  * }} input
  * @returns {string}
  */
 function buildCalendar(input) {
-  const typeById = indexBy(input.dutyTypes);
-  const memberById = indexBy(input.members);
   const now = input.now || new Date();
-
-  const dutiesByEvent = {};
-  for (const d of input.duties) (dutiesByEvent[d.event] = dutiesByEvent[d.event] || []).push(d);
-
-  const member = input.memberId ? memberById[input.memberId] : undefined;
-  const calName = member ? `${input.team.name} – Dienste ${member.name}` : `${input.team.name} – Dienste`;
-
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//team-duty//DE",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:" + escapeText(calName),
+    "X-WR-CALNAME:" + escapeText(`${input.team.name} – Termine`),
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     "X-PUBLISHED-TTL:PT6H",
   ];
 
   for (const ev of input.events) {
-    const all = dutiesByEvent[ev.id] || [];
-    const relevant = member ? all.filter((d) => d.member === member.id) : all;
-    if (relevant.length === 0) continue;
-
-    const label = (d) => {
-      const t = typeById[d.duty_type];
-      return t ? `${t.icon ? t.icon + " " : ""}${t.name}` : "Dienst";
-    };
-    const summary = member
-      ? `${relevant.map(label).join(", ")} – ${ev.title}`
-      : `${ev.title}: ${relevant.map((d) => `${label(d)} (${(memberById[d.member] || {}).name || "?"})`).join(", ")}`;
-    const description = all
-      .map((d) => `${label(d)}: ${(memberById[d.member] || {}).name || "?"}`)
-      .join("\n");
-
     const start = toTime(ev.start);
+    const details = [KIND_LABEL[ev.kind] || "Termin"];
+    if (ev.kind === "game") details.push(ev.home ? "Heimspiel" : "Auswärtsspiel");
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${ev.id}${member ? "-" + member.id : ""}@team-duty`,
+      `UID:${ev.id}@team-duty`,
       "DTSTAMP:" + formatUtc(now.getTime()),
       "DTSTART:" + formatUtc(start),
       "DTEND:" + formatUtc(start + EVENT_DURATION_MS),
-      "SUMMARY:" + escapeText(summary),
-      "DESCRIPTION:" + escapeText(description),
+      "SUMMARY:" + escapeText(`${input.team.name}: ${ev.title}`),
+      "DESCRIPTION:" + escapeText(details.join(" · ")),
     );
     if (ev.location) lines.push("LOCATION:" + escapeText(ev.location));
     lines.push("END:VEVENT");
@@ -74,10 +48,9 @@ function buildCalendar(input) {
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
-function indexBy(list) {
-  const out = {};
-  for (const x of list) out[x.id] = x;
-  return out;
+/** Accepts PocketBase dates ("2026-01-31 18:00:00.000Z") and ISO strings. */
+function toTime(value) {
+  return new Date(String(value).replace(" ", "T")).getTime();
 }
 
 function formatUtc(ms) {
@@ -113,4 +86,4 @@ function utf8Length(ch) {
   return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
 }
 
-module.exports = { buildCalendar };
+module.exports = { buildCalendar, toTime };

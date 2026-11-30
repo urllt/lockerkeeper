@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { auth, login, logout, roleLabel } from '#lib/auth.svelte.ts';
+	import { auth, login } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { errorMessage } from '#lib/pb.ts';
 	import type { LayoutProps } from './$types';
@@ -33,10 +33,13 @@
 	}
 
 	const tabs = [
-		{ href: resolve('/admin'), label: 'Termine & Dienste' },
+		{ href: resolve('/admin'), label: 'Dienste' },
+		{ href: resolve('/admin/events'), label: 'Termine' },
 		{ href: resolve('/admin/members'), label: 'Mitglieder' },
+		{ href: resolve('/admin/log'), label: 'Protokoll' },
 		{ href: resolve('/admin/settings'), label: 'Einstellungen' }
 	];
+	const publicLink = $derived(admin.data ? resolve('/t/[key]', { key: admin.data.team.public_key }) : '');
 </script>
 
 {#if !auth.user}
@@ -52,23 +55,13 @@
 	</form>
 	<a href={resolve('/')}>← Zur Startseite</a>
 {:else}
-	<div class="row between">
-		<div>
-			<h1>{admin.data?.team.name ?? 'Verwaltung'}</h1>
-			<div class="muted small">{auth.user.email} · {roleLabel[auth.user.role] ?? auth.user.role}</div>
-		</div>
-		<div class="row">
-			{#if admin.data}
-				<a class="button small" href={resolve('/t/[key]', { key: admin.data.team.public_key })}>Öffentliche Ansicht</a>
-			{/if}
-			<button class="small" onclick={logout}>Logout</button>
-		</div>
-	</div>
+	<h1>{admin.data?.team.name ?? 'Verwaltung'}</h1>
 
 	<nav class="tabs">
 		{#each tabs as t (t.href)}
 			<a href={t.href} class:active={page.url.pathname === t.href}>{t.label}</a>
 		{/each}
+		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>
 
 	{#if admin.error}<p class="error">⚠️ {admin.error}</p>{/if}

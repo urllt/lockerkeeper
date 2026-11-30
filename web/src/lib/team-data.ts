@@ -1,12 +1,13 @@
 import { pb, withKey } from './pb';
-import type { Duty, DutyType, Member, Team, TeamEvent } from './types';
+import type { DutyCheck, DutyType, Member, Team, TeamEvent, TeamRole } from './types';
 
 export interface TeamData {
 	team: Team;
 	members: Member[];
 	dutyTypes: DutyType[];
 	events: TeamEvent[];
-	duties: Duty[];
+	checks: DutyCheck[];
+	roles: TeamRole[];
 }
 
 /**
@@ -21,31 +22,12 @@ export async function loadTeamData(opts: { key?: string; teamId?: string }): Pro
 	if (!team) return null;
 
 	const byTeam = pb.filter('team = {:team}', { team: team.id });
-	const [members, dutyTypes, events, duties] = await Promise.all([
-		pb.collection('members').getFullList<Member>({ ...o, filter: byTeam, sort: 'name' }),
+	const [members, dutyTypes, events, checks, roles] = await Promise.all([
+		pb.collection('members').getFullList<Member>({ ...o, filter: byTeam, sort: 'sort,name' }),
 		pb.collection('duty_types').getFullList<DutyType>({ ...o, filter: byTeam, sort: 'sort,name' }),
 		pb.collection('events').getFullList<TeamEvent>({ ...o, filter: byTeam, sort: 'start' }),
-		pb.collection('duties').getFullList<Duty>({ ...o, filter: byTeam })
+		pb.collection('duty_checks').getFullList<DutyCheck>({ ...o, filter: byTeam }),
+		pb.collection('team_roles').getFullList<TeamRole>({ ...o, filter: byTeam, sort: 'sort,name' })
 	]);
-	return { team, members, dutyTypes, events, duties };
-}
-
-/** `${eventId}|${dutyTypeId}` → duty */
-export function dutyIndex(duties: Duty[]) {
-	const map = new Map<string, Duty>();
-	for (const d of duties) map.set(`${d.event}|${d.duty_type}`, d);
-	return map;
-}
-
-/** Number of duties per member and duty type for events in the past. */
-export function dutyStats(data: TeamData, now = new Date()) {
-	const past = new Set(data.events.filter((e) => new Date(e.start.replace(' ', 'T')) < now).map((e) => e.id));
-	const stats = new Map<string, Map<string, number>>();
-	for (const d of data.duties) {
-		if (!past.has(d.event)) continue;
-		const m = stats.get(d.member) ?? new Map<string, number>();
-		m.set(d.duty_type, (m.get(d.duty_type) ?? 0) + 1);
-		stats.set(d.member, m);
-	}
-	return stats;
+	return { team, members, dutyTypes, events, checks, roles };
 }
