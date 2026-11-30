@@ -78,13 +78,12 @@ export interface AuditEntry {
 
 export type Permission = 'player' | 'treasurer' | 'coach';
 
-/** Login account. `role` is the permission (what the account may do), set only by a coach. */
+/** Login account. What it may do depends only on the role ticks of the linked member. */
 export interface StaffUser extends BaseRecord {
 	email: string;
 	name: string;
-	role: Permission;
 	status: 'pending' | 'approved';
-	/** Linked member in the team list. */
+	/** Linked member in the team list (its role ticks define the permissions). */
 	member: string;
 	team: string;
 	avatar: string;

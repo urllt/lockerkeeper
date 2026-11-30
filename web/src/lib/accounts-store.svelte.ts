@@ -2,6 +2,7 @@
 import { errorMessage, pb } from './pb';
 import { reload } from './admin-store.svelte';
 import { auth } from './auth.svelte';
+import { showToast } from './toast.svelte';
 import type { StaffUser } from './types';
 
 export const accounts = $state<{ list: StaffUser[]; inviteKey: string; error: string; loaded: boolean }>({
@@ -26,9 +27,8 @@ export async function loadAccounts() {
 async function run(fn: () => Promise<unknown>) {
 	try {
 		await fn();
-		accounts.error = '';
 	} catch (e) {
-		accounts.error = errorMessage(e);
+		showToast(errorMessage(e));
 	}
 	await loadAccounts();
 	await reload();

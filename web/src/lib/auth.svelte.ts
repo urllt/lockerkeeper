@@ -3,8 +3,11 @@ import type { StaffUser } from './types';
 
 const current = () => (pb.authStore.isValid ? (pb.authStore.record as unknown as StaffUser) : null);
 
-/** Reactive view of the logged-in account (player, treasurer or coach). */
-export const auth = $state<{ user: StaffUser | null }>({ user: current() });
+/**
+ * Reactive view of the logged-in account. `roles` are the role ticks of the linked member
+ * (set when the team data is loaded) – they alone decide what the account may do.
+ */
+export const auth = $state<{ user: StaffUser | null; roles: string[] }>({ user: current(), roles: [] });
 
 pb.authStore.onChange(() => {
 	auth.user = current();
@@ -40,12 +43,16 @@ export function logout() {
 	pb.authStore.clear();
 }
 
-/** Permission labels (what an account may do). */
+/** Labels for the change log (who made a change). */
 export const roleLabel: Record<string, string> = { player: 'Spieler', coach: 'Trainer', treasurer: 'Kassenwart' };
 
-/** Coach and treasurer can change team data; only the coach manages accounts. */
-export const isStaff = () => auth.user?.role === 'coach' || auth.user?.role === 'treasurer';
-export const isCoach = () => auth.user?.role === 'coach';
+/** Trainer tick: may change everything (admin). Kassenwart tick: duties, events, team fund. */
+export const isCoach = () => !!auth.user && auth.roles.includes('coach');
+export const isStaff = () => !!auth.user && (auth.roles.includes('coach') || auth.roles.includes('treasurer'));
+
+/** Short description of what the logged-in account may do. */
+export const permissionText = () =>
+	isCoach() ? 'Trainer – darf alles bearbeiten' : isStaff() ? 'Kassenwart – Dienste, Termine, Kasse' : 'Nur ansehen';
 
 export function avatarUrl(user: StaffUser, size = '100x100') {
 	return user.avatar ? pb.files.getURL(user, user.avatar, { thumb: size }) : '';

@@ -22,7 +22,7 @@
 	let form = $state({ name: '', kind: 'money' as PenaltyKind, amount: '' });
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
-		await treasuryAct(() =>
+		const ok = await treasuryAct(() =>
 			pb.collection('penalty_types').create({
 				team: data.team.id,
 				name: form.name.trim(),
@@ -30,7 +30,7 @@
 				amount: form.kind === 'money' ? parseAmount(form.amount) : 0
 			})
 		);
-		if (!treasury.error) form = { name: '', kind: form.kind, amount: '' };
+		if (ok) form = { name: '', kind: form.kind, amount: '' };
 	}
 
 	const update = (t: PenaltyType, patch: Partial<PenaltyType>) => treasuryAct(() => pb.collection('penalty_types').update(t.id, patch));

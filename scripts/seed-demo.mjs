@@ -40,8 +40,8 @@ if (!existing.items.length) {
     email: COACH_EMAIL,
     password: COACH_PASSWORD,
     passwordConfirm: COACH_PASSWORD,
-    name: "Coach Demo",
-    role: "coach",
+    // The first login of a team automatically gets an entry "Tom" with the Trainer tick.
+    name: "Tom",
     team: team.id,
     verified: true,
   });
@@ -55,15 +55,14 @@ const coach = (await api("POST", "/api/collections/users/auth-with-password", nu
 const create = (col, body) => api("POST", `/api/collections/${col}/records`, coach, { team: team.id, ...body });
 const filter = (f) => encodeURIComponent(f);
 
-const existingMembers = await api("GET", `/api/collections/members/records?perPage=1&filter=${filter(`team="${team.id}"`)}`, admin);
-if (existingMembers.totalItems > 0) {
-  console.log(`Team "${team.name}" already has members – nothing seeded.`);
+const existingChecks = await api("GET", `/api/collections/duty_checks/records?perPage=1&filter=${filter(`team="${team.id}"`)}`, admin);
+if (existingChecks.totalItems > 0) {
+  console.log(`Team "${team.name}" already has data – nothing seeded.`);
   console.log(`Public link: ${BASE}/t/${team.public_key}`);
-  console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
-console.log(`Player login: spieler@example.com / spieler-demo-123 (password login)`);
-console.log(`Invite link: ${BASE}/join/${inviteKey}`);
+  console.log(`Coach login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
   process.exit(0);
 }
+const already = new Set((await api("GET", `/api/collections/members/records?perPage=200&filter=${filter(`team="${team.id}"`)}`, admin)).items.map((m) => m.name));
 
 // Duty types (created by the migrations): two rounds each.
 const types = (await api("GET", `/api/collections/duty_types/records?filter=${filter(`team="${team.id}"`)}`, admin)).items;
@@ -97,7 +96,14 @@ for (const [i, [name, excluded, leibchen, trikots, roles]] of sheet.entries()) {
   // Coaches/staff don't wash in the demo; excluded players skip the jerseys.
   const isTeamStaff = !roles.includes("player") && !roles.includes("inactive");
   const excludedTypes = isTeamStaff ? [L, T] : excluded ? [T] : [];
-  const m = await create("members", { name, roles, excluded_duty_types: excludedTypes.filter(Boolean) });
+  let m;
+  if (already.has(name)) {
+    // "Tom" was created together with the coach login – just complete it.
+    const found = (await api("GET", `/api/collections/members/records?filter=${filter(`team="${team.id}" && name="${name}"`)}`, admin)).items[0];
+    m = await api("PATCH", `/api/collections/members/records/${found.id}`, coach, { excluded_duty_types: excludedTypes.filter(Boolean) });
+  } else {
+    m = await create("members", { name, roles, excluded_duty_types: excludedTypes.filter(Boolean) });
+  }
   memberIds[name] = m.id;
   for (const [type, rounds] of [[L, leibchen], [T, trikots]]) {
     for (const round of rounds) {
@@ -176,7 +182,6 @@ await api("POST", "/api/collections/users/records", admin, {
   password: PLAYER_PASSWORD,
   passwordConfirm: PLAYER_PASSWORD,
   name: "Samu",
-  role: "player",
   status: "approved",
   team: team.id,
   member: memberIds["Samu"],
@@ -187,6 +192,6 @@ await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "
 
 console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);
-console.log(`Staff login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
+console.log(`Coach login: ${COACH_EMAIL} / ${COACH_PASSWORD}`);
 console.log(`Player login: spieler@example.com / spieler-demo-123 (password login)`);
 console.log(`Invite link: ${BASE}/join/${inviteKey}`);

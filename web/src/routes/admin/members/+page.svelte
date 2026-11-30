@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import { auth, isCoach, roleLabel } from '#lib/auth.svelte.ts';
+	import { auth, isCoach } from '#lib/auth.svelte.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import { accounts, deleteAccount, loadAccounts, updateAccount } from '#lib/accounts-store.svelte.ts';
 	import Accounts from '#lib/components/Accounts.svelte';
 	import { GROUPS, ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
@@ -38,10 +39,10 @@
 		e.preventDefault();
 		// Several names at once: one per line or comma separated.
 		const list = names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
-		await act(async () => {
+		const ok = await act(async () => {
 			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: newRoles });
 		});
-		if (!admin.error) names = '';
+		if (ok) names = '';
 	}
 
 	function rename(m: Member, name: string) {
@@ -54,7 +55,12 @@
 	async function toggleRole(m: Member, role: MemberRole, box: HTMLInputElement) {
 		const current = rolesOf(m);
 		const next = current.includes(role) ? current.filter((r) => r !== role) : [...current, role];
-		await act(() => pb.collection('members').update(m.id, { roles: next }));
+		if (role === 'coach' && m.id === auth.user?.member && !next.includes('coach')) {
+			box.checked = true;
+			showToast('Du kannst dir die Trainer-Rechte nicht selbst entziehen. Das muss ein anderer Trainer machen.');
+			return;
+		}
+		const ok = await act(() => pb.collection('members').update(m.id, { roles: next }));
 		// If the server refused (e.g. own Trainer role), show the real state again.
 		const fresh = data.members.find((x) => x.id === m.id);
 		box.checked = fresh ? rolesOf(fresh).includes(role) : box.checked;
@@ -67,14 +73,15 @@
 	}
 </script>
 
-{#snippet keyBadge(a: StaffUser)}
+{#snippet login(a: StaffUser)}
+	{@const self = a.id === auth.user?.id}
 	<button
-		class="key"
-		title={`Login: ${a.email} · Berechtigung: ${roleLabel[a.role]}${a.id === auth.user?.id ? ' (du)' : ' – klicken, um den Zugang zu löschen'}`}
-		onclick={() => a.id !== auth.user?.id && removeAccess(a)}
-		aria-label={`Zugang von ${a.name || a.email}`}
+		class="login tick on"
+		title={`Mit Login verknüpft: ${a.email}${self ? ' (du)' : ' – antippen, um den Login zu löschen'}`}
+		aria-label={`${a.name || a.email} hat einen Login`}
+		onclick={() => !self && removeAccess(a)}
 	>
-		🔑 <span>{roleLabel[a.role]}</span>
+		✓
 	</button>
 {/snippet}
 
@@ -120,7 +127,7 @@
 								{#if isCoach()}
 									<div class="row" style="flex-wrap: nowrap">
 										<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
-										{#if a}{@render keyBadge(a)}{/if}
+										{#if a}{@render login(a)}{/if}
 									</div>
 								{:else}
 									<span class="plain">{m.name}</span>
@@ -158,7 +165,7 @@
 										{/each}
 									</select>
 							</td>
-							<td colspan={ROLES.length} class="left">{@render keyBadge(a)} <span class="muted small">{a.email}</span></td>
+							<td colspan={ROLES.length} class="left">{@render login(a)} <span class="muted small">{a.email} · nur ansehen, bis der Login mit einem Namen verknüpft ist</span></td>
 							<td></td>
 						</tr>
 					{/each}
@@ -173,9 +180,9 @@
 <p class="muted small">
 	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' – ändern kann sie nur der Trainer'}. <strong>Inaktiv</strong> =
 	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler.
-	<br />Die Rollen bestimmen auch, was jemand in der App darf: <strong>Trainer</strong> verwalten alles,
+	<br />Die Häkchen allein bestimmen, was jemand in der App darf: <strong>Trainer</strong> verwaltet alles,
 	<strong>Kassenwart</strong> bearbeitet Dienste, Termine und Kasse, alle anderen können alles sehen, aber nichts ändern.
-	{#if isCoach()}🔑 = hat einen Login (antippen, um ihn zu löschen).{/if}
+	{#if isCoach()}Ein heller Haken hinter dem Namen = mit einem Login (E-Mail) verknüpft; antippen, um den Login zu löschen.{/if}
 </p>
 
 <style>
@@ -194,14 +201,14 @@
 	.members .left {
 		text-align: left;
 	}
-	.key {
+	/* Light tick: this member is linked to a login (e-mail). */
+	.login {
 		flex: none;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		padding: 0.15rem 0.55rem;
-		font-size: 0.75rem;
-		color: var(--muted);
-		background: transparent;
+		opacity: 0.45;
+		cursor: pointer;
+	}
+	.login:hover {
+		opacity: 0.9;
 	}
 	.plain {
 		display: inline-block;

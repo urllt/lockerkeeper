@@ -2,7 +2,7 @@
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { auth, avatarUrl, logout, roleLabel } from '#lib/auth.svelte.ts';
+	import { auth, avatarUrl, logout, permissionText } from '#lib/auth.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 
@@ -69,7 +69,7 @@
 	<div class="stack grow">
 		<div><strong>{user.name || 'Kein Name hinterlegt'}</strong></div>
 		<div class="small">{user.email}</div>
-		<div class="small muted">{roleLabel[user.role] ?? user.role} · {user.expand?.team?.name ?? ''} · Konto seit {formatDate(user.created)}</div>
+		<div class="small muted">{permissionText()} · {user.expand?.team?.name ?? ''} · Konto seit {formatDate(user.created)}</div>
 		<div class="row">
 			<label class="button small">
 				Bild hochladen
@@ -97,7 +97,7 @@
 	<div><button type="submit">Passwort ändern</button></div>
 </form>
 
-<p class="muted small">Deine Berechtigung und die Verknüpfung mit deinem Namen ändert der Trainer.</p>
+<p class="muted small">Was du darfst, hängt nur an den Rollen-Häkchen bei deinem Namen im Tab „Mitglieder“ – die setzt der Trainer.</p>
 
 <h3>Konto löschen</h3>
 <div class="card stack">

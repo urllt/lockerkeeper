@@ -30,10 +30,10 @@
 	async function addType(e: SubmitEvent) {
 		e.preventDefault();
 		const sort = Math.max(0, ...data.dutyTypes.map((t) => t.sort)) + 1;
-		await act(() =>
+		const ok = await act(() =>
 			pb.collection('duty_types').create({ team: data.team.id, name: newType.name.trim(), icon: newType.icon.trim(), sort, rounds: 1 })
 		);
-		if (!admin.error) newType = { name: '', icon: '' };
+		if (ok) newType = { name: '', icon: '' };
 	}
 
 	function updateType(t: DutyType, patch: Partial<DutyType>) {

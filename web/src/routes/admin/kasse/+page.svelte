@@ -22,7 +22,7 @@
 		e.preventDefault();
 		const amount = Math.abs(Number(String(form.amount).replace(',', '.')));
 		if (!amount) return;
-		await treasuryAct(() =>
+		const ok = await treasuryAct(() =>
 			pb.collection('transactions').create({
 				team: data.team.id,
 				date: dateInputToPb(form.date),
@@ -32,7 +32,7 @@
 				member: form.member
 			})
 		);
-		if (!treasury.error) form = emptyForm();
+		if (ok) form = emptyForm();
 	}
 
 	function cancel(t: Transaction) {

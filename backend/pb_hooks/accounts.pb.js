@@ -13,71 +13,69 @@ onRecordAuthRequest((e) => {
   e.next();
 }, "users");
 
-// Accounts created by the administrator in the dashboard are approved right away.
+// Accounts created by the administrator in the dashboard: approved right away, and – if they
+// aren't linked to a name yet – get an entry in the member list. The first login of a team gets
+// the Trainer tick (so a new team has an admin), later ones are players.
 // The e-mail is visible to the coach (the list/view rules only allow the person and their coach).
 onRecordCreate((e) => {
-  if (!e.record.getString("status")) e.record.set("status", "approved");
-  if (!e.record.getString("role")) e.record.set("role", "player");
   e.record.set("emailVisibility", true);
+  if (!e.record.getString("status")) e.record.set("status", "approved");
+  const teamId = e.record.getString("team");
+  if (e.record.getString("status") === "approved" && !e.record.getString("member") && teamId) {
+    let hasCoach = false;
+    for (const u of e.app.findRecordsByFilter("users", "team = {:t} && member != ''", "", 0, 0, { t: teamId })) {
+      try {
+        if (e.app.findRecordById("members", u.getString("member")).getStringSlice("roles").indexOf("coach") >= 0) hasCoach = true;
+      } catch (_) {}
+    }
+    const members = e.app.findCollectionByNameOrId("members");
+    const name = e.record.getString("name") || e.record.getString("email").split("@")[0];
+    const m = new Record(members, { team: teamId, name, roles: [hasCoach ? "player" : "coach"] });
+    e.app.save(m);
+    e.record.set("member", m.id);
+  }
   e.next();
 }, "users");
 
-// Account permission follows the linked member's roles (set on approval or when the link changes).
+// Linking / unlinking a login.
 onRecordUpdateRequest((e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
   const body = e.requestInfo().body || {};
-  const superuserSetsRole = e.hasSuperuserAuth() && body.role !== undefined;
-  if (!superuserSetsRole && (body.member !== undefined || body.status !== undefined)) {
+  if (body.member !== undefined && e.auth && e.auth.id === e.record.id) {
+    const original = e.record.original();
+    const wasCoach = acc.rolesOfAccount(e.app, original).indexOf("coach") >= 0;
     const memberId = e.record.getString("member");
-    if (memberId || body.member !== undefined) {
-      let permission = acc.permissionForMember(e.app, memberId);
-      const original = e.record.original();
-      // A coach linking themselves to a name: that person gets the Trainer role, so the
-      // coach stays admin and is part of the team list at the same time.
-      if (memberId && e.auth && e.auth.id === e.record.id && original.getString("role") === "coach" && permission !== "coach") {
-        const m = e.app.findRecordById("members", memberId);
-        m.set("roles", [...m.getStringSlice("roles"), "coach"]);
+    if (wasCoach && memberId) {
+      // A coach linking themselves to a name: that person gets the Trainer tick, so the coach
+      // stays admin and is part of the team list.
+      const m = e.app.findRecordById("members", memberId);
+      const roles = m.getStringSlice("roles");
+      if (roles.indexOf("coach") < 0) {
+        m.set("roles", [...roles, "coach"]);
         e.app.save(m);
-        permission = "coach";
       }
-      acc.guardSelf(e, original, permission);
-      e.record.set("role", permission);
+    } else if (wasCoach && !memberId) {
+      acc.guardSelf(e, original, []);
     }
   }
   e.next();
 }, "users");
 
-// Changing a member's roles updates the linked account's permission.
+// A coach can't remove their own Trainer tick.
 onRecordUpdateRequest((e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
   const body = e.requestInfo().body || {};
-  if (body.roles === undefined) return e.next();
-  const permission = acc.permissionFromRoles(e.record.getStringSlice("roles"));
-  const linked = e.app.findRecordsByFilter("users", "member = {:m}", "", 0, 0, { m: e.record.id });
-  for (const u of linked) acc.guardSelf(e, u, permission);
-  e.next();
-  for (const u of linked) {
-    if (u.getString("role") !== permission) {
-      u.set("role", permission);
-      e.app.save(u);
-    }
+  if (body.roles !== undefined && e.auth && e.auth.getString("member") === e.record.id) {
+    acc.guardSelf(e, e.auth, e.record.getStringSlice("roles"));
   }
+  e.next();
 }, "members");
 
-// Deleting a member: a linked account loses its rights (becomes a player without a name).
+// … or delete their own member entry.
 onRecordDeleteRequest((e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
-  const linked = e.app.findRecordsByFilter("users", "member = {:m}", "", 0, 0, { m: e.record.id });
-  for (const u of linked) acc.guardSelf(e, u, "player");
+  if (e.auth && e.auth.getString("member") === e.record.id) acc.guardSelf(e, e.auth, []);
   e.next();
-  for (const u of linked) {
-    try {
-      const fresh = e.app.findRecordById("users", u.id);
-      fresh.set("role", "player");
-      fresh.set("member", "");
-      e.app.save(fresh);
-    } catch (_) {}
-  }
 }, "members");
 
 /** GET /api/team-duty/invite/{key} – team name + names to pick from when registering. */
@@ -139,7 +137,6 @@ routerAdd("POST", "/api/team-duty/register", (e) => {
     user.set("name", name);
     // Players log in with e-mail codes; this random password is never shown to anyone.
     user.setPassword($security.randomString(40));
-    user.set("role", "player");
     user.set("status", "pending");
     user.set("team", team.id);
     if (memberId) user.set("member", memberId);
@@ -182,7 +179,6 @@ routerAdd(
       team: team.id,
       actor: e.auth.id,
       actor_name: e.auth.getString("name") || e.auth.getString("email"),
-      actor_role: e.auth.getString("role"),
       action: "update",
       collection: "invite", // shown under "Mitglieder" in the change log
       record_id: team.id,

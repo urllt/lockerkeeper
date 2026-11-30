@@ -41,7 +41,7 @@
 		e.preventDefault();
 		const t = selectedType;
 		if (!t) return;
-		await treasuryAct(() =>
+		const ok = await treasuryAct(() =>
 			pb.collection('penalties').create({
 				team: data.team.id,
 				member: form.member,
@@ -52,7 +52,7 @@
 				note: form.note.trim()
 			})
 		);
-		if (!treasury.error) form = { ...emptyForm(), date: form.date, type: form.type };
+		if (ok) form = { ...emptyForm(), date: form.date, type: form.type };
 	}
 
 	function settle(p: Penalty) {

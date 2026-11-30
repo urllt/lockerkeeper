@@ -59,12 +59,14 @@ const teamB = (await api("POST", "/api/collections/teams/records", { token: admi
 const createdUsers = [];
 
 try {
-  async function staff(team, role = "coach") {
+  // Rights come only from the role ticks of the linked member.
+  async function staff(team, roles = ["coach"]) {
     const email = `smoke-${rand()}@example.com`;
     const password = "smoke-pass-" + rand();
+    const m = await api("POST", "/api/collections/members/records", { token: admin, body: { team: team.id, name: `Staff ${rand()}`, roles } });
     const u = await api("POST", "/api/collections/users/records", {
       token: admin,
-      body: { email, password, passwordConfirm: password, role, team: team.id, verified: true },
+      body: { email, password, passwordConfirm: password, team: team.id, member: m.json.id, verified: true },
     });
     createdUsers.push(u.json.id);
     return (await login("users", email, password)).json;
@@ -126,8 +128,8 @@ try {
   // Staff can't change their own role/team -----------------------------------------
   const self = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { team: teamB.id } });
   check(self.status >= 400, "staff can't change their own team");
-  const role = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "treasurer" } });
-  check(role.status >= 400, "staff can't change their own role");
+  const noRoleField = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "player" } });
+  check(noRoleField.status === 200 && !("role" in noRoleField.json), "there is no separate permission field any more");
 
 
   // Change log -----------------------------------------------------------------------
@@ -206,7 +208,7 @@ try {
   const teamAsCoach = (await api("GET", `/api/collections/teams/records/${teamA.id}`, { token: A })).json;
   const teamPublic = (await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${teamA.public_key}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.items[0];
   check(!("invite_key" in teamAsCoach) && !("invite_key" in teamPublic), "the invite key never appears in normal API responses");
-  const treasurer = await staff(teamA, "treasurer");
+  const treasurer = await staff(teamA, ["treasurer"]);
   check((await api("GET", "/api/team-duty/invite-key", { token: treasurer.token })).status === 403, "only coaches can see the invite link");
   check((await api("GET", "/api/team-duty/invite-key")).status === 401, "the invite link needs a login");
 
@@ -225,7 +227,7 @@ try {
   const pendingList = (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${newEmail}"`)}`, { token: A })).json;
   const pending = pendingList.items?.[0];
   createdUsers.push(pending?.id);
-  check(pendingList.totalItems === 1 && pending.status === "pending" && pending.role === "player" && pending.team === teamA.id && pending.member === ms[2].id,
+  check(pendingList.totalItems === 1 && pending.status === "pending" && pending.team === teamA.id && pending.member === ms[2].id,
     "the new account is pending, a player, in the invite's team and linked to the chosen name");
   check((await api("GET", "/api/collections/users/records", { token: B })).json.items.every((u) => u.team === teamB.id), "coach B can't see team A's accounts");
   const staffSeen = (await api("GET", `/api/collections/users/records/${treasurer.record.id}`, { token: A })).json;
@@ -256,7 +258,8 @@ try {
   check((await mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 50, category: "income" })).status >= 400, "players can't book money");
   check((await mk(P, "duty_checks", { team: teamA.id, duty_type: type.id, member: ms[2].id, round: 2 })).status >= 400, "players can't tick duties");
   check((await api("PATCH", `/api/collections/penalties/records/${pen.json.id}`, { token: P, body: { amount: 0 } })).status === 404, "players can't change fines");
-  for (const [field, value] of [["role", "coach"], ["status", "pending"], ["team", teamB.id], ["member", ms[0].id]]) {
+  check((await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: P, body: { roles: ["coach"] } })).status === 404, "players can't tick roles for themselves");
+  for (const [field, value] of [["status", "pending"], ["team", teamB.id], ["member", ms[0].id]]) {
     const r = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { [field]: value } });
     check(r.status >= 400, `players can't change their own ${field}`);
   }
@@ -266,27 +269,27 @@ try {
   check((await api("GET", "/api/team-duty/invite-key", { token: P })).status === 403, "players can't see the invite link");
 
   // Coach limits.
-  check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { role: "player" } })).status >= 400, "a coach can't change their own permission");
   check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move accounts to another team");
   check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400, "a coach can't change someone's e-mail");
-  // Permissions follow the member roles.
-  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { role: "treasurer" } })).status >= 400, "nobody sets a permission directly");
+  // Rights follow the ticks immediately.
+  const book = () => mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income", description: "Tick test" });
+  check((await book()).status >= 400, "without the Kassenwart tick the player can't book");
   await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: A, body: { roles: ["player", "treasurer"] } });
-  const afterRole = (await api("GET", `/api/collections/users/records/${pending.id}`, { token: A })).json;
-  check(afterRole.role === "treasurer", "ticking Kassenwart for a member makes the linked account treasurer");
+  check((await book()).status === 200, "ticking Kassenwart lets the linked login book right away");
+  check((await mk(P, "members", { team: teamA.id, name: "Nope", roles: ["player"] })).status >= 400, "…but still not change members");
   await api("PATCH", `/api/collections/members/records/${ms[2].id}`, { token: A, body: { roles: ["player"] } });
-  check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: A })).json.role === "player", "removing the role takes the permission away again");
+  check((await book()).status >= 400, "removing the tick takes the right away again");
 
   // A coach can't lock themselves out.
   // ms[1] (Ben) has no Trainer role: linking the coach to it adds the role automatically.
   const selfLink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[1].id } });
   const benRoles = (await api("GET", `/api/collections/members/records/${ms[1].id}`, { token: A })).json.roles;
-  check(selfLink.status === 200 && selfLink.json.role === "coach" && benRoles.includes("coach") && benRoles.includes("player"),
+  check(selfLink.status === 200 && benRoles.includes("coach") && benRoles.includes("player"),
     "a coach can link themselves to any name – it gets the Trainer role, other roles stay");
   const ownRow = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { roles: [...benRoles, "staff"] } });
   check(ownRow.status === 200, "a coach can change other roles in their own row");
   const relink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[0].id } });
-  check(relink.status === 200 && relink.json.role === "coach", "a coach can move their link to another name");
+  check(relink.status === 200 && (await api("GET", "/api/team-duty/invite-key", { token: A })).status === 200, "a coach can move their link to another name and stays coach");
   const selfDemote = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: ["staff"] } });
   check(selfDemote.status === 400, "a coach can't remove their own Trainer role");
   check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: "" } })).status === 400, "a coach can't unlink themselves (would lose the coach rights)");

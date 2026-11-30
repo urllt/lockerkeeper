@@ -9,10 +9,21 @@ function teamByInvite(app, key) {
   }
 }
 
-/** The team of the logged-in, approved coach – otherwise 403. */
+/** Role ticks of the member linked to a login ([] if not linked). */
+function rolesOfAccount(app, user) {
+  const memberId = user ? user.getString("member") : "";
+  if (!memberId) return [];
+  try {
+    return app.findRecordById("members", memberId).getStringSlice("roles");
+  } catch (_) {
+    return [];
+  }
+}
+
+/** The team of the logged-in, approved coach (Trainer tick) – otherwise 403. */
 function requireCoachTeam(e) {
   const a = e.auth;
-  if (!a || a.collection().name !== "users" || a.getString("status") !== "approved" || a.getString("role") !== "coach") {
+  if (!a || a.collection().name !== "users" || a.getString("status") !== "approved" || rolesOfAccount(e.app, a).indexOf("coach") < 0) {
     throw new ForbiddenError("Nur Trainer können den Einladungslink sehen oder ändern.");
   }
   return e.app.findRecordById("teams", a.getString("team"));
@@ -27,30 +38,14 @@ function logEntry(app, data) {
   }
 }
 
-/** Login permission from the member roles: Trainer → coach, Kassenwart → treasurer, else player. */
-function permissionFromRoles(roles) {
-  const list = roles || [];
-  if (list.indexOf("coach") >= 0) return "coach";
-  if (list.indexOf("treasurer") >= 0) return "treasurer";
-  return "player";
-}
+const SELF_COACH_MESSAGE = "Du kannst dir die Trainer-Rechte nicht selbst entziehen. Das muss ein anderer Trainer machen.";
 
-function permissionForMember(app, memberId) {
-  if (!memberId) return "player";
-  try {
-    return permissionFromRoles(app.findRecordById("members", memberId).getStringSlice("roles"));
-  } catch (_) {
-    return "player";
+/** A coach can't take away their own Trainer tick (would lock them out). */
+function guardSelf(e, user, newRoles) {
+  if (!e.auth || e.auth.id !== user.id) return;
+  if (rolesOfAccount(e.app, user).indexOf("coach") >= 0 && (newRoles || []).indexOf("coach") < 0) {
+    throw new BadRequestError(SELF_COACH_MESSAGE);
   }
 }
 
-/** A coach can't take away their own coach rights (would lock them out). */
-function guardSelf(e, user, newPermission) {
-  if (e.auth && e.auth.id === user.id && user.getString("role") === "coach" && newPermission !== "coach") {
-    throw new BadRequestError(
-      "Du kannst dir die Trainer-Rechte nicht selbst entziehen. Das muss ein anderer Trainer machen.",
-    );
-  }
-}
-
-module.exports = { teamByInvite, requireCoachTeam, logEntry, permissionFromRoles, permissionForMember, guardSelf };
+module.exports = { teamByInvite, requireCoachTeam, logEntry, rolesOfAccount, guardSelf };

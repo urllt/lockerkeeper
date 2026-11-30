@@ -59,12 +59,13 @@ Dockerfile, docker-compose.yml
 | Treasurer (member role *Kassenwart*) | Same login | + tick duties, rounds, exemptions, events, team fund, change log – **not** members or team settings |
 | Coach (member role *Trainer*) | Same login | Everything of the own team: members, roles, accounts, invite link, settings – like an admin, while being part of the team list |
 
-The login permission follows the **roles in the member list**: tick *Trainer* → the linked login
-becomes coach, *Kassenwart* → treasurer, otherwise player. The server sets it (nobody can set a
-permission directly), and a coach can't take away their own Trainer role (no lock-out). A coach
-links their own login to their name in *Mitglieder* → "Zugänge ohne Namen in der Liste"; that
-name gets the Trainer role automatically.
-| Superuser | PocketBase dashboard `/_/` | Create teams & staff accounts, backups |
+**Permissions come only from the role ticks** of the member a login is linked to – every
+access rule on the server reads them directly (`@request.auth.member.roles`), there is no
+separate permission field. *Trainer* tick → admin, *Kassenwart* tick → duties, events, team fund
+and change log, otherwise view only. A login without a linked name can only view. A coach can't
+remove their own Trainer tick (no lock-out) and can link their own login to a name in
+*Mitglieder* (that name gets the Trainer tick). The **first login** the administrator creates for
+a team automatically gets an entry in the member list with the Trainer tick.
 
 The key is sent as the `X-Team-Key` header and checked by PocketBase **access rules in the
 database**, so the frontend can't accidentally leak data. Without the key, the API returns nothing.
@@ -149,8 +150,9 @@ migrations by hand like `1764460000_init_schema.js`.
    ```bash
    sudo docker exec -it team-duty /pb/pocketbase superuser upsert you@example.com 'strong-password' --dir=/pb/pb_data
    ```
-5. Open `http://<nas-ip>:8090/_/` → collection **users** → *New record*: e-mail, password,
-   `role` = coach or treasurer, `team` = your team, *verified* on. Repeat for the treasurer.
+5. Open `http://<nas-ip>:8090/_/` → collection **users** → *New record*: e-mail, password, name,
+   `team` = your team, *verified* on. This first login automatically appears in the member list
+   with the **Trainer** tick (= admin). Everybody else registers via the invite link.
 6. Log in at `http://<nas-ip>:8090/admin`, rename the team, add members and games, and share
    the team link.
 
@@ -198,8 +200,8 @@ Security measures (all enforced on the server, see `backend/pb_migrations/176500
 and `backend/pb_hooks/accounts.pb.js`; `npm run test:e2e` checks them):
 
 - Only **approved** accounts get any data; pending accounts can't log in at all.
-- Permissions follow the member roles and are set by the server only; nobody can raise their own
-  permission. A coach can't remove their own Trainer role, change other people's e-mail or
+- Permissions come only from the role ticks, which only a coach can set; nobody can raise their own
+  rights. A coach can't remove their own Trainer role, change other people's e-mail or
   password, or move accounts to another team. The treasurer can't change members or settings.
 - Registration doesn't reveal whether an e-mail is already registered.
 - Rate limits on login, code requests and registration. Behind Cloudflare the real visitor IP

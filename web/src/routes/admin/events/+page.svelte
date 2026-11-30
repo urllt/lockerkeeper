@@ -46,7 +46,7 @@
 	async function saveEvent(ev: SubmitEvent) {
 		ev.preventDefault();
 		const base = { team: data.team.id, title: form.title.trim(), kind: form.kind, location: form.location.trim(), home: form.home };
-		await act(async () => {
+		const ok = await act(async () => {
 			if (form.id) {
 				await pb.collection('events').update(form.id, { ...base, start: fromInputParts(form.date, form.time) });
 			} else {
@@ -56,7 +56,7 @@
 				}
 			}
 		});
-		if (!admin.error) {
+		if (ok) {
 			form = emptyForm();
 			showForm = false;
 		}

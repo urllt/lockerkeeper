@@ -2,7 +2,9 @@
 	// Always-visible bar: app name on the left, login / profile on the right.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { auth, avatarUrl, logout, roleLabel } from '../auth.svelte';
+	import { auth, avatarUrl, logout, permissionText } from '../auth.svelte';
+	import { roleLabels } from '../checklist';
+	import { admin } from '../admin-store.svelte';
 	import { formatDate } from '../format';
 	import Avatar from './Avatar.svelte';
 	import ball from '../assets/favicon.svg';
@@ -12,6 +14,8 @@
 	let menu = $state<HTMLElement>();
 
 	const user = $derived(auth.user);
+	const myMember = $derived(admin.data?.members.find((m) => m.id === user?.member));
+	const myRoles = $derived(myMember ? roleLabels(myMember) : 'nicht mit einem Namen verknüpft');
 	const displayName = $derived(user?.name || user?.email.split('@')[0] || '');
 
 	function onWindowClick(e: MouseEvent) {
@@ -59,7 +63,7 @@
 							<Avatar src={avatarUrl(user, '200x200')} size={56} alt="" />
 							<div>
 								<strong>{user.name || 'Kein Name hinterlegt'}</strong>
-								<div class="muted small">{roleLabel[user.role] ?? user.role}</div>
+								<div class="muted small">{myRoles}</div>
 							</div>
 						</div>
 						<dl>
@@ -67,8 +71,10 @@
 							<dd>{user.email}</dd>
 							<dt>Team</dt>
 							<dd>{user.expand?.team?.name ?? '–'}</dd>
-							<dt>Rolle</dt>
-							<dd>{roleLabel[user.role] ?? user.role}</dd>
+							<dt>Rollen</dt>
+							<dd>{myRoles}</dd>
+							<dt>Rechte</dt>
+							<dd>{permissionText()}</dd>
 							<dt>Konto seit</dt>
 							<dd>{user.created ? formatDate(user.created) : '–'}</dd>
 						</dl>
