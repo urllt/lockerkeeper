@@ -191,3 +191,34 @@ textarea.input {
 	width: 100%;
 }
 .nowrap { white-space: nowrap; }
+
+/* Calm, small tick boxes for the checklists (duties, contributions). */
+.tick {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.05rem;
+	height: 1.05rem;
+	border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent);
+	border-radius: 4px;
+	background: transparent;
+	color: var(--card);
+	font-size: 0.7rem;
+	font-weight: 700;
+	line-height: 1;
+	padding: 0;
+	vertical-align: middle;
+}
+.tick.on {
+	background: color-mix(in srgb, var(--text) 75%, transparent);
+	border-color: transparent;
+}
+button.tick {
+	cursor: pointer;
+}
+button.tick:hover {
+	border-color: var(--accent);
+}
+.tick.pending {
+	opacity: 0.4;
+}

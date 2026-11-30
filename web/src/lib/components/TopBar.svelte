@@ -71,7 +71,7 @@
 				{/if}
 			</div>
 		{:else}
-			<a class="profile-button" href={resolve('/admin')} title="Login für Trainer:in & Kassenwart:in">
+			<a class="profile-button" href={resolve('/admin')} title="Login für Trainer & Kassenwart">
 				<span class="who">Login</span>
 				<Avatar size={34} />
 			</a>

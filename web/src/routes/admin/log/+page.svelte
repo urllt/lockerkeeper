@@ -13,9 +13,11 @@
 		{ id: 'duty_checks', label: 'Haken' },
 		{ id: 'members', label: 'Mitglieder' },
 		{ id: 'events', label: 'Termine' },
+		{ id: 'treasury', label: 'Kasse' },
 		{ id: 'settings', label: 'Einstellungen' }
 	];
-	const settingsCollections = ['duty_types', 'teams', 'team_roles'];
+	const settingsCollections = ['duty_types', 'teams'];
+	const treasuryCollections = ['transactions', 'penalties', 'penalty_types', 'contributions'];
 
 	const data = $derived(admin.data!);
 
@@ -33,7 +35,9 @@
 	function filter() {
 		const parts = ['team = {:team}'];
 		const params: Record<string, unknown> = { team: data.team.id, actor, search };
-		if (area === 'settings') parts.push(`(${settingsCollections.map((c) => `collection = "${c}"`).join(' || ')})`);
+		const anyOf = (cols: string[]) => `(${cols.map((c) => `collection = "${c}"`).join(' || ')})`;
+		if (area === 'settings') parts.push(anyOf(settingsCollections));
+		else if (area === 'treasury') parts.push(anyOf(treasuryCollections));
 		else if (area) {
 			parts.push('collection = {:area}');
 			params.area = area;
@@ -138,8 +142,8 @@
 {/if}
 
 <p class="muted small">
-	Das Protokoll wird vom Server geschrieben und kann von niemandem geändert oder gelöscht werden. Später erscheinen hier
-	auch Strafen und Kassenbuchungen.
+	Das Protokoll wird vom Server geschrieben und kann von niemandem geändert oder gelöscht werden. Es enthält auch alle
+	Buchungen, Strafen und Beiträge der Kasse.
 </p>
 
 <style>

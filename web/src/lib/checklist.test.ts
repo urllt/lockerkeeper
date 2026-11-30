@@ -76,8 +76,8 @@ test('rows: players, then inactive, then coaches/staff – each alphabetically',
 });
 
 test('role labels list every role', () => {
-	assert.equal(roleLabels(member('x', [], ['coach', 'treasurer'])), 'Trainer:in, Kassenwart:in');
-	assert.equal(roleLabels(member('y', [], ['player', 'treasurer']), ['player']), 'Kassenwart:in');
+	assert.equal(roleLabels(member('x', [], ['coach', 'treasurer'])), 'Trainer, Kassenwart');
+	assert.equal(roleLabels(member('y', [], ['player', 'treasurer']), ['player']), 'Kassenwart');
 });
 
 test('inactive members are listed but do not count as open', () => {

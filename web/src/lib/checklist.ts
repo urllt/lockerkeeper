@@ -25,20 +25,20 @@ export function indexChecks(checks: DutyCheck[]) {
 
 /** All member roles (a member can have any combination). */
 export const ROLES: { id: MemberRole; label: string }[] = [
-	{ id: 'player', label: 'Spieler:in' },
+	{ id: 'player', label: 'Spieler' },
 	{ id: 'inactive', label: 'Inaktiv' },
-	{ id: 'coach', label: 'Trainer:in' },
-	{ id: 'staff', label: 'Betreuer:in' },
-	{ id: 'treasurer', label: 'Kassenwart:in' }
+	{ id: 'coach', label: 'Trainer' },
+	{ id: 'staff', label: 'Betreuer' },
+	{ id: 'treasurer', label: 'Kassenwart' }
 ];
 
 export type Group = 'player' | 'inactive' | 'team';
 
 /** List groups in order: players, inactive, then coaches / support staff / treasurer. */
 export const GROUPS: { id: Group; label: string }[] = [
-	{ id: 'player', label: 'Spieler:innen' },
+	{ id: 'player', label: 'Spieler' },
 	{ id: 'inactive', label: 'Inaktiv' },
-	{ id: 'team', label: 'Trainer, Betreuer & Kasse' }
+	{ id: 'team', label: 'Trainer, Betreuer & Kassenwart' }
 ];
 
 /** Members without any role count as players. */
@@ -62,7 +62,7 @@ export function rowsOf(members: Member[]) {
 	return [...members].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'));
 }
 
-/** Readable role list, e.g. "Trainer:in, Kassenwart:in". */
+/** Readable role list, e.g. "Trainer, Kassenwart". */
 export const roleLabels = (m: Member, skip: MemberRole[] = []) =>
 	rolesOf(m)
 		.filter((r) => !skip.includes(r))

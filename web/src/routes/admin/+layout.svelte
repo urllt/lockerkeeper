@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { auth, login } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
+	import { canManageTreasury } from '#lib/treasury-store.svelte.ts';
 	import { errorMessage } from '#lib/pb.ts';
 	import type { LayoutProps } from './$types';
 
@@ -32,19 +33,23 @@
 		}
 	}
 
-	const tabs = [
+	const tabs = $derived([
 		{ href: resolve('/admin'), label: 'Dienste' },
 		{ href: resolve('/admin/events'), label: 'Termine' },
 		{ href: resolve('/admin/members'), label: 'Mitglieder' },
+		// Team fund: only for coach and treasurer logins.
+		...(canManageTreasury() ? [{ href: resolve('/admin/kasse'), label: 'Kasse' }] : []),
 		{ href: resolve('/admin/log'), label: 'Protokoll' },
 		{ href: resolve('/admin/settings'), label: 'Einstellungen' }
-	];
+	]);
+	const isActive = (href: string) =>
+		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(href);
 	const publicLink = $derived(admin.data ? resolve('/t/[key]', { key: admin.data.team.public_key }) : '');
 </script>
 
 {#if !auth.user}
 	<h1>Login</h1>
-	<p class="muted">Für Trainer:innen und Kassenwart:innen. Spieler:innen brauchen keinen Login.</p>
+	<p class="muted">Für Trainer und Kassenwarte. Spieler brauchen keinen Login.</p>
 	<form class="card stack" onsubmit={submit}>
 		<label class="field">E-Mail <input type="email" autocomplete="username" bind:value={email} required /></label>
 		<label class="field">
@@ -59,7 +64,7 @@
 
 	<nav class="tabs">
 		{#each tabs as t (t.href)}
-			<a href={t.href} class:active={page.url.pathname === t.href}>{t.label}</a>
+			<a href={t.href} class:active={isActive(t.href)}>{t.label}</a>
 		{/each}
 		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>

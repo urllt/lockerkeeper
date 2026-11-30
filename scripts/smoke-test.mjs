@@ -145,7 +145,40 @@ try {
   const bad = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { roles: ["captain"] } });
   check(bad.status === 400, "only player / inactive / coach / staff / treasurer are valid");
   const roleLog = (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('summary = "Mitglied geändert: Ben"')}`, { token: A })).json;
-  check(roleLog.items.some((x) => x.changes?.some((c) => c.label === "Rollen" && c.to === "Spieler:in, Kassenwart:in, Inaktiv")), "role changes are logged");
+  check(roleLog.items.some((x) => x.changes?.some((c) => c.label === "Rollen" && c.to === "Spieler, Kassenwart, Inaktiv")), "role changes are logged");
+
+  // Team fund ("Kasse") -----------------------------------------------------------------
+  const pType = await mk(A, "penalty_types", { team: teamA.id, name: "Zu spät", amount: 2 });
+  check(pType.status === 200, "coach creates a fine in the catalogue");
+  const pen = await mk(A, "penalties", { team: teamA.id, member: ms[0].id, penalty_type: pType.json.id, title: "Zu spät", amount: 2, date: inDays(0) });
+  check(pen.status === 200, "coach gives a fine to a member");
+  const contrib = await mk(A, "contributions", { team: teamA.id, name: "Beitrag Januar", amount: 20 });
+  check(contrib.status === 200, "coach creates a contribution");
+  const pay = (body) => mk(A, "transactions", { team: teamA.id, date: inDays(0), ...body });
+  const payContrib = await pay({ amount: 20, category: "contribution", member: ms[0].id, contribution: contrib.json.id, description: "Beitrag Januar" });
+  check(payContrib.status === 200 && payContrib.json.booked_by === "Coach Anna", "paying a contribution creates a transaction (with who booked it)");
+  check((await pay({ amount: 20, category: "contribution", member: ms[0].id, contribution: contrib.json.id })).status >= 400, "a contribution can't be paid twice by the same member");
+  check((await pay({ amount: 20, category: "contribution", member: ms[1].id, contribution: contrib.json.id })).status === 200, "another member can pay the same contribution");
+  const payPen = await pay({ amount: 2, category: "penalty", member: ms[0].id, penalty: pen.json.id, description: "Strafe: Zu spät" });
+  check(payPen.status === 200, "paying a fine creates a transaction");
+  check((await pay({ amount: 2, category: "penalty", member: ms[0].id, penalty: pen.json.id })).status >= 400, "a fine can't be paid twice");
+  check((await pay({ amount: -35.5, category: "expense", description: "Neue Bälle" })).status === 200, "coach books an expense");
+  check((await pay({ amount: 0, category: "income", description: "nix" })).status >= 400, "amount 0 is rejected");
+  const txA = (await api("GET", "/api/collections/transactions/records?perPage=100", { token: A })).json;
+  const balance = txA.items.reduce((sum, t) => sum + t.amount, 0);
+  check(txA.totalItems === 4 && Math.abs(balance - 6.5) < 1e-9, `balance is the sum of all transactions (${balance})`);
+  for (const col of ["transactions", "penalties", "penalty_types", "contributions"]) {
+    const pubTx = await api("GET", `/api/collections/${col}/records`, { headers: { "X-Team-Key": teamA.public_key } });
+    const otherTeam = await api("GET", `/api/collections/${col}/records`, { token: B });
+    check(pubTx.json.totalItems === 0 && otherTeam.json.items.every((x) => x.team === teamB.id), `${col}: not visible to the public or other teams`);
+  }
+  check((await mk(undefined, "transactions", { team: teamA.id, date: inDays(0), amount: 100, category: "income" })).status >= 400, "public visitors can't book anything");
+  check((await mk(B, "transactions", { team: teamB.id, date: inDays(0), amount: 5, category: "penalty", member: ms[0].id })).status >= 400, "coach B can't book for team A's member");
+  const storno = await api("DELETE", `/api/collections/transactions/records/${payPen.json.id}`, { token: A });
+  check(storno.status === 204, "a payment can be cancelled (fine is open again)");
+  const txLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "transactions"')}`, { token: A })).json;
+  check(txLog.items.some((x) => x.summary === "Buchung storniert: +2,00 € Strafe: Zu spät (Anna)"), "treasury changes appear in the change log");
+  check(txLog.items.some((x) => x.summary.startsWith("Buchung hinzugefügt: −35,50 € Neue Bälle")), "expenses appear in the change log");
 
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);

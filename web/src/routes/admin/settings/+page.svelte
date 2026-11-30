@@ -120,8 +120,8 @@
 <div class="card" style="overflow-x: auto">
 	<p class="muted small" style="margin-top: 0">
 		Jede Person kann beliebig viele Rollen haben. <strong>Inaktiv</strong> = verletzt/pausiert: Name blass, zählt bei
-		den offenen Diensten nicht mit. Sortierung der Listen: Spieler:innen, Inaktive, dann Trainer, Betreuer &amp; Kasse –
-		jeweils alphabetisch. Ohne Rolle zählt jemand als Spieler:in.
+		den offenen Diensten nicht mit. Sortierung der Listen: Spieler, Inaktive, dann Trainer, Betreuer &amp; Kassenwart –
+		jeweils alphabetisch. Ohne Rolle zählt jemand als Spieler.
 	</p>
 	{#if people.length}
 		<table>
@@ -153,7 +153,7 @@
 <h2>Zugänge</h2>
 <div class="card">
 	<p class="muted small">
-		Logins für Trainer:innen und Kassenwart:innen legt der Administrator im PocketBase-Dashboard unter
+		Logins für Trainer und Kassenwarte legt der Administrator im PocketBase-Dashboard unter
 		<code>/_/</code> → Collection <code>users</code> an (Rolle und Team auswählen). Passwörter werden ebenfalls dort geändert.
 	</p>
 </div>

@@ -126,7 +126,7 @@
 		<div class="stack" style="margin-top: 1rem">
 			<p class="muted small">
 				Leeres Feld = macht bei diesem Dienst nicht mit. Blasse Namen sind gerade inaktiv. „Ich bin“ wird nur auf diesem
-				Gerät gespeichert. Abhaken können nur Trainer:in und Kassenwart:in.
+				Gerät gespeichert. Abhaken können nur Trainer und Kassenwart.
 			</p>
 			<div>
 				<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
