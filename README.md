@@ -150,6 +150,8 @@ migrations by hand like `1764460000_init_schema.js`.
 1. **Container Manager** (Package Center) must be installed. Works on Intel/AMD and ARM64 models.
 2. Copy the repository to the NAS, e.g. `/volume1/docker/team-duty`
    (git clone via SSH, or download the ZIP from GitHub and upload it with File Station).
+   The empty folder `pb_data/` (database) comes with the repository – Synology doesn't create
+   bind-mount folders itself ("Bind mount failed: … pb_data does not exist").
 3. Container Manager → **Project** → *Create* → path `/volume1/docker/team-duty` →
    use the existing `docker-compose.yml` → build & start.
    (Or via SSH: `cd /volume1/docker/team-duty && sudo docker compose up -d --build`.)

@@ -1,7 +1,9 @@
 node_modules/
 web/build/
 web/.svelte-kit/
-pb_data/
+# keep the (empty) data folder: Synology does not create bind-mount folders itself
+pb_data/*
+!pb_data/.gitkeep
 backend/pb_data/
 .pocketbase/
 .env
