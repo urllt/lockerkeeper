@@ -133,6 +133,38 @@ for (let i = -2; i < 6; i++) {
   });
 }
 
+// Weekly training series (Thursday 20:00, meeting 19:45, deadline 24 h before) + a few answers.
+const thursday = new Date();
+thursday.setDate(thursday.getDate() + ((4 - thursday.getDay() + 7) % 7 || 7));
+const trainings = [];
+for (let i = 0; i < 10; i++) {
+  const start = new Date(thursday);
+  start.setDate(start.getDate() + i * 7);
+  start.setHours(20, 0, 0, 0);
+  const iso = (d) => d.toISOString().replace("T", " ");
+  trainings.push({
+    title: "Training",
+    kind: "training",
+    location: "Sporthalle am Park",
+    start: iso(start),
+    meet: iso(new Date(start.getTime() - 15 * 60000)),
+    end: iso(new Date(start.getTime() + 90 * 60000)),
+    deadline: iso(new Date(start.getTime() - 24 * 3600000)),
+    notes: "Hallenschuhe und Trinkflasche mitbringen.",
+    series: "demoseries01",
+  });
+}
+await api("POST", "/api/team-duty/events/bulk", coach, { create: trainings, label: "Terminserie „Training“ angelegt" });
+const firstTraining = (await api("GET", `/api/collections/events/records?sort=start&perPage=1&filter=${filter(`series="demoseries01"`)}`, coach)).items[0];
+const answers = [
+  ["Alex", "yes", ""], ["Felix", "yes", ""], ["Henry", "yes", ""], ["Jonathan", "yes", "komme 10 Min. später"],
+  ["Linus", "maybe", "Weiß noch nicht, ob ich rechtzeitig von der Arbeit wegkomme"], ["Luis", "no", "Krank (Grippe)"],
+  ["Obi", "no", "Urlaub"], ["Marc", "yes", ""],
+];
+for (const [name, status, reason] of answers) {
+  await api("POST", "/api/team-duty/attendance", coach, { event: firstTraining.id, member: memberIds[name], status, reason });
+}
+
 // Team fund ("Kasse").
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10) + " 12:00:00.000Z";
 const book = (body) => create("transactions", body);

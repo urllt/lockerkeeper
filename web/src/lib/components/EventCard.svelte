@@ -1,0 +1,359 @@
+<script lang="ts">
+	// One event: times, deadline countdown, answers (yes / maybe / no) and who is coming.
+	import { pb, errorMessage } from '../pb';
+	import { kindIcon, kindLabel } from '../format';
+	import { showToast } from '../toast.svelte';
+	import { answerLimit, countdown, fromPb, localTime, summarize } from '../events';
+	import type { Attendance, AttendanceReason, AttendanceStatus, Member, TeamEvent } from '../types';
+
+	let {
+		event,
+		members,
+		attendance,
+		reasons,
+		me,
+		isCoach,
+		canManage,
+		now,
+		onChanged,
+		onEdit,
+		onDelete
+	}: {
+		event: TeamEvent;
+		members: Member[];
+		attendance: Attendance[];
+		reasons: AttendanceReason[];
+		me: string;
+		isCoach: boolean;
+		canManage: boolean;
+		now: number;
+		onChanged: () => void;
+		onEdit?: (e: TeamEvent) => void;
+		onDelete?: (e: TeamEvent, scope: 'one' | 'following') => void;
+	} = $props();
+
+	const LABEL: Record<AttendanceStatus, string> = { yes: 'Zusage', maybe: 'Unsicher', no: 'Absage' };
+	const ICON: Record<AttendanceStatus, string> = { yes: '👍', maybe: '❓', no: '👎' };
+
+	const summary = $derived(summarize(event.id, members, attendance));
+	const mine = $derived(attendance.find((a) => a.event === event.id && a.member === me)?.status);
+	const reasonOf = (memberId: string) => reasons.find((r) => r.event === event.id && r.member === memberId)?.reason ?? '';
+	const limit = $derived(answerLimit(event));
+	const left = $derived(countdown(limit, now));
+	const past = $derived(fromPb(event.start).getTime() < now);
+	const locked = $derived(!left && !isCoach);
+	const start = $derived(fromPb(event.start));
+
+	let showList = $state(false);
+	let confirmDelete = $state(false);
+	// Inline answer form
+	let answering = $state<AttendanceStatus | null>(null);
+	let target = $state('');
+	let reason = $state('');
+	let busy = $state(false);
+
+	function open(status: AttendanceStatus, forMember = me) {
+		if (!forMember) return showToast('Dein Login ist noch mit keinem Namen in der Mitgliederliste verknüpft – frag deinen Trainer.');
+		if (locked && forMember === me) return showToast('Die Antwortfrist ist abgelaufen – jetzt kann nur noch der Trainer etwas ändern.');
+		answering = status;
+		target = forMember;
+		reason = reasonOf(forMember);
+	}
+
+	async function save(e: SubmitEvent) {
+		e.preventDefault();
+		if (!answering) return;
+		if (answering !== 'yes' && !reason.trim()) return showToast('Bitte gib einen Grund an.');
+		busy = true;
+		try {
+			await pb.send('/api/team-duty/attendance', {
+				method: 'POST',
+				body: { event: event.id, member: target, status: answering, reason: reason.trim() }
+			});
+			answering = null;
+			onChanged();
+		} catch (err) {
+			showToast(errorMessage(err));
+		} finally {
+			busy = false;
+		}
+	}
+
+	const weekday = $derived(start.toLocaleDateString('de-DE', { weekday: 'short' }));
+	const dayMonth = $derived(start.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }));
+	const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '';
+</script>
+
+<article class="event card kind-{event.kind}" class:past>
+	<header class="head">
+		<div class="date">
+			<strong>{weekday}</strong>
+			<span>{dayMonth}</span>
+		</div>
+		<div class="grow">
+			<h3>{kindIcon[event.kind]} {event.title}</h3>
+			<div class="muted small">
+				{[kindLabel[event.kind], event.kind === 'game' ? (event.home ? 'Heimspiel' : 'Auswärts') : '', event.location, event.series ? '🔁 Serie' : '']
+					.filter(Boolean)
+					.join(' · ')}
+			</div>
+		</div>
+		{#if canManage}
+			<div class="row" style="gap: .3rem">
+				<button class="small" onclick={() => onEdit?.(event)}>Bearbeiten</button>
+				<button class="small danger" onclick={() => (event.series ? (confirmDelete = !confirmDelete) : onDelete?.(event, 'one'))}>Löschen</button>
+			</div>
+		{/if}
+	</header>
+
+	{#if confirmDelete}
+		<div class="row small notice">
+			<span>Termin einer Serie löschen:</span>
+			<button class="small danger" onclick={() => onDelete?.(event, 'one')}>nur diesen</button>
+			<button class="small danger" onclick={() => onDelete?.(event, 'following')}>diesen und alle folgenden</button>
+			<button class="small" onclick={() => (confirmDelete = false)}>Abbrechen</button>
+		</div>
+	{/if}
+
+	<div class="times">
+		<div><span class="muted small">Treffen</span> <strong>{event.meet ? localTime(event.meet) : '–'}</strong></div>
+		<div><span class="muted small">Beginn</span> <strong>{localTime(event.start)}</strong></div>
+		<div><span class="muted small">Ende</span> <strong>{event.end ? localTime(event.end) : '–'}</strong></div>
+	</div>
+
+	{#if event.notes}<p class="notes small">{event.notes}</p>{/if}
+
+	{#if !past}
+		<p class="deadline small" class:over={!left}>
+			⏱
+			{#if left}
+				{left} zum Antworten{#if event.deadline}{' '}<span class="muted">(bis {fromPb(event.deadline).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr)</span>{/if}
+			{:else}
+				Antwortfrist abgelaufen{isCoach ? ' – als Trainer kannst du noch ändern' : ' – Änderungen nur noch durch den Trainer'}
+			{/if}
+		</p>
+	{/if}
+
+	<div class="votes" role="group" aria-label="Antwort">
+		{#each ['yes', 'maybe', 'no'] as const as s (s)}
+			<button
+				class="vote vote-{s}"
+				class:active={mine === s}
+				class:dim={locked}
+				onclick={() => open(s)}
+				title={mine === s ? `Deine Antwort: ${LABEL[s]}` : LABEL[s]}
+				aria-pressed={mine === s}
+			>
+				{ICON[s]} <strong>{summary[s].length}</strong>
+			</button>
+		{/each}
+		<button class="vote" class:active-list={showList} onclick={() => (showList = !showList)} title="Wer kommt?" aria-expanded={showList}>
+			👥 <span class="small">{summary.open.length ? `${summary.open.length} offen` : 'alle'}</span>
+		</button>
+	</div>
+
+	{#if answering}
+		<form class="answer stack" onsubmit={save}>
+			<div class="small">
+				<strong>{ICON[answering]} {LABEL[answering]}</strong>{#if target !== me} für <strong>{nameOf(target)}</strong>{/if}
+			</div>
+			<textarea
+				class="input"
+				rows="2"
+				maxlength="500"
+				bind:value={reason}
+				required={answering !== 'yes'}
+				placeholder={answering === 'yes' ? 'Bemerkung (optional)' : 'Grund (Pflicht) – z. B. krank, Arbeit, Urlaub'}
+			></textarea>
+			<p class="muted small" style="margin: 0">Den Grund sehen nur Trainer und Betreuer.</p>
+			<div class="row">
+				<button class="primary small" type="submit" disabled={busy}>Speichern</button>
+				<button class="small" type="button" onclick={() => (answering = null)}>Abbrechen</button>
+			</div>
+		</form>
+	{/if}
+
+	{#if showList}
+		<div class="people">
+			{#each [['yes', 'Zugesagt'], ['maybe', 'Unsicher'], ['no', 'Abgesagt'], ['open', 'Noch keine Antwort']] as const as [key, title] (key)}
+				{@const list = summary[key]}
+				{#if list.length}
+					<div class="group">
+						<div class="small"><strong>{title}</strong> <span class="muted">({list.length})</span></div>
+						<ul>
+							{#each list as m (m.id)}
+								<li class:me={m.id === me}>
+									{#if isCoach}
+										<span class="name">{m.name}</span>
+										<span class="set">
+											{#each ['yes', 'maybe', 'no'] as const as s (s)}
+												<button class="mini" class:on={key === s} title={`${LABEL[s]} für ${m.name} eintragen`} onclick={() => open(s, m.id)}>{ICON[s]}</button>
+											{/each}
+										</span>
+									{:else}
+										<span class="name">{m.name}</span>
+									{/if}
+									{#if reasonOf(m.id)}<div class="reason muted small">„{reasonOf(m.id)}“</div>{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+			{/each}
+		</div>
+	{/if}
+</article>
+
+<style>
+	.event {
+		padding: 0;
+		overflow: hidden;
+		border-left: 5px solid var(--line);
+	}
+	.event.kind-training {
+		border-left-color: var(--accent);
+	}
+	.event.kind-game {
+		border-left-color: var(--ok);
+	}
+	.event.past {
+		opacity: 0.7;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		padding: 0.8rem 1rem;
+		border-bottom: 1px solid var(--line);
+	}
+	.date {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		min-width: 3rem;
+		padding-right: 0.9rem;
+		border-right: 1px solid var(--line);
+		line-height: 1.2;
+	}
+	.date span {
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	.head h3 {
+		margin: 0;
+	}
+	.times {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		text-align: center;
+		padding: 0.6rem 0.5rem;
+		border-bottom: 1px solid var(--line);
+	}
+	.times > div + div {
+		border-left: 1px solid var(--line);
+	}
+	.times strong {
+		margin-left: 0.3rem;
+	}
+	.notes {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		white-space: pre-line;
+		border-bottom: 1px solid var(--line);
+	}
+	.deadline {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		color: var(--accent);
+		border-bottom: 1px solid var(--line);
+	}
+	.deadline.over {
+		color: var(--danger);
+	}
+	.votes {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.vote {
+		border: none;
+		border-radius: 0;
+		justify-content: center;
+		padding: 0.7rem 0.4rem;
+		background: transparent;
+		gap: 0.4rem;
+		font-size: 1rem;
+	}
+	.vote + .vote {
+		border-left: 1px solid var(--line);
+	}
+	.vote.dim {
+		opacity: 0.55;
+	}
+	.vote-yes.active {
+		background: var(--ok-soft);
+		color: var(--ok);
+	}
+	.vote-maybe.active {
+		background: color-mix(in srgb, #f5b82e 25%, transparent);
+	}
+	.vote-no.active {
+		background: color-mix(in srgb, var(--danger) 22%, transparent);
+		color: var(--danger);
+	}
+	.vote.active-list {
+		background: var(--accent-soft);
+	}
+	.answer {
+		padding: 0.8rem 1rem;
+		border-top: 1px solid var(--line);
+		background: var(--bg);
+	}
+	.people {
+		padding: 0.6rem 1rem 0.8rem;
+		border-top: 1px solid var(--line);
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+		gap: 0.6rem 1.2rem;
+	}
+	.people ul {
+		list-style: none;
+		margin: 0.25rem 0 0;
+		padding: 0;
+	}
+	.people li {
+		padding: 0.15rem 0;
+	}
+	.people li.me .name {
+		font-weight: 700;
+		background: var(--me);
+		border-radius: 4px;
+	}
+	.set {
+		float: right;
+		display: inline-flex;
+		gap: 0.15rem;
+	}
+	.mini {
+		padding: 0 0.25rem;
+		font-size: 0.8rem;
+		opacity: 0.45;
+		border-color: transparent;
+	}
+	.mini.on,
+	.mini:hover {
+		opacity: 1;
+	}
+	.reason {
+		font-style: italic;
+		white-space: pre-line;
+	}
+	@media (max-width: 600px) {
+		.times {
+			font-size: 0.85rem;
+		}
+		.times strong {
+			display: block;
+			margin: 0;
+		}
+	}
+</style>

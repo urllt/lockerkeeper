@@ -1,0 +1,159 @@
+// Pure logic for events: series, deadlines, answers, month grid. Unit tested (events.test.ts).
+import { counts, rowsOf } from './checklist.ts';
+import type { Attendance, AttendanceStatus, Member, TeamEvent } from './types.ts';
+
+/** PocketBase date string from a JS date. */
+export const toPb = (d: Date) => d.toISOString().replace('T', ' ');
+/** JS date from a PocketBase date string. */
+export const fromPb = (value: string) => new Date(value.replace(' ', 'T'));
+
+/** Local date + "HH:MM" → Date (in the browser's time zone). */
+function at(date: string, time: string) {
+	return new Date(`${date}T${time}`);
+}
+
+export type Repeat = 'none' | 'weekly' | 'biweekly';
+
+export interface EventTimes {
+	/** "YYYY-MM-DD" of the (first) event */
+	date: string;
+	/** "HH:MM" – meeting time, optional */
+	meet: string;
+	/** "HH:MM" – begin */
+	start: string;
+	/** "HH:MM" – end, optional */
+	end: string;
+	/** hours before begin; 0 = no deadline */
+	deadlineHours: number;
+}
+
+/** Times of one event on a given day (end after midnight counts as next day). */
+export function timesOn(date: string, t: EventTimes) {
+	const start = at(date, t.start);
+	const meet = t.meet ? at(date, t.meet) : null;
+	let end = t.end ? at(date, t.end) : null;
+	if (end && end <= start) end = new Date(end.getTime() + 24 * 3600 * 1000);
+	const deadline = t.deadlineHours > 0 ? new Date(start.getTime() - t.deadlineHours * 3600 * 1000) : null;
+	return {
+		start: toPb(start),
+		meet: meet ? toPb(meet) : '',
+		end: end ? toPb(end) : '',
+		deadline: deadline ? toPb(deadline) : ''
+	};
+}
+
+/** All dates of a series ("YYYY-MM-DD"), max. 104 events. */
+export function seriesDates(first: string, repeat: Repeat, until: string): string[] {
+	if (repeat === 'none' || !until) return [first];
+	const step = repeat === 'weekly' ? 7 : 14;
+	const out: string[] = [];
+	const d = new Date(`${first}T12:00:00`);
+	const last = new Date(`${until}T12:00:00`);
+	while (d <= last && out.length < 104) {
+		out.push(localDate(d));
+		d.setDate(d.getDate() + step);
+	}
+	return out;
+}
+
+/** "YYYY-MM-DD" in local time. */
+export function localDate(d: Date) {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+/** "HH:MM" in local time ('' for empty). */
+export function localTime(value: string) {
+	if (!value) return '';
+	const d = fromPb(value);
+	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Times of an existing event as form values. */
+export function timesOf(ev: TeamEvent): EventTimes {
+	const start = fromPb(ev.start);
+	return {
+		date: localDate(start),
+		meet: localTime(ev.meet),
+		start: localTime(ev.start),
+		end: localTime(ev.end),
+		deadlineHours: ev.deadline ? Math.round((start.getTime() - fromPb(ev.deadline).getTime()) / 3600000) : 0
+	};
+}
+
+/**
+ * "This and all following": the given changes for the edited event and every later event of
+ * the same series. Times keep each event's own day.
+ */
+export function followingUpdates(
+	events: TeamEvent[],
+	edited: TeamEvent,
+	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'home' | 'notes'>,
+	times: EventTimes
+) {
+	const from = fromPb(edited.start).getTime();
+	return events
+		.filter((e) => e.series && e.series === edited.series && fromPb(e.start).getTime() >= from)
+		.map((e) => {
+			const day = e.id === edited.id ? times.date : localDate(fromPb(e.start));
+			return { id: e.id, ...fields, ...timesOn(day, times) };
+		});
+}
+
+/** Later events of the same series (incl. the given one). */
+export const followingIds = (events: TeamEvent[], ev: TeamEvent) =>
+	events
+		.filter((e) => e.series && e.series === ev.series && fromPb(e.start).getTime() >= fromPb(ev.start).getTime())
+		.map((e) => e.id);
+
+/** Until when members can answer: the deadline, or – without one – the begin. */
+export const answerLimit = (ev: TeamEvent) => fromPb(ev.deadline || ev.start).getTime();
+
+/** "noch 2 Tage 3 Std." / "noch 10 Std. 40 Min." / "noch 5 Min." – null when over. */
+export function countdown(until: number, now: number): string | null {
+	const ms = until - now;
+	if (ms <= 0) return null;
+	const min = Math.floor(ms / 60000);
+	const days = Math.floor(min / 1440);
+	const hours = Math.floor((min % 1440) / 60);
+	const mins = min % 60;
+	if (days > 0) return `noch ${days} ${days === 1 ? 'Tag' : 'Tage'} ${hours} Std.`;
+	if (hours > 0) return `noch ${hours} Std. ${mins} Min.`;
+	return `noch ${Math.max(1, mins)} Min.`;
+}
+
+export interface AnswerSummary {
+	yes: Member[];
+	maybe: Member[];
+	no: Member[];
+	/** active members without an answer yet */
+	open: Member[];
+}
+
+/** Who answered what for one event. */
+export function summarize(eventId: string, members: Member[], attendance: Attendance[]): AnswerSummary {
+	const byMember = new Map<string, AttendanceStatus>();
+	for (const a of attendance) if (a.event === eventId) byMember.set(a.member, a.status);
+	const out: AnswerSummary = { yes: [], maybe: [], no: [], open: [] };
+	for (const m of rowsOf(members)) {
+		const s = byMember.get(m.id);
+		if (s) out[s].push(m);
+		else if (counts(m)) out.open.push(m);
+	}
+	return out;
+}
+
+/** Weeks (Monday first) of a month; days outside the month are null. */
+export function monthGrid(year: number, month: number): (Date | null)[][] {
+	const first = new Date(year, month, 1);
+	const offset = (first.getDay() + 6) % 7; // Monday = 0
+	const days = new Date(year, month + 1, 0).getDate();
+	const cells: (Date | null)[] = Array(offset).fill(null);
+	for (let d = 1; d <= days; d++) cells.push(new Date(year, month, d));
+	while (cells.length % 7) cells.push(null);
+	const weeks: (Date | null)[][] = [];
+	for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+	return weeks;
+}
+
+export const newSeriesId = () =>
+	Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');

@@ -23,6 +23,13 @@ into more team features later (attendance, fines, team cash …).
   and sets permissions (player / treasurer / coach). Login with a 6-digit code by e-mail (or a
   password); sessions last 90 days and renew on every visit, so regular users stay logged in.
   Players see duties, events and the whole team fund (read-only) plus "Meine Übersicht".
+- **Events** (Termine): meeting time, begin, optional end, notes, response deadline with countdown,
+  weekly / bi-weekly series ("only this one" or "this and all following" when editing/deleting),
+  list or month calendar. Everybody answers 👍 / ❓ / 👎 – a reason is required for ❓ and 👎 and
+  only visible to the person, Trainer and Betreuer. After the deadline only the coach can change
+  answers (enforced by the server, `POST /api/team-duty/attendance`).
+- **Calendar subscription** (iCal): every event incl. meeting time, end and deadline in the phone /
+  computer calendar – needs the app to be reachable from the internet (see Cloudflare Tunnel).
 - **Light / dark mode** switch in the top bar (stored in the browser, default follows the device).
 - **Change log** ("Protokoll"): every tick and every change, with who did it and when – written by
   the server, nobody can edit it. Ready for fines and team cash later.
@@ -249,7 +256,6 @@ registrations in `audit.pb.js` and a label in `pb_hooks/lib/audit.js`.
 
 The data model is built around **teams → members / events**, so these fit in naturally:
 
-- [ ] Attendance (`attendance`: event, member, yes/no/maybe) – players confirm via the link
 - [ ] Link a tick to an event ("washed after the game vs. TV X")
 - [ ] Reminders (PocketBase `cronAdd` + SMTP)
 - [ ] PWA manifest, so it can be installed on the home screen

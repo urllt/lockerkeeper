@@ -1,132 +1,154 @@
 <script lang="ts">
-	import { pb } from '#lib/pb.ts';
-	import { admin, act } from '#lib/admin-store.svelte.ts';
-	import {
-		addDaysInput,
-		formatDate,
-		formatDateTime,
-		fromInputParts,
-		kindIcon,
-		kindLabel,
-		toDate,
-		toInputParts,
-		todayInput
-	} from '#lib/format.ts';
-	import type { EventKind, TeamEvent } from '#lib/types.ts';
-	import { isStaff } from '#lib/auth.svelte.ts';
+	// Events: list or month calendar, answers (yes / maybe / no), series, calendar subscription.
+	import { pb, errorMessage } from '#lib/pb.ts';
+	import { admin, reload } from '#lib/admin-store.svelte.ts';
+	import { auth, isCoach, isStaff } from '#lib/auth.svelte.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
+	import { followingIds, fromPb } from '#lib/events.ts';
+	import EventCard from '#lib/components/EventCard.svelte';
+	import EventForm from '#lib/components/EventForm.svelte';
+	import MonthCalendar from '#lib/components/MonthCalendar.svelte';
+	import type { Attendance, AttendanceReason, TeamEvent } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 
+	let view = $state<'list' | 'calendar'>('list');
 	let showPast = $state(false);
-	const cutoff = Date.now() - 24 * 3600 * 1000;
-	const visibleEvents = $derived(
-		showPast ? [...data.events].reverse() : data.events.filter((e) => toDate(e.start).getTime() >= cutoff)
-	);
+	let limit = $state(10);
+	let editing = $state<TeamEvent | null>(null);
+	let creating = $state(false);
+	let selected = $state<TeamEvent | null>(null);
 
-	const emptyForm = () => ({
-		id: '',
-		title: '',
-		kind: 'game' as EventKind,
-		date: todayInput(),
-		time: '18:00',
-		location: '',
-		home: true,
-		repeat: 1
-	});
-	let form = $state(emptyForm());
-	let showForm = $state(false);
-
-	function editEvent(e: TeamEvent) {
-		const { date, time } = toInputParts(e.start);
-		form = { id: e.id, title: e.title, kind: e.kind, date, time, location: e.location, home: e.home, repeat: 1 };
-		showForm = true;
-		scrollTo({ top: 0, behavior: 'smooth' });
-	}
-
-	async function saveEvent(ev: SubmitEvent) {
-		ev.preventDefault();
-		const base = { team: data.team.id, title: form.title.trim(), kind: form.kind, location: form.location.trim(), home: form.home };
-		const ok = await act(async () => {
-			if (form.id) {
-				await pb.collection('events').update(form.id, { ...base, start: fromInputParts(form.date, form.time) });
-			} else {
-				const n = Math.min(Math.max(1, Number(form.repeat) || 1), 52);
-				for (let i = 0; i < n; i++) {
-					await pb.collection('events').create({ ...base, start: fromInputParts(addDaysInput(form.date, i * 7), form.time) });
-				}
-			}
-		});
-		if (ok) {
-			form = emptyForm();
-			showForm = false;
+	// Answers and (where allowed) reasons.
+	let attendance = $state<Attendance[]>([]);
+	let reasons = $state<AttendanceReason[]>([]);
+	async function loadAnswers() {
+		const filter = pb.filter('team = {:t}', { t: data.team.id });
+		try {
+			[attendance, reasons] = await Promise.all([
+				pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000 }),
+				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 })
+			]);
+		} catch (e) {
+			showToast(errorMessage(e));
 		}
 	}
+	$effect(() => {
+		void data.team.id;
+		loadAnswers();
+	});
 
-	function deleteEvent(e: TeamEvent) {
-		if (!confirm(`„${e.title}“ am ${formatDate(e.start)} löschen?`)) return;
-		act(() => pb.collection('events').delete(e.id));
+	// Live countdown.
+	let now = $state(Date.now());
+	$effect(() => {
+		const t = setInterval(() => (now = Date.now()), 30000);
+		return () => clearInterval(t);
+	});
+
+	const sorted = $derived([...data.events].sort((a, b) => fromPb(a.start).getTime() - fromPb(b.start).getTime()));
+	const upcoming = $derived(sorted.filter((e) => fromPb(e.end || e.start).getTime() >= now - 3 * 3600 * 1000));
+	const past = $derived(sorted.filter((e) => fromPb(e.end || e.start).getTime() < now - 3 * 3600 * 1000).reverse());
+
+	async function refresh() {
+		await Promise.all([reload(), loadAnswers()]);
+		if (selected) selected = admin.data?.events.find((e) => e.id === selected!.id) ?? null;
 	}
+
+	async function remove(ev: TeamEvent, scope: 'one' | 'following') {
+		const ids = scope === 'following' ? followingIds(data.events, ev) : [ev.id];
+		if (!confirm(ids.length > 1 ? `${ids.length} Termine löschen? Alle Antworten dazu werden mitgelöscht.` : `„${ev.title}“ löschen?`)) return;
+		try {
+			if (ids.length === 1) await pb.collection('events').delete(ev.id);
+			else await pb.send('/api/team-duty/events/bulk', { method: 'POST', body: { delete: ids, label: `Terminserie „${ev.title}“ gelöscht` } });
+		} catch (e) {
+			showToast(errorMessage(e));
+		}
+		if (selected?.id === ev.id) selected = null;
+		refresh();
+	}
+
+	const calendarUrl = $derived(new URL(`/api/team-duty/ical/${encodeURIComponent(data.team.public_key)}`, location.origin).toString());
+	const cardProps = $derived({
+		members: data.members,
+		attendance,
+		reasons,
+		me: auth.user?.member ?? '',
+		isCoach: isCoach(),
+		canManage: isStaff(),
+		now,
+		onChanged: loadAnswers,
+		onEdit: (e: TeamEvent) => ((editing = e), (creating = false), scrollTo({ top: 0, behavior: 'smooth' })),
+		onDelete: remove
+	});
 </script>
 
-{#if showForm}
-	<form class="card stack" onsubmit={saveEvent}>
-		<h3>{form.id ? 'Termin bearbeiten' : 'Neuer Termin'}</h3>
-		<div class="form-grid">
-			<label class="field" style="grid-column: 1 / -1">
-				Titel <input bind:value={form.title} placeholder="z. B. Heimspiel gegen TV Musterstadt" required />
-			</label>
-			<label class="field">
-				Art
-				<select bind:value={form.kind}>
-					{#each Object.entries(kindLabel) as [value, label] (value)}<option {value}>{label}</option>{/each}
-				</select>
-			</label>
-			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
-			<label class="field">Uhrzeit <input type="time" bind:value={form.time} required /></label>
-			<label class="field">Ort <input bind:value={form.location} placeholder="Halle" /></label>
-			{#if !form.id}
-				<label class="field">
-					Wöchentlich wiederholen
-					<input type="number" min="1" max="52" bind:value={form.repeat} title="Anzahl Termine" />
-				</label>
-			{/if}
-			{#if form.kind === 'game'}
-				<label class="check"><input type="checkbox" bind:checked={form.home} /> Heimspiel</label>
-			{/if}
-		</div>
-		<div class="row">
-			<button class="primary" type="submit">Speichern</button>
-			<button type="button" onclick={() => ((showForm = false), (form = emptyForm()))}>Abbrechen</button>
-		</div>
-	</form>
-{:else if isStaff()}
-	<div class="row">
-		<button class="primary" onclick={() => (showForm = true)}>+ Termin</button>
+<div class="row between" style="margin-bottom: .75rem">
+	<div class="segmented" role="tablist" style="margin: 0">
+		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
+		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>📅 Kalender</button>
 	</div>
-{/if}
-
-<div class="row between">
-	<h2>{showPast ? 'Alle Termine' : 'Kommende Termine'}</h2>
-	<label class="check small"><input type="checkbox" bind:checked={showPast} /> auch vergangene</label>
+	{#if isStaff() && !creating && !editing}
+		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>
+	{/if}
 </div>
 
-{#each visibleEvents as e (e.id)}
-	<div class="card">
-		<div class="row between">
-			<div>
-				<h3>{kindIcon[e.kind]} {e.title}</h3>
-				<div class="muted small">
-					{formatDateTime(e.start)} · {kindLabel[e.kind]}{#if e.kind === 'game'} · {e.home ? 'Heim' : 'Auswärts'}{/if}{#if e.location} · {e.location}{/if}
-				</div>
-			</div>
-			{#if isStaff()}
-				<div class="row">
-					<button class="small" onclick={() => editEvent(e)}>Bearbeiten</button>
-					<button class="small danger" onclick={() => deleteEvent(e)}>Löschen</button>
-				</div>
-			{/if}
+{#if creating || editing}
+	{#key editing?.id ?? 'new'}
+		<EventForm
+			teamId={data.team.id}
+			events={data.events}
+			event={editing}
+			onDone={() => {
+				creating = false;
+				editing = null;
+				refresh();
+			}}
+		/>
+	{/key}
+{/if}
+
+{#if view === 'calendar'}
+	<MonthCalendar events={data.events} selected={selected?.id} onSelect={(e) => (selected = e)} />
+	{#if selected}
+		<div style="margin-top: .75rem">
+			<EventCard event={selected} {...cardProps} />
 		</div>
-	</div>
+	{:else}
+		<p class="muted small">Tippe auf einen Termin, um ihn zu öffnen und zu antworten.</p>
+	{/if}
 {:else}
-	<p class="muted">Noch keine Termine.</p>
-{/each}
+	{#each upcoming.slice(0, limit) as e (e.id)}
+		<EventCard event={e} {...cardProps} />
+	{:else}
+		<p class="muted">Keine kommenden Termine.</p>
+	{/each}
+	{#if upcoming.length > limit}
+		<button onclick={() => (limit += 10)}>Weitere Termine anzeigen ({upcoming.length - limit})</button>
+	{/if}
+
+	{#if past.length}
+		<label class="check small" style="margin-top: 1rem"><input type="checkbox" bind:checked={showPast} /> vergangene Termine anzeigen</label>
+		{#if showPast}
+			<div style="margin-top: .75rem">
+				{#each past.slice(0, 20) as e (e.id)}<EventCard event={e} {...cardProps} />{/each}
+			</div>
+		{/if}
+	{/if}
+{/if}
+
+<div class="card stack small" style="margin-top: 1.25rem">
+	<strong>📅 Termine im eigenen Kalender</strong>
+	<p class="muted" style="margin: 0">
+		Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
+		(der Kalender fragt alle paar Stunden nach).
+	</p>
+	<div class="row">
+		<a class="button small primary" href={calendarUrl.replace(/^https?:/, 'webcal:')}>Kalender abonnieren (iPhone, Mac, Outlook)</a>
+		<button class="small" onclick={() => navigator.clipboard.writeText(calendarUrl).then(() => showToast('Kalender-Link kopiert', 'info'))}>
+			Link kopieren (Google Kalender)
+		</button>
+	</div>
+	<p class="muted" style="margin: 0">
+		Google Kalender: am Computer unter „Weitere Kalender → Per URL“ den kopierten Link einfügen.
+	</p>
+</div>
