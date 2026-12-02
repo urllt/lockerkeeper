@@ -9,7 +9,8 @@ const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
 /**
  * @param {{
  *   team: { id: string, name: string },
- *   events: { id: string, title: string, start: string, location?: string, kind?: string, home?: boolean }[],
+ *   events: { id: string, title: string, start: string, end?: string, meet?: string, deadline?: string,
+ *             notes?: string, location?: string, kind?: string, home?: boolean }[],
  *   now?: Date,
  * }} input
  * @returns {string}
@@ -29,16 +30,19 @@ function buildCalendar(input) {
 
   for (const ev of input.events) {
     const start = toTime(ev.start);
+    const end = ev.end && toTime(ev.end) > start ? toTime(ev.end) : start + EVENT_DURATION_MS;
     const details = [KIND_LABEL[ev.kind] || "Termin"];
     if (ev.kind === "game") details.push(ev.home ? "Heimspiel" : "Auswärtsspiel");
+    if (ev.meet) details.push(`Treffpunkt ${clock(ev.meet)} Uhr`);
+    if (ev.deadline) details.push(`Antworten bis ${day(ev.deadline)} ${clock(ev.deadline)} Uhr`);
     lines.push(
       "BEGIN:VEVENT",
       `UID:${ev.id}@team-duty`,
       "DTSTAMP:" + formatUtc(now.getTime()),
       "DTSTART:" + formatUtc(start),
-      "DTEND:" + formatUtc(start + EVENT_DURATION_MS),
+      "DTEND:" + formatUtc(end),
       "SUMMARY:" + escapeText(`${input.team.name}: ${ev.title}`),
-      "DESCRIPTION:" + escapeText(details.join(" · ")),
+      "DESCRIPTION:" + escapeText(details.join(" · ") + (ev.notes ? "\n\n" + ev.notes : "")),
     );
     if (ev.location) lines.push("LOCATION:" + escapeText(ev.location));
     lines.push("END:VEVENT");
@@ -46,6 +50,16 @@ function buildCalendar(input) {
 
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Local (server time zone, Europe/Berlin in Docker) "19:45" and "03.12." for descriptions. */
+function clock(value) {
+  const d = new Date(toTime(value));
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+function day(value) {
+  const d = new Date(toTime(value));
+  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.`;
 }
 
 /** Accepts PocketBase dates ("2026-01-31 18:00:00.000Z") and ISO strings. */

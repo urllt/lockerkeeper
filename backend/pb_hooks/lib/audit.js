@@ -51,6 +51,10 @@ const FIELD_LABEL = {
   contribution: "Beitrag",
   due: "Fällig am",
   excluded_contributions: "Befreit von Beitrag",
+  meet: "Treffen",
+  end: "Ende",
+  deadline: "Antwortfrist",
+  notes: "Hinweise",
   status: "Status",
   role: "Berechtigung",
   email: "E-Mail",
@@ -69,7 +73,7 @@ const RELATION = {
 
 const IGNORED = {
   id: 1, created: 1, updated: 1, team: 1, checked_by: 1, booked_by: 1, sort: 1, collectionId: 1, collectionName: 1,
-  verified: 1, emailVisibility: 1, avatar: 1, password: 1, tokenKey: 1,
+  verified: 1, emailVisibility: 1, avatar: 1, password: 1, tokenKey: 1, series: 1,
 };
 const STATUS = { pending: "wartet auf Freigabe", approved: "freigegeben" };
 const PERMISSION = { player: "Spieler", treasurer: "Kassenwart", coach: "Trainer" };

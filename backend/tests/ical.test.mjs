@@ -43,3 +43,17 @@ test("one VEVENT per event", () => {
   assert.equal(ics.match(/BEGIN:VEVENT/g).length, 2);
   assert.match(ics, /DESCRIPTION:Training/);
 });
+
+test("uses the real end, meeting time, deadline and notes", () => {
+  process.env.TZ = "UTC";
+  const ics = buildCalendar({
+    team: { id: "t", name: "T" },
+    events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z", end: "2026-12-03 20:30:00.000Z",
+      meet: "2026-12-03 18:45:00.000Z", deadline: "2026-12-02 19:00:00.000Z", notes: "Hallenschuhe mitbringen" }],
+  });
+  assert.match(ics, /DTEND:20261203T203000Z/);
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.match(unfolded, /Treffpunkt 18:45 Uhr/);
+  assert.match(unfolded, /Antworten bis 02\.12\. 19:00 Uhr/);
+  assert.match(unfolded, /Hallenschuhe mitbringen/);
+});

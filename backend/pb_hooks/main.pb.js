@@ -28,6 +28,10 @@ routerAdd("GET", "/api/team-duty/ical/{key}", (e) => {
       location: ev.getString("location"),
       kind: ev.getString("kind"),
       home: ev.getBool("home"),
+      meet: ev.getString("meet"),
+      end: ev.getString("end"),
+      deadline: ev.getString("deadline"),
+      notes: ev.getString("notes"),
     }));
 
   const calendar = buildCalendar({ team: { id: team.id, name: team.getString("name") }, events });

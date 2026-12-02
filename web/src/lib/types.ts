@@ -37,9 +37,38 @@ export interface TeamEvent extends BaseRecord {
 	team: string;
 	title: string;
 	kind: EventKind;
+	/** Begin */
 	start: string;
+	/** Meeting time (optional, '' if not set) */
+	meet: string;
+	/** End (optional) */
+	end: string;
+	/** Response deadline (optional): afterwards only the coach can change answers. */
+	deadline: string;
+	/** Shared id of repeated events ('' for single events). */
+	series: string;
+	notes: string;
 	location: string;
 	home: boolean;
+}
+
+export type AttendanceStatus = 'yes' | 'maybe' | 'no';
+
+/** Answer of a member for an event – visible to the whole team. */
+export interface Attendance extends BaseRecord {
+	team: string;
+	event: string;
+	member: string;
+	status: AttendanceStatus;
+	answered_by: string;
+}
+
+/** Reason for an answer – only visible to the person, Trainer and Betreuer. */
+export interface AttendanceReason {
+	id: string;
+	event: string;
+	member: string;
+	reason: string;
 }
 
 /** One ticked box in the checklist: member did duty X in round N. */

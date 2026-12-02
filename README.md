@@ -23,6 +23,13 @@ into more team features later (attendance, fines, team cash …).
   and sets permissions (player / treasurer / coach). Login with a 6-digit code by e-mail (or a
   password); sessions last 90 days and renew on every visit, so regular users stay logged in.
   Players see duties, events and the whole team fund (read-only) plus "Meine Übersicht".
+- **Events** (Termine): meeting time, begin, optional end, notes, response deadline with countdown,
+  weekly / bi-weekly series ("only this one" or "this and all following" when editing/deleting),
+  list or month calendar. Everybody answers 👍 / ❓ / 👎 – a reason is required for ❓ and 👎 and
+  only visible to the person, Trainer and Betreuer. After the deadline only the coach can change
+  answers (enforced by the server, `POST /api/team-duty/attendance`).
+- **Calendar subscription** (iCal): every event incl. meeting time, end and deadline in the phone /
+  computer calendar – needs the app to be reachable from the internet (see Cloudflare Tunnel).
 - **Light / dark mode** switch in the top bar (stored in the browser, default follows the device).
 - **Change log** ("Protokoll"): every tick and every change, with who did it and when – written by
   the server, nobody can edit it. Ready for fines and team cash later.
@@ -143,6 +150,8 @@ migrations by hand like `1764460000_init_schema.js`.
 1. **Container Manager** (Package Center) must be installed. Works on Intel/AMD and ARM64 models.
 2. Copy the repository to the NAS, e.g. `/volume1/docker/team-duty`
    (git clone via SSH, or download the ZIP from GitHub and upload it with File Station).
+   The empty folder `pb_data/` (database) comes with the repository – Synology doesn't create
+   bind-mount folders itself ("Bind mount failed: … pb_data does not exist").
 3. Container Manager → **Project** → *Create* → path `/volume1/docker/team-duty` →
    use the existing `docker-compose.yml` → build & start.
    (Or via SSH: `cd /volume1/docker/team-duty && sudo docker compose up -d --build`.)
@@ -249,7 +258,6 @@ registrations in `audit.pb.js` and a label in `pb_hooks/lib/audit.js`.
 
 The data model is built around **teams → members / events**, so these fit in naturally:
 
-- [ ] Attendance (`attendance`: event, member, yes/no/maybe) – players confirm via the link
 - [ ] Link a tick to an event ("washed after the game vs. TV X")
 - [ ] Reminders (PocketBase `cronAdd` + SMTP)
 - [ ] PWA manifest, so it can be installed on the home screen

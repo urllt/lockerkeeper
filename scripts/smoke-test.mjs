@@ -310,6 +310,37 @@ try {
   check(accLog.items.some((x) => x.summary.startsWith("Kontoanfrage: Carl")) && accLog.items.some((x) => x.summary === "Konto freigegeben: Carl"),
     "registration and approval appear in the change log");
 
+  // Events: answers, deadline, hidden reasons, series ------------------------------------------
+  const answer = (token, body) => api("POST", "/api/team-duty/attendance", { token, body });
+  const open = (await mk(A, "events", { team: teamA.id, title: "Training", kind: "training", start: inDays(2), deadline: inDays(1) })).json;
+  check((await answer(P, { event: open.id, status: "yes" })).status === 200, "a player answers yes (reason optional)");
+  check((await answer(P, { event: open.id, status: "maybe" })).status === 400, "maybe needs a reason");
+  check((await answer(P, { event: open.id, status: "no", reason: "Krank" })).status === 200, "no with a reason works");
+  check((await answer(P, { event: open.id, member: ms[0].id, status: "yes" })).status === 400, "players only answer for themselves");
+  const att = (await api("GET", `/api/collections/attendance/records?filter=${encodeURIComponent(`event="${open.id}"`)}`, { token: T })).json;
+  check(att.totalItems === 1 && att.items[0].status === "no", "everybody in the team sees who is coming (also the treasurer)");
+  const reasonsFor = async (token) => (await api("GET", `/api/collections/attendance_reasons/records?filter=${encodeURIComponent(`event="${open.id}"`)}`, { token })).json.totalItems;
+  check((await reasonsFor(P)) === 1, "the player sees their own reason");
+  check((await reasonsFor(A)) === 1, "the Trainer sees the reasons");
+  check((await reasonsFor(T)) === 0, "others (here: Kassenwart without Trainer/Betreuer tick) don't see reasons");
+  check((await api("GET", "/api/collections/attendance/records", { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "answers are not public");
+  check((await mk(P, "attendance", { team: teamA.id, event: open.id, member: ms[2].id, status: "yes" })).status >= 400, "answers can only be given through the checked route");
+  const late = (await mk(A, "events", { team: teamA.id, title: "Spiel", kind: "game", start: inDays(1), deadline: inDays(-1) })).json;
+  check((await answer(P, { event: late.id, status: "yes" })).status === 400, "after the deadline players can't answer any more");
+  check((await answer(A, { event: late.id, member: ms[2].id, status: "no", reason: "laut Trainer verletzt" })).status === 200, "…but the coach can, for anybody");
+  check((await answer(B, { event: late.id, member: ms[2].id, status: "yes" })).status === 404, "coach B can't answer for team A");
+  const bulk = (token, body) => api("POST", "/api/team-duty/events/bulk", { token, body });
+  const series = [1, 8, 15].map((d) => ({ title: "Serie", kind: "training", start: inDays(d), series: "smokeseries" }));
+  check((await bulk(P, { create: series })).status === 403, "players can't create event series");
+  check((await bulk(A, { create: series })).status === 200, "the coach creates a series in one go");
+  const created = (await api("GET", `/api/collections/events/records?filter=${encodeURIComponent('series="smokeseries"')}`, { token: A })).json;
+  check(created.totalItems === 3 && created.items.every((x) => x.team === teamA.id), "the series belongs to the coach's team");
+  check((await bulk(B, { delete: created.items.map((x) => x.id) })).status === 404, "coach B can't delete team A's events");
+  check((await bulk(A, { update: created.items.slice(1).map((x) => ({ id: x.id, title: "Serie neu" })) })).status === 200, "the coach changes the following events of a series");
+  check((await bulk(A, { delete: created.items.map((x) => x.id) })).status === 200, "the coach deletes a series");
+  const ics2 = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text;
+  check(/BEGIN:VEVENT/.test(ics2) && !/Krank/.test(ics2), "calendar feed has the events, but never reasons");
+
   const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
 
@@ -341,7 +372,7 @@ try {
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);
   check(ics.status === 200 && ics.headers.get("content-type").startsWith("text/calendar"), "calendar feed is served");
-  check((ics.text.match(/BEGIN:VEVENT/g) || []).length === 3, "calendar contains the team's 3 events");
+  check((ics.text.match(/BEGIN:VEVENT/g) || []).length >= 3, "calendar contains the team's events");
   check((await api("GET", "/api/team-duty/ical/doesnotexist")).status === 404, "unknown key gives 404");
   check((await api("POST", "/api/team-duty/rotation", { token: A, body: {} })).status === 404, "old rotation endpoint is gone");
 } finally {

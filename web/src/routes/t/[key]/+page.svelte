@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
 	import { formatDateTime, kindIcon, kindLabel, toDate } from '#lib/format.ts';
+	import { localTime } from '#lib/events.ts';
 	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
 	import { columnStatus, currentRound, indexChecks, rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
@@ -85,6 +86,10 @@
 		<div class="muted small">
 			{formatDateTime(e.start)} · {kindLabel[e.kind]}{#if e.kind === 'game'} · {e.home ? 'Heim' : 'Auswärts'}{/if}{#if e.location} · {e.location}{/if}
 		</div>
+		<div class="small">
+			{#if e.meet}Treffen <strong>{localTime(e.meet)}</strong> · {/if}Beginn <strong>{localTime(e.start)}</strong>{#if e.end} · Ende <strong>{localTime(e.end)}</strong>{/if}
+		</div>
+		{#if e.notes}<div class="muted small" style="white-space: pre-line">{e.notes}</div>{/if}
 	</div>
 {/snippet}
 

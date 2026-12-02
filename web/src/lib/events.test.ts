@@ -1,0 +1,75 @@
+// Run with: npm test (from the repository root)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { countdown, followingUpdates, monthGrid, seriesDates, summarize, timesOf, timesOn } from './events.ts';
+import type { Attendance, Member, TeamEvent } from './types.ts';
+
+process.env.TZ = 'Europe/Berlin';
+const base = { created: '', updated: '', team: 't' };
+
+test('times of one event incl. deadline and end after midnight', () => {
+	const t = timesOn('2026-12-03', { date: '2026-12-03', meet: '19:45', start: '20:00', end: '00:30', deadlineHours: 24 });
+	assert.equal(t.start, '2026-12-03 19:00:00.000Z'); // 20:00 Berlin = 19:00 UTC
+	assert.equal(t.meet, '2026-12-03 18:45:00.000Z');
+	assert.equal(t.end, '2026-12-03 23:30:00.000Z');
+	assert.equal(t.deadline, '2026-12-02 19:00:00.000Z');
+	const noExtras = timesOn('2026-12-03', { date: '2026-12-03', meet: '', start: '20:00', end: '', deadlineHours: 0 });
+	assert.deepEqual([noExtras.meet, noExtras.end, noExtras.deadline], ['', '', '']);
+});
+
+test('series dates: weekly and every two weeks until an end date', () => {
+	assert.deepEqual(seriesDates('2026-12-03', 'weekly', '2026-12-24'), ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24']);
+	assert.deepEqual(seriesDates('2026-12-03', 'biweekly', '2026-12-31'), ['2026-12-03', '2026-12-17', '2026-12-31']);
+	assert.deepEqual(seriesDates('2026-12-03', 'none', '2026-12-31'), ['2026-12-03']);
+	// across the change to summer time the local time stays the same
+	const spring = seriesDates('2027-03-25', 'weekly', '2027-04-01');
+	const times = spring.map((d) => timesOn(d, { date: d, meet: '', start: '20:00', end: '', deadlineHours: 0 }).start);
+	assert.deepEqual(times, ['2027-03-25 19:00:00.000Z', '2027-04-01 18:00:00.000Z']);
+});
+
+const ev = (id: string, date: string, series = 's1'): TeamEvent => ({
+	...base, id, title: 'Training', kind: 'training', start: `${date} 19:00:00.000Z`, meet: '', end: '', deadline: '',
+	series, notes: '', location: 'Halle', home: false
+});
+
+test('"this and all following" keeps each day and applies new times', () => {
+	const events = [ev('a', '2026-12-03'), ev('b', '2026-12-10'), ev('c', '2026-12-17'), ev('x', '2026-12-10', 's2')];
+	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', home: false, notes: '' },
+		{ date: '2026-12-10', meet: '19:30', start: '19:45', end: '21:15', deadlineHours: 12 });
+	assert.deepEqual(ups.map((u) => u.id), ['b', 'c']);
+	assert.equal(ups[1].start, '2026-12-17 18:45:00.000Z');
+	assert.equal(ups[1].deadline, '2026-12-17 06:45:00.000Z');
+	assert.equal(ups[1].location, 'Halle 2');
+});
+
+test('form values from an event', () => {
+	const e = { ...ev('a', '2026-12-03'), meet: '2026-12-03 18:45:00.000Z', deadline: '2026-12-02 19:00:00.000Z' };
+	assert.deepEqual(timesOf(e), { date: '2026-12-03', meet: '19:45', start: '20:00', end: '', deadlineHours: 24 });
+});
+
+test('countdown texts', () => {
+	const now = Date.UTC(2026, 11, 2, 8, 0);
+	assert.equal(countdown(now + (10 * 60 + 40) * 60000, now), 'noch 10 Std. 40 Min.');
+	assert.equal(countdown(now + (26 * 60) * 60000, now), 'noch 1 Tag 2 Std.');
+	assert.equal(countdown(now + 30000, now), 'noch 1 Min.');
+	assert.equal(countdown(now - 1, now), null);
+});
+
+test('answer summary: inactive members without answer are not listed as open', () => {
+	const m = (id: string, roles: Member['roles'] = ['player']): Member => ({ ...base, id, name: id, roles, excluded_duty_types: [] });
+	const members = [m('anna'), m('ben'), m('carl'), m('dora', ['inactive'])];
+	const att: Attendance[] = [
+		{ ...base, id: '1', event: 'e', member: 'anna', status: 'yes', answered_by: '' },
+		{ ...base, id: '2', event: 'e', member: 'ben', status: 'no', answered_by: '' },
+		{ ...base, id: '3', event: 'other', member: 'carl', status: 'yes', answered_by: '' }
+	];
+	const s = summarize('e', members, att);
+	assert.deepEqual([s.yes, s.maybe, s.no, s.open].map((l) => l.map((x) => x.id)), [['anna'], [], ['ben'], ['carl']]);
+});
+
+test('month grid starts on Monday', () => {
+	const weeks = monthGrid(2026, 11); // December 2026 starts on a Tuesday
+	assert.equal(weeks[0][0], null);
+	assert.equal(weeks[0][1]?.getDate(), 1);
+	assert.equal(weeks.flat().filter(Boolean).length, 31);
+});
