@@ -8,8 +8,16 @@ export const MSG = {
 	UNTIL_BEFORE_DATE: '„Bis einschließlich“ darf nicht vor „Datum“ liegen.',
 	UNTIL_MISSING: 'Bitte „Bis einschließlich“ angeben.',
 	ABSENCE_TO_BEFORE_FROM: '„Bis einschließlich“ darf nicht vor „von“ liegen.',
-	absenceOverlap: (name: string) => `${name || 'Diese Person'} ist in diesem Zeitraum schon abwesend eingetragen.`
+	absenceOverlap: (name: string) => `${name || 'Diese Person'} ist in diesem Zeitraum schon abwesend eingetragen.`,
+	IMPORT_BAD_URL: 'Bitte den Link zu eurer Mannschaft auf handball.net einfügen (z. B. https://www.handball.net/team/12345).',
+	IMPORT_DEADLINE_TIME: 'Bitte eine Uhrzeit für die Antwortfrist angeben.',
+	IMPORT_DEADLINE_HOURS: 'Bitte angeben, wie viele Stunden vor Beginn die Antwortfrist endet.'
 };
+
+/** Link to a team on handball.net (team page, calendar link or team number) – same check as the server. */
+export const isHandballNetTeam = (input: string) =>
+	/^\d+$/.test(input.trim()) ||
+	/^(?:https?|webcal):\/\/(?:www\.)?handball\.net\/(?:kalender\/)?team\/\d+(?:\.ics)?(?:[/?#].*)?$/i.test(input.trim());
 
 /** A problem with a form: which field is wrong and what to tell the user. */
 export interface Problem<F extends string = string> {

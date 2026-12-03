@@ -436,6 +436,18 @@ try {
   check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { default_answer_training: "no" } })).json.default_answer_training === "no", "the coach sets the default for new trainings");
   check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { default_answer_training: "yes" } })).status === 404, "…the treasurer can't");
 
+  // Game schedule import: settings only for the coach (the import itself needs handball.net, not run here).
+  check((await api("POST", "/api/team-duty/import/run", { token: A })).status === 400, "import without settings: clear error");
+  const badImport = await mk(A, "game_imports", { team: teamA.id, url: "https://example.com/team/1" });
+  check(badImport.status === 400 && /handball\.net/.test(badImport.text), "only links to handball.net teams are accepted");
+  const goodImport = await mk(A, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/12345", deadline_mode: "weekday", deadline_weekday: 3, deadline_time: "20:00", home_meet_minutes: 60 });
+  check(goodImport.status === 200, "the coach saves the import settings");
+  check((await mk(A, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/999" })).status === 400, "one import per team");
+  check((await api("GET", `/api/collections/game_imports/records`, { token: T })).json.totalItems === 0, "others can't see the import settings");
+  check((await mk(T, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/1" })).status >= 400, "…or create them");
+  check((await api("POST", "/api/team-duty/import/run", { token: T })).status === 403, "…or start the import");
+  check((await api("DELETE", `/api/collections/game_imports/records/${goodImport.json.id}`, { token: A })).status === 204, "the coach ends the import");
+
   const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
 
