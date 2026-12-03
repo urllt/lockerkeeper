@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { absenceProblem, MSG } from './validation.ts';
+
+const existing = [{ id: 'a1', member: 'ben', from: '2026-12-10 00:00:00.000Z', to: '2026-12-20 00:00:00.000Z' }];
+
+test('absence: "bis" before "von" is wrong', () => {
+	assert.deepEqual(absenceProblem({ member: 'ben', from: '2026-12-05', to: '2026-12-01' }, [], null, 'Ben'), {
+		field: 'to',
+		message: MSG.ABSENCE_TO_BEFORE_FROM
+	});
+});
+
+test('absence: overlapping periods of the same member are wrong, others are fine', () => {
+	assert.match(absenceProblem({ member: 'ben', from: '2026-12-18', to: '2026-12-24' }, existing, null, 'Ben')?.message ?? '', /Ben ist/);
+	assert.equal(absenceProblem({ member: 'ben', from: '2026-12-21', to: '2026-12-24' }, existing, null, 'Ben'), null);
+	assert.equal(absenceProblem({ member: 'anna', from: '2026-12-12', to: '2026-12-14' }, existing, null, 'Anna'), null);
+	// editing the same absence is no overlap with itself
+	assert.equal(absenceProblem({ member: 'ben', from: '2026-12-12', to: '2026-12-22' }, existing, 'a1', 'Ben'), null);
+});

@@ -32,12 +32,20 @@ into more team features later (attendance, fines, team cash …).
   `POST /api/team-duty/attendance`). Only the coach creates, changes and deletes events; the end
   must be after the begin. Every event has one place / address line (shown as a map link; in the
   calendar export as location plus a clickable map link). Answers are shown as a table with a coloured heading row per answer.
+- **"Everybody is in by default"** per event (opt-out): members without an answer count as 👍
+  (marked "automatisch") until they answer otherwise. In *Einstellungen* the coach can pre-tick it
+  for all new trainings; for an existing series use "this and all following".
+- **Wrong input** (meeting after begin, end before begin, absence "to" before "from", overlaps …)
+  is shown the same way in every form – a red note under the fields with the same wording the
+  server uses.
 - **Inactive players** automatically answer 👎 with the reason "Inaktiv" for every upcoming event
   (also new ones). When the coach removes the *Inaktiv* tick, all their upcoming answers are reset;
   past events stay as they are.
-- **Absences & injuries** (Termine tab): away / injured / sick / other, from–to (whole days) and an
-  optional note. Each member enters their own, the coach for anybody; only the person and the coach
-  can change or delete them, visible to the person, Trainer and Betreuer. Upcoming events in the
+- **Absences & injuries** (Termine tab → *Abwesenheiten*): away / injured / sick / other, from–to
+  (whole days) and an optional note. Each member enters their own, the coach for anybody; only the
+  person and the coach can change or delete them; everybody in the team (logged in) sees them.
+  Overlapping absences of the same person are rejected. An absence entered while inactive applies
+  again as soon as the person is active. Upcoming events in the
   period get 👎 automatically with the kind as reason (e.g. "Verletzt: Bänderriss"); changing or
   deleting an absence updates those answers, past events stay untouched.
 - **Public link** shows first name + initial only ("Max M."); logged-in team members see full names.

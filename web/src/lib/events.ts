@@ -1,5 +1,6 @@
 // Pure logic for events: series, deadlines, answers, month grid. Unit tested (events.test.ts).
 import { counts, rowsOf } from './checklist.ts';
+import { MSG, type Problem } from './validation.ts';
 import type { Attendance, AttendanceStatus, Member, TeamEvent } from './types.ts';
 
 /** PocketBase date string from a JS date. */
@@ -28,11 +29,13 @@ export interface EventTimes {
 }
 
 /** Problem with the entered times (German), or null. The end must be after the begin. */
-export function timesError(t: EventTimes): string | null {
-	if (t.end && t.end <= t.start) return 'Das Ende muss nach dem Beginn liegen.';
-	if (t.meet && t.meet > t.start) return 'Der Treffpunkt darf nicht nach dem Beginn liegen.';
+export function timesProblem(t: EventTimes): Problem<'meet' | 'end'> | null {
+	if (t.meet && t.start && t.meet > t.start) return { field: 'meet', message: MSG.MEET_AFTER_START };
+	if (t.end && t.start && t.end <= t.start) return { field: 'end', message: MSG.END_BEFORE_START };
 	return null;
 }
+
+export const timesError = (t: EventTimes) => timesProblem(t)?.message ?? null;
 
 /** Times of one event on a given day. */
 export function timesOn(date: string, t: EventTimes) {
@@ -93,7 +96,7 @@ export function timesOf(ev: TeamEvent): EventTimes {
 export function followingUpdates(
 	events: TeamEvent[],
 	edited: TeamEvent,
-	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes'>,
+	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes' | 'default_yes'>,
 	times: EventTimes
 ) {
 	const from = fromPb(edited.start).getTime();
@@ -137,17 +140,27 @@ export interface AnswerSummary {
 	no: Member[];
 	/** active members without an answer yet */
 	open: Member[];
+	/** Counted as yes only because of the event's default (no own answer). */
+	auto: Member[];
 }
 
 /** Who answered what for one event. */
-export function summarize(eventId: string, members: Member[], attendance: Attendance[]): AnswerSummary {
+/**
+ * Who answered what. With `defaultYes` (event setting "everybody is in by default") nobody is
+ * open: members without an answer count as "yes" and are listed in `auto` as well.
+ */
+export function summarize(eventId: string, members: Member[], attendance: Attendance[], defaultYes = false): AnswerSummary {
 	const byMember = new Map<string, AttendanceStatus>();
 	for (const a of attendance) if (a.event === eventId) byMember.set(a.member, a.status);
-	const out: AnswerSummary = { yes: [], maybe: [], no: [], open: [] };
+	const out: AnswerSummary = { yes: [], maybe: [], no: [], open: [], auto: [] };
 	for (const m of rowsOf(members)) {
 		const s = byMember.get(m.id);
 		if (s) out[s].push(m);
-		else if (counts(m)) out.open.push(m);
+		else if (!counts(m)) continue;
+		else if (defaultYes) {
+			out.yes.push(m);
+			out.auto.push(m);
+		} else out.open.push(m);
 	}
 	return out;
 }

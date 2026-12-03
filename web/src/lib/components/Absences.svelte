@@ -1,10 +1,13 @@
 <script lang="ts">
-	// Absences / injuries: members enter their own, the coach for anybody.
-	// Upcoming events in the period get an automatic "no" (done by the server).
+	// Absences / injuries of the whole team. Members enter their own, the coach for anybody;
+	// only the person and the coach can change them. Upcoming events in the period get an
+	// automatic "no" (done by the server).
 	import { pb, errorMessage } from '../pb';
 	import { showToast } from '../toast.svelte';
 	import { rowsOf } from '../checklist';
 	import { formatDate, todayInput } from '../format';
+	import { absenceProblem } from '../validation';
+	import FormError from './FormError.svelte';
 	import type { Absence, AbsenceKind, Member } from '../types';
 
 	let {
@@ -20,15 +23,20 @@
 	let list = $state<Absence[]>([]);
 	let editing = $state<Absence | null>(null);
 	let showForm = $state(false);
+	let showPast = $state(false);
 	let busy = $state(false);
+	let serverError = $state('');
 	const empty = () => ({ member: me, kind: 'away' as AbsenceKind, from: todayInput(), to: todayInput(), note: '' });
 	let form = $state(empty());
 
 	const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
 	const today = todayInput();
-	// Current and upcoming absences (the server only returns what you may see).
-	const visible = $derived(list.filter((a) => a.to.slice(0, 10) >= today));
+	const current = $derived(list.filter((a) => a.to.slice(0, 10) >= today));
+	const past = $derived(list.filter((a) => a.to.slice(0, 10) < today).reverse());
 	const canEdit = (a: Absence) => isCoach || a.member === me;
+
+	// Wrong input: shown under the fields, same look as in the event form.
+	const problem = $derived(absenceProblem(form, list, editing?.id ?? null, nameOf(form.member)));
 
 	async function load() {
 		try {
@@ -46,17 +54,21 @@
 		if (!me && !isCoach) return showToast('Dein Login ist noch mit keinem Namen in der Mitgliederliste verknüpft – frag deinen Trainer.');
 		editing = null;
 		form = empty();
+		serverError = '';
 		showForm = true;
 	}
 	function startEdit(a: Absence) {
 		editing = a;
 		form = { member: a.member, kind: a.kind, from: a.from.slice(0, 10), to: a.to.slice(0, 10), note: a.note };
+		serverError = '';
 		showForm = true;
+		scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (form.to < form.from) return showToast('„Bis“ darf nicht vor „von“ liegen.');
+		serverError = '';
+		if (problem) return;
 		busy = true;
 		const body = {
 			team: teamId,
@@ -73,7 +85,7 @@
 			await load();
 			onChanged();
 		} catch (err) {
-			showToast(errorMessage(err));
+			serverError = errorMessage(err);
 		} finally {
 			busy = false;
 		}
@@ -94,11 +106,12 @@
 <div class="card stack absences">
 	<div class="row between">
 		<strong>🗓️ Abwesenheiten & Verletzungen</strong>
-		{#if !showForm}<button class="small" onclick={startNew}>+ Abwesenheit eintragen</button>{/if}
+		{#if !showForm}<button class="small primary" onclick={startNew}>+ Abwesenheit eintragen</button>{/if}
 	</div>
 
 	{#if showForm}
-		<form class="stack" onsubmit={save}>
+		<form class="stack entry" onsubmit={save}>
+			<strong class="small">{editing ? 'Abwesenheit bearbeiten' : 'Neue Abwesenheit'}</strong>
 			<div class="form-grid">
 				{#if isCoach}
 					<label class="field">
@@ -115,25 +128,24 @@
 						{#each Object.entries(KIND) as [value, label] (value)}<option {value}>{label}</option>{/each}
 					</select>
 				</label>
-				<label class="field">von <input type="date" bind:value={form.from} required /></label>
-				<label class="field">bis einschließlich <input type="date" bind:value={form.to} min={form.from} required /></label>
+				<label class="field">von <input type="date" bind:value={form.from} required aria-invalid={problem?.field === 'from'} /></label>
+				<label class="field">Bis einschließlich <input type="date" bind:value={form.to} required aria-invalid={problem?.field === 'to'} /></label>
 				<label class="field" style="grid-column: 1 / -1">
 					Notiz (optional)
 					<input bind:value={form.note} maxlength="300" placeholder="z. B. Bänderriss, ca. 4 Wochen Pause" />
 				</label>
 			</div>
-			<p class="muted small" style="margin: 0">
-				Für alle Termine in diesem Zeitraum wird automatisch abgesagt. Die Abwesenheit sehen nur du, Trainer und Betreuer.
-			</p>
+			<p class="muted small" style="margin: 0">Für alle Termine in diesem Zeitraum wird automatisch abgesagt.</p>
+			<FormError problem={problem ?? (serverError ? { message: serverError } : null)} />
 			<div class="row">
-				<button class="primary small" type="submit" disabled={busy}>Speichern</button>
+				<button class="primary small" type="submit" disabled={busy || !!problem}>Speichern</button>
 				<button class="small" type="button" onclick={() => (showForm = false)}>Abbrechen</button>
 			</div>
 		</form>
 	{/if}
 
-	{#each visible as a (a.id)}
-		<div class="row between line">
+	{#snippet line(a: Absence)}
+		<div class="row between line" class:mine={a.member === me}>
 			<span>
 				<strong>{nameOf(a.member)}</strong> · {KIND[a.kind]}
 				<span class="muted small">· {formatDate(a.from)} – {formatDate(a.to)}</span>
@@ -146,17 +158,43 @@
 				</span>
 			{/if}
 		</div>
+	{/snippet}
+
+	{#each current as a (a.id)}
+		{@render line(a)}
 	{:else}
-		{#if !showForm}<p class="muted small" style="margin: 0">Keine aktuellen Abwesenheiten.</p>{/if}
+		<p class="muted small" style="margin: 0">Keine aktuellen Abwesenheiten.</p>
 	{/each}
+
+	{#if past.length}
+		<label class="check small"><input type="checkbox" bind:checked={showPast} /> vergangene anzeigen ({past.length})</label>
+		{#if showPast}
+			<div class="past">{#each past as a (a.id)}{@render line(a)}{/each}</div>
+		{/if}
+	{/if}
+
+	<p class="muted small" style="margin: 0">
+		Alle im Team sehen die Abwesenheiten. Ändern oder löschen können sie nur die Person selbst und der Trainer.
+	</p>
 </div>
 
 <style>
-	.absences {
-		margin-bottom: 1rem;
+	.entry {
+		padding: 0.75rem;
+		border: 1px solid var(--line);
+		border-radius: 10px;
 	}
 	.line {
 		padding: 0.45rem 0;
 		border-top: 1px solid var(--line);
+	}
+	.line.mine {
+		background: var(--accent-soft);
+		margin: 0 -0.5rem;
+		padding: 0.45rem 0.5rem;
+		border-radius: 6px;
+	}
+	.past {
+		opacity: 0.75;
 	}
 </style>

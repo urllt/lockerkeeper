@@ -7,6 +7,8 @@ export interface BaseRecord {
 export interface Team extends BaseRecord {
 	name: string;
 	public_key: string;
+	/** New trainings: "everybody is in by default" pre-ticked in the form. */
+	default_yes_training?: boolean;
 }
 
 export interface Member extends BaseRecord {
@@ -51,6 +53,8 @@ export interface TeamEvent extends BaseRecord {
 	/** Place and/or address in one line, e.g. "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen" */
 	location: string;
 	home: boolean;
+	/** Everybody counts as "yes" until they answer otherwise (opt-out). */
+	default_yes: boolean;
 }
 
 export type AttendanceStatus = 'yes' | 'maybe' | 'no';

@@ -37,6 +37,8 @@ onRecordUpdateRequest((e) => {
   const isInactive = inactive.isInactive(e.record);
   if (wasInactive === isInactive) return;
   const n = isInactive ? inactive.markUpcoming(e.app, e.record) : inactive.clearUpcoming(e.app, e.record);
+  // Active again: absences entered meanwhile apply again.
+  if (!isInactive) require(`${__hooks}/lib/absences.js`).refreshMember(e.app, e.record.getString("team"), e.record.id);
   if (n > 0) {
     acc.logEntry(e.app, {
       team: e.record.getString("team"),

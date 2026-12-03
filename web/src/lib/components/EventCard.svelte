@@ -35,8 +35,9 @@
 	const LABEL: Record<AttendanceStatus, string> = { yes: 'Zusage', maybe: 'Unsicher', no: 'Absage' };
 	const ICON: Record<AttendanceStatus, string> = { yes: '👍', maybe: '❓', no: '👎' };
 
-	const summary = $derived(summarize(event.id, members, attendance));
-	const mine = $derived(attendance.find((a) => a.event === event.id && a.member === me)?.status);
+	const summary = $derived(summarize(event.id, members, attendance, event.default_yes));
+	const isAuto = (id: string) => summary.auto.some((m) => m.id === id);
+	const mine = $derived(attendance.find((a) => a.event === event.id && a.member === me)?.status ?? (isAuto(me) ? 'yes' : undefined));
 	const reasonOf = (memberId: string) => reasons.find((r) => r.event === event.id && r.member === memberId)?.reason ?? '';
 	const limit = $derived(answerLimit(event));
 	const left = $derived(countdown(limit, now));
@@ -130,6 +131,10 @@
 
 	{#if event.notes}<p class="notes small">{event.notes}</p>{/if}
 
+	{#if event.default_yes && !past}
+		<p class="default-yes small">✅ Alle sind standardmäßig zugesagt – wer nicht kann, sagt bitte ab.</p>
+	{/if}
+
 	{#if !past}
 		<p class="deadline small" class:over={!left}>
 			⏱
@@ -193,6 +198,7 @@
 							<tr class:me={m.id === me}>
 								<td>
 									<span class="name">{m.name}</span>
+									{#if key === 'yes' && isAuto(m.id)}<span class="muted small"> · automatisch</span>{/if}
 									{#if reasonOf(m.id)}<div class="reason muted small">„{reasonOf(m.id)}“</div>{/if}
 								</td>
 								<td class="set">
@@ -379,6 +385,12 @@
 	.mini.on,
 	.mini:hover {
 		opacity: 1;
+	}
+	.default-yes {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		border-bottom: 1px solid var(--line);
+		color: var(--ok);
 	}
 	.address {
 		margin: 0;

@@ -38,6 +38,22 @@
 	<button type="submit" disabled={teamName.trim() === data.team.name}>Speichern</button>
 </form>
 
+<h2>Termine</h2>
+<div class="card stack">
+	<label class="check">
+		<input
+			type="checkbox"
+			checked={!!data.team.default_yes_training}
+			onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { default_yes_training: e.currentTarget.checked }))}
+		/>
+		<span>Bei neuen Trainings sind alle standardmäßig zugesagt – wer nicht kann, muss absagen</span>
+	</label>
+	<p class="muted small" style="margin: 0">
+		Gilt für Trainings, die ab jetzt angelegt werden. Bei jedem einzelnen Termin (auch Spielen) lässt sich das beim
+		Bearbeiten ein- oder ausschalten – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
+	</p>
+</div>
+
 <h2>Link für das Team</h2>
 <div class="card stack">
 	<p class="muted small">
