@@ -16,5 +16,5 @@ test("an absence covers whole days (local time)", () => {
 
 test("reason text", () => {
   assert.equal(reasonText({ kind: "injured", note: "Bänderriss" }), "Verletzt: Bänderriss");
-  assert.equal(reasonText({ kind: "away", note: "" }), "Abwesend");
+  assert.equal(reasonText({ kind: "away", note: "" }), "Urlaub");
 });

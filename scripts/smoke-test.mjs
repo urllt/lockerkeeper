@@ -416,13 +416,15 @@ try {
   check((await api("DELETE", `/api/collections/absences/records/${forOther.json.id}`, { token: A })).status === 204, "…and deletes it");
 
   // Inactive player enters an absence, then becomes active again: the absence still applies.
-  const awayInactive = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "away", from: day(4), to: day(6), note: "Urlaub" });
+  const awayInactive = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "away", from: day(4), to: day(6), note: "Mallorca" });
   check(awayInactive.status === 200, "an absence can be entered while inactive");
   await api("PATCH", `/api/collections/members/records/${pm}`, { token: A, body: { roles: ["player", "inactive"] } });
   await api("PATCH", `/api/collections/members/records/${pm}`, { token: A, body: { roles: ["player"] } });
   const inAbsence = (await api("GET", `/api/collections/events/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}" && start > @now && start >= "${inDays(4).slice(0, 10)} 00:00:00.000Z" && start < "${inDays(7).slice(0, 10)} 00:00:00.000Z"`)}`, { token: A })).json.totalItems;
   pa = await pmAnswers();
   check(inAbsence > 0 && pa.length === inAbsence && pa.every((a) => a.status === "no"), `active again: the absence still applies (${inAbsence} events)`);
+  const awayReasons = (await api("GET", `/api/collections/attendance_reasons/records?perPage=200&filter=${encodeURIComponent(`member="${pm}"`)}`, { token: A })).json.items;
+  check(awayReasons.length === inAbsence && awayReasons.every((r) => r.reason === "Urlaub: Mallorca"), "the reason for a holiday is \"Urlaub\"");
   await api("DELETE", `/api/collections/absences/records/${awayInactive.json.id}`, { token: A });
 
   // "Everybody is in by default" per event and as team setting for new trainings.
