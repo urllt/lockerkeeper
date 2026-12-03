@@ -86,8 +86,8 @@
 <div class="row between" style="margin-bottom: .75rem">
 	<div class="segmented" role="tablist" style="margin: 0">
 		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
-		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>📅 Kalender</button>
-		<button role="tab" aria-selected={view === 'absences'} class:active={view === 'absences'} onclick={() => (view = 'absences')}>🤕 Abwesenheiten</button>
+		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>Kalender</button>
+		<button role="tab" aria-selected={view === 'absences'} class:active={view === 'absences'} onclick={() => (view = 'absences')}>Abwesenheiten</button>
 	</div>
 	{#if isCoach() && !creating && !editing && view !== 'absences'}
 		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>
@@ -142,7 +142,7 @@
 {/if}
 
 <div class="card stack small" style="margin-top: 1.25rem">
-	<strong>📅 Termine im eigenen Kalender</strong>
+	<strong>Termine im eigenen Kalender</strong>
 	<p class="muted" style="margin: 0">
 		Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
 		(der Kalender fragt alle paar Stunden nach).

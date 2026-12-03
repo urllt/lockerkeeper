@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One event: times, deadline countdown, answers (yes / maybe / no) and who is coming.
 	import { pb, errorMessage } from '../pb';
-	import { kindIcon, kindLabel } from '../format';
+	import { kindLabel } from '../format';
 	import { showToast } from '../toast.svelte';
 	import { answerLimit, countdown, fromPb, localTime, mapsUrl, summarize } from '../events';
 	import type { Attendance, AttendanceReason, AttendanceStatus, Member, TeamEvent } from '../types';
@@ -95,9 +95,9 @@
 			<span>{dayMonth}</span>
 		</div>
 		<div class="grow">
-			<h3>{kindIcon[event.kind]} {event.title}</h3>
+			<h3>{event.title}</h3>
 			<div class="muted small">
-				{[kindLabel[event.kind], event.series ? '🔁 Serie' : ''].filter(Boolean).join(' · ')}
+				{[kindLabel[event.kind], event.series ? 'Serie' : ''].filter(Boolean).join(' · ')}
 			</div>
 		</div>
 		{#if canManage}
@@ -139,7 +139,6 @@
 
 	{#if !past}
 		<p class="deadline small" class:over={!left}>
-			⏱
 			{#if left}
 				{left} zum Antworten{#if event.deadline}{' '}<span class="muted">(bis {fromPb(event.deadline).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr)</span>{/if}
 			{:else}

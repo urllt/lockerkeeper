@@ -4,5 +4,5 @@
 </script>
 
 {#if problem}
-	<p class="form-error" role="alert">⚠️ {problem.message}</p>
+	<p class="form-error" role="alert">{problem.message}</p>
 {/if}

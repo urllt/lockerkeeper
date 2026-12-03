@@ -39,12 +39,6 @@ export const kindLabel: Record<EventKind, string> = {
 	other: 'Sonstiges'
 };
 
-export const kindIcon: Record<EventKind, string> = {
-	game: '🤾',
-	training: '🏃',
-	other: '📅'
-};
-
 /** Options for an event's default answer (form and settings). */
 export const DEFAULT_ANSWERS: [string, string][] = [
 	['', 'keine – jeder antwortet selbst'],

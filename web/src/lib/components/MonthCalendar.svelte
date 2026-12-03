@@ -1,7 +1,6 @@
 <script lang="ts">
 	// Month overview: every event as a small chip; click opens it below.
 	import { fromPb, localTime, monthGrid } from '../events';
-	import { kindIcon } from '../format';
 	import type { TeamEvent } from '../types';
 
 	let {
@@ -53,7 +52,7 @@
 						<span class="num">{day.getDate()}</span>
 						{#each byDay.get(keyOf(day)) ?? [] as e (e.id)}
 							<button class="chip kind-{e.kind}" class:sel={e.id === selected} onclick={() => onSelect(e)} title={e.title}>
-								<span class="t">{localTime(e.start)}</span> {kindIcon[e.kind]} <span class="label">{e.title}</span>
+								<span class="t">{localTime(e.start)}</span> <span class="label">{e.title}</span>
 							</button>
 						{/each}
 					{/if}

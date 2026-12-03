@@ -18,7 +18,7 @@
 		onChanged
 	}: { teamId: string; members: Member[]; me: string; isCoach: boolean; onChanged: () => void } = $props();
 
-	const KIND: Record<AbsenceKind, string> = { away: '✈️ Urlaub / abwesend', injured: '🤕 Verletzt', sick: '🤒 Krank', other: '📌 Sonstiges' };
+	const KIND: Record<AbsenceKind, string> = { away: 'Urlaub / abwesend', injured: 'Verletzt', sick: 'Krank', other: 'Sonstiges' };
 
 	let list = $state<Absence[]>([]);
 	let editing = $state<Absence | null>(null);
@@ -105,7 +105,7 @@
 
 <div class="card stack absences">
 	<div class="row between">
-		<strong>🗓️ Abwesenheiten & Verletzungen</strong>
+		<strong>Abwesenheiten & Verletzungen</strong>
 		{#if !showForm}<button class="small primary" onclick={startNew}>+ Abwesenheit eintragen</button>{/if}
 	</div>
 
