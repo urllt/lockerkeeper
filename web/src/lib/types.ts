@@ -55,6 +55,10 @@ export interface TeamEvent extends BaseRecord {
 	home: boolean;
 	/** Members without an own answer count as yes (opt-out) or no (opt-in); '' = nobody. */
 	default_answer: DefaultAnswer;
+	/** Imported game (handball.net): id of the game in the schedule, '' for own events. */
+	import_uid?: string;
+	/** Imported game that is no longer in the schedule (cancelled or moved?). */
+	import_gone?: boolean;
 }
 
 export type AttendanceStatus = 'yes' | 'maybe' | 'no';
@@ -189,3 +193,20 @@ export interface Absence extends BaseRecord {
 
 /** Default answer of an event: '' = everybody answers themselves. */
 export type DefaultAnswer = '' | 'yes' | 'no';
+
+/** Game schedule import from handball.net with the rules for all imported games (one per team). */
+export interface GameImport extends BaseRecord {
+	team: string;
+	url: string;
+	deadline_mode: '' | 'weekday' | 'hours';
+	/** 1 = Monday … 7 = Sunday */
+	deadline_weekday: number;
+	deadline_time: string;
+	deadline_hours: number;
+	home_meet_minutes: number;
+	default_answer: DefaultAnswer;
+	team_name: string;
+	last_run: string;
+	last_result: string;
+	last_error: string;
+}

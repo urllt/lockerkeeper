@@ -86,6 +86,10 @@
 	const weekday = $derived(start.toLocaleDateString('de-DE', { weekday: 'short' }));
 	const dayMonth = $derived(start.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }));
 	const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '';
+	/** Notes with clickable links (e.g. the game on handball.net). */
+	function linkParts(text: string) {
+		return text.split(/(https?:\/\/[^\s]+)/).filter(Boolean).map((t) => ({ text: t.startsWith('http') ? t.replace(/^https?:\/\/(www\.)?/, '') : t, url: t.startsWith('http') ? t : '' }));
+	}
 </script>
 
 <article class="event card kind-{event.kind}" class:past>
@@ -129,7 +133,15 @@
 		</p>
 	{/if}
 
-	{#if event.notes}<p class="notes small">{event.notes}</p>{/if}
+	{#if event.import_gone && !past}
+		<p class="gone small">Dieses Spiel steht nicht mehr im Spielplan von handball.net – abgesetzt oder verlegt?</p>
+	{/if}
+
+	{#if event.notes}
+		<p class="notes small">
+			{#each linkParts(event.notes) as part, i (i)}{#if part.url}<a href={part.url} target="_blank" rel="noopener">{part.text}</a>{:else}{part.text}{/if}{/each}
+		</p>
+	{/if}
 
 	{#if event.default_answer === 'yes' && !past}
 		<p class="default-answer small yes">👍 Alle sind standardmäßig zugesagt – wer nicht kann, sagt bitte ab.</p>
@@ -387,6 +399,12 @@
 	.mini.on,
 	.mini:hover {
 		opacity: 1;
+	}
+	.gone {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		border-bottom: 1px solid var(--line);
+		color: var(--danger);
 	}
 	.default-answer {
 		margin: 0;

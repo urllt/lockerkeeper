@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
-	import { admin, act } from '#lib/admin-store.svelte.ts';
+	import { admin, act, reload } from '#lib/admin-store.svelte.ts';
+	import GameImport from '#lib/components/GameImport.svelte';
 	import { DEFAULT_ANSWERS } from '#lib/format.ts';
 
 	const data = $derived(admin.data!);
@@ -55,6 +56,8 @@
 		Standard-Antwort beim Bearbeiten ändern – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
 	</p>
 </div>
+
+<GameImport teamId={data.team.id} onImported={reload} />
 
 <h2>Link für das Team</h2>
 <div class="card stack">

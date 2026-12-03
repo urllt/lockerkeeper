@@ -116,7 +116,13 @@
 					body: { update, label: `Terminserie „${fields.title}“ ab ${form.date} geändert` }
 				});
 			} else if (event) {
-				await pb.collection('events').update(event.id, { ...fields, ...timesOn(form.date, times) });
+				// Only what really changed – imported games keep following the schedule in all other fields.
+				const next: Record<string, unknown> = { ...fields, ...timesOn(form.date, times) };
+				const before = timesOf(event);
+				if (before.date === form.date && before.start === form.start && before.deadlineHours === form.deadlineHours) delete next.deadline;
+				const current = event as unknown as Record<string, unknown>;
+				for (const k of Object.keys(next)) if (String(next[k] ?? '').slice(0, 19) === String(current[k] ?? '').slice(0, 19)) delete next[k];
+				if (Object.keys(next).length) await pb.collection('events').update(event.id, next);
 			} else if (form.repeat === 'none') {
 				await pb.collection('events').create({ team: teamId, ...fields, ...timesOn(form.date, times), series: '' });
 			} else {

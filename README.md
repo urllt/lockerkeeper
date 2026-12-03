@@ -39,6 +39,15 @@ into more team features later (attendance, fines, team cash …).
 - **Wrong input** (meeting after begin, end before begin, absence "to" before "from", overlaps …)
   is shown the same way in every form – a red note under the fields with the same wording the
   server uses.
+- **Game schedule import from handball.net** (*Einstellungen*, coach only): paste the team link
+  (`https://www.handball.net/team/<id>`). The server reads the official calendar feed of the team
+  (`https://www.handball.net/kalender/team/<id>.ics`) every 6 hours (and on "Jetzt aktualisieren")
+  and creates / updates the upcoming games as events: "Heimspiel gegen …" / "Auswärts bei …", hall
+  with address, league and game number with a link to the game. Rules for all imported games:
+  response deadline (fixed weekday + time before the game, e.g. Wednesday 20:00, or hours before),
+  meeting time for home games (minutes before the throw-off) and the default answer. Moved games
+  and changed halls are updated; fields the coach changed by hand are left alone; games that
+  disappear from the schedule are kept and marked. Past games are never touched.
 - **Inactive players** automatically answer 👎 with the reason "Inaktiv" for every upcoming event
   (also new ones). When the coach removes the *Inaktiv* tick, all their upcoming answers are reset;
   past events stay as they are.

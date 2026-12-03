@@ -18,3 +18,13 @@ test('absence: overlapping periods of the same member are wrong, others are fine
 	// editing the same absence is no overlap with itself
 	assert.equal(absenceProblem({ member: 'ben', from: '2026-12-12', to: '2026-12-22' }, existing, 'a1', 'Ben'), null);
 });
+
+test('handball.net team links', async () => {
+	const { isHandballNetTeam } = await import('./validation.ts');
+	assert.equal(isHandballNetTeam('https://www.handball.net/team/74734'), true);
+	assert.equal(isHandballNetTeam('https://www.handball.net/team/74734?season_id=2627&phaseId=14029'), true);
+	assert.equal(isHandballNetTeam('webcal://www.handball.net/kalender/team/74734.ics'), true);
+	assert.equal(isHandballNetTeam('74734'), true);
+	assert.equal(isHandballNetTeam('https://www.handball.net/club/1rz94gz'), false);
+	assert.equal(isHandballNetTeam('https://example.com/team/1'), false);
+});
