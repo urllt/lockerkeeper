@@ -39,6 +39,9 @@ export const kindLabel: Record<EventKind, string> = {
 	other: 'Sonstiges'
 };
 
+/** Weekdays, index 0 = Monday (deadlines "last Wednesday 20:00 before"). */
+export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
 /** Options for an event's default answer (form and settings). */
 export const DEFAULT_ANSWERS: [string, string][] = [
 	['', 'keine – jeder antwortet selbst'],

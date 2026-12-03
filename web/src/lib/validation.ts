@@ -10,6 +10,7 @@ export const MSG = {
 	ABSENCE_TO_BEFORE_FROM: '„Bis einschließlich“ darf nicht vor „von“ liegen.',
 	absenceOverlap: (name: string) => `${name || 'Diese Person'} ist in diesem Zeitraum schon abwesend eingetragen.`,
 	IMPORT_BAD_URL: 'Bitte den Link zu eurer Mannschaft auf handball.net einfügen (z. B. https://www.handball.net/team/12345).',
+	DEADLINE_TIME: 'Bitte eine Uhrzeit für die Antwortfrist angeben.',
 	IMPORT_DEADLINE_TIME: 'Bitte eine Uhrzeit für die Antwortfrist angeben.',
 	IMPORT_DEADLINE_HOURS: 'Bitte angeben, wie viele Stunden vor Beginn die Antwortfrist endet.'
 };
