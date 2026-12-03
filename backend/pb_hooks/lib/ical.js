@@ -34,6 +34,14 @@ function buildCalendar(input) {
     const details = [KIND_LABEL[ev.kind] || "Termin"];
     if (ev.meet) details.push(`Treffpunkt ${clock(ev.meet)} Uhr`);
     if (ev.deadline) details.push(`Antworten bis ${day(ev.deadline)} ${clock(ev.deadline)} Uhr`);
+    // Place and street address stay readable in LOCATION; the map link goes into URL
+    // (clickable in Apple Calendar) and at the end of the description (clickable in
+    // Google Calendar, Outlook and most other apps).
+    const where = [ev.location, ev.address].filter(Boolean).join(", ");
+    const map = where ? mapsUrl(where) : "";
+    let description = details.join(" · ");
+    if (ev.notes) description += "\n\n" + ev.notes;
+    if (map) description += "\n\nKarte: " + map;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${ev.id}@team-duty`,
@@ -41,16 +49,19 @@ function buildCalendar(input) {
       "DTSTART:" + formatUtc(start),
       "DTEND:" + formatUtc(end),
       "SUMMARY:" + escapeText(`${input.team.name}: ${ev.title}`),
-      "DESCRIPTION:" + escapeText(details.join(" · ") + (ev.notes ? "\n\n" + ev.notes : "")),
+      "DESCRIPTION:" + escapeText(description),
     );
-    // Place and street address – calendar apps open this in the maps app.
-    const where = [ev.location, ev.address].filter(Boolean).join(", ");
-    if (where) lines.push("LOCATION:" + escapeText(where));
+    if (where) lines.push("LOCATION:" + escapeText(where), "URL:" + map);
     lines.push("END:VEVENT");
   }
 
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Google Maps search link – opens the maps app on phones, the website on computers. */
+function mapsUrl(where) {
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(where);
 }
 
 /** Local (server time zone, Europe/Berlin in Docker) "19:45" and "03.12." for descriptions. */
