@@ -30,7 +30,6 @@
 			title: event?.title ?? 'Training',
 			kind: (event?.kind ?? 'training') as EventKind,
 			location: event?.location ?? '',
-			address: event?.address ?? '',
 			notes: event?.notes ?? '',
 			...t,
 			repeat: 'none' as Repeat,
@@ -71,7 +70,6 @@
 			title: form.title.trim(),
 			kind: form.kind,
 			location: form.location.trim(),
-			address: form.address.trim(),
 			notes: form.notes.trim()
 		};
 		const times: EventTimes = { date: form.date, meet: form.meet, start: form.start, end: form.end, deadlineHours: form.deadlineHours };
@@ -125,10 +123,9 @@
 				{/each}
 			</select>
 		</label>
-		<label class="field" style="grid-column: span 2">Ort <input bind:value={form.location} placeholder="z. B. Sporthalle am Park" maxlength="200" /></label>
-		<label class="field" style="grid-column: span 2">
-			Adresse (optional)
-			<input bind:value={form.address} placeholder="z. B. Parkstraße 5, 67059 Ludwigshafen" maxlength="300" autocomplete="street-address" />
+		<label class="field" style="grid-column: 1 / -1">
+			Ort / Adresse (optional)
+			<input bind:value={form.location} placeholder="z. B. Rheinauenhalle, Musterstraße 1, 67165 Waldsee" maxlength="300" />
 		</label>
 		<label class="field" style="grid-column: 1 / -1">
 			Hinweise (optional)

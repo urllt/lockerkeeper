@@ -96,7 +96,7 @@
 		<div class="grow">
 			<h3>{kindIcon[event.kind]} {event.title}</h3>
 			<div class="muted small">
-				{[kindLabel[event.kind], event.location, event.series ? '🔁 Serie' : ''].filter(Boolean).join(' · ')}
+				{[kindLabel[event.kind], event.series ? '🔁 Serie' : ''].filter(Boolean).join(' · ')}
 			</div>
 		</div>
 		{#if canManage}
@@ -122,9 +122,9 @@
 		<div><span class="muted small">Ende</span> <strong>{event.end ? localTime(event.end) : '–'}</strong></div>
 	</div>
 
-	{#if event.address}
+	{#if event.location}
 		<p class="address small">
-			📍 <a href={mapsUrl(event)} target="_blank" rel="noopener">{event.address}</a>
+			📍 <a href={mapsUrl(event)} target="_blank" rel="noopener">{event.location}</a>
 		</p>
 	{/if}
 

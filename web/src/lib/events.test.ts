@@ -37,12 +37,12 @@ test('series dates: weekly and every two weeks until an end date', () => {
 
 const ev = (id: string, date: string, series = 's1'): TeamEvent => ({
 	...base, id, title: 'Training', kind: 'training', start: `${date} 19:00:00.000Z`, meet: '', end: '', deadline: '',
-	series, notes: '', location: 'Halle', address: '', home: false
+	series, notes: '', location: 'Halle', home: false
 });
 
 test('"this and all following" keeps each day and applies new times', () => {
 	const events = [ev('a', '2026-12-03'), ev('b', '2026-12-10'), ev('c', '2026-12-17'), ev('x', '2026-12-10', 's2')];
-	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', address: 'Weg 1', notes: '' },
+	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', notes: '' },
 		{ date: '2026-12-10', meet: '19:30', start: '19:45', end: '21:15', deadlineHours: 12 });
 	assert.deepEqual(ups.map((u) => u.id), ['b', 'c']);
 	assert.equal(ups[1].start, '2026-12-17 18:45:00.000Z');

@@ -58,10 +58,10 @@ test("uses the real end, meeting time, deadline and notes", () => {
   assert.match(unfolded, /Hallenschuhe mitbringen/);
 });
 
-test("place and address end up in LOCATION", () => {
+test("place / address ends up in LOCATION with a map link", () => {
   const ics = buildCalendar({
     team: { id: "t", name: "T" },
-    events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z", location: "Sporthalle am Park", address: "Parkstraße 5, 67059 Ludwigshafen" }],
+    events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z", location: "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen" }],
   });
   const unfolded = ics.replace(/\r\n /g, "");
   assert.match(unfolded, /LOCATION:Sporthalle am Park\\, Parkstraße 5\\, 67059 Ludwigshafen/);

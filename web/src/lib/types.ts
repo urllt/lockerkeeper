@@ -48,10 +48,8 @@ export interface TeamEvent extends BaseRecord {
 	/** Shared id of repeated events ('' for single events). */
 	series: string;
 	notes: string;
-	/** Place name, e.g. "Sporthalle am Park" */
+	/** Place and/or address in one line, e.g. "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen" */
 	location: string;
-	/** Street address, e.g. "Parkstraße 5, 67059 Ludwigshafen" */
-	address: string;
 	home: boolean;
 }
 

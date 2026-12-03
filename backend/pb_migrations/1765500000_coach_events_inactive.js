@@ -3,7 +3,7 @@
 /**
  * - Events can only be created / changed / deleted by the coach (Trainer tick).
  * - Existing inactive members get "no" (reason "Inaktiv") for all upcoming events.
- * - events.address: street address (in addition to the place name), also in the calendar feed.
+ * - events.location holds place and/or address in one line (up to 300 characters).
  */
 migrate(
   (app) => {
@@ -13,7 +13,8 @@ migrate(
     events.createRule = `${OK} && @request.auth.member.roles ~ "coach" && @request.body.team = @request.auth.team`;
     events.updateRule = `${coach} && (@request.body.team:isset = false || @request.body.team = @request.auth.team)`;
     events.deleteRule = coach;
-    events.fields.add(new TextField({ name: "address", max: 300 }));
+    const location = events.fields.getByName("location");
+    location.max = 300;
     app.save(events);
 
     const now = new Date().toISOString().replace("T", " ");

@@ -357,10 +357,11 @@ try {
   const badEnd = await mk(A, "events", { team: teamA.id, title: "Falsch", kind: "training", start: "2027-03-01 19:00:00.000Z", end: "2027-03-01 18:00:00.000Z" });
   check(badEnd.status === 400 && /Ende/.test(badEnd.text), "the end must be after the begin");
   check((await bulk(A, { create: [{ title: "Falsch", kind: "training", start: "2027-03-01 19:00:00.000Z", end: "2027-03-01 19:00:00.000Z" }] })).status === 400, "…also for series");
-  const withAddress = await mk(A, "events", { team: teamA.id, title: "Mit Adresse", kind: "game", start: inDays(5), location: "Halle Süd", address: "Hauptstraße 1, 12345 Musterstadt" });
-  check(withAddress.status === 200 && withAddress.json.address === "Hauptstraße 1, 12345 Musterstadt", "events have an address");
+  const withAddress = await mk(A, "events", { team: teamA.id, title: "Mit Adresse", kind: "game", start: inDays(5), location: "Halle Süd, Hauptstraße 1, 12345 Musterstadt" });
+  check(withAddress.status === 200 && withAddress.json.location === "Halle Süd, Hauptstraße 1, 12345 Musterstadt", "events have one place / address line");
   const feed = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text.replace(/\r\n /g, "");
-  check(feed.includes("LOCATION:Halle Süd\\, Hauptstraße 1\\, 12345 Musterstadt"), "the address is in the calendar feed");
+  check(feed.includes("LOCATION:Halle Süd\\, Hauptstraße 1\\, 12345 Musterstadt"), "the place / address is in the calendar feed");
+  check(feed.includes("URL:https://www.google.com/maps/search/?api=1&query=Halle%20S%C3%BCd%2C%20Hauptstra%C3%9Fe%201%2C%2012345%20Musterstadt"), "…with a map link");
   check((await answer(A, { event: open.id, member: ms[1].id, status: "no" })).status === 200, "the coach answers no for somebody else without a reason");
   check((await answer(A, { event: open.id, status: "no" })).status === 400, "…but for themselves the coach needs a reason too");
   // ms[3]: a fresh member who becomes inactive

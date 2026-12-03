@@ -10,7 +10,7 @@ const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
  * @param {{
  *   team: { id: string, name: string },
  *   events: { id: string, title: string, start: string, end?: string, meet?: string, deadline?: string,
- *             notes?: string, location?: string, address?: string, kind?: string }[],
+ *             notes?: string, location?: string, kind?: string }[],
  *   now?: Date,
  * }} input
  * @returns {string}
@@ -34,10 +34,10 @@ function buildCalendar(input) {
     const details = [KIND_LABEL[ev.kind] || "Termin"];
     if (ev.meet) details.push(`Treffpunkt ${clock(ev.meet)} Uhr`);
     if (ev.deadline) details.push(`Antworten bis ${day(ev.deadline)} ${clock(ev.deadline)} Uhr`);
-    // Place and street address stay readable in LOCATION; the map link goes into URL
+    // Place / address stays readable in LOCATION; the map link goes into URL
     // (clickable in Apple Calendar) and at the end of the description (clickable in
     // Google Calendar, Outlook and most other apps).
-    const where = [ev.location, ev.address].filter(Boolean).join(", ");
+    const where = (ev.location || "").trim();
     const map = where ? mapsUrl(where) : "";
     let description = details.join(" · ");
     if (ev.notes) description += "\n\n" + ev.notes;

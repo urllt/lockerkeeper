@@ -93,7 +93,7 @@ export function timesOf(ev: TeamEvent): EventTimes {
 export function followingUpdates(
 	events: TeamEvent[],
 	edited: TeamEvent,
-	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'address' | 'notes'>,
+	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes'>,
 	times: EventTimes
 ) {
 	const from = fromPb(edited.start).getTime();
@@ -106,8 +106,8 @@ export function followingUpdates(
 }
 
 /** Link that opens the place in the maps app (Google Maps works on every phone). */
-export const mapsUrl = (ev: Pick<TeamEvent, 'location' | 'address'>) =>
-	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ev.location, ev.address].filter(Boolean).join(', '))}`;
+export const mapsUrl = (ev: Pick<TeamEvent, 'location'>) =>
+	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location.trim())}`;
 
 /** Later events of the same series (incl. the given one). */
 export const followingIds = (events: TeamEvent[], ev: TeamEvent) =>

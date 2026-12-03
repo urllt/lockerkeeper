@@ -84,12 +84,12 @@
 	<div class="card">
 		<h3>{kindIcon[e.kind]} {e.title}</h3>
 		<div class="muted small">
-			{[formatDateTime(e.start), kindLabel[e.kind], e.location].filter(Boolean).join(' · ')}
+			{[formatDateTime(e.start), kindLabel[e.kind]].filter(Boolean).join(' · ')}
 		</div>
 		<div class="small">
 			{#if e.meet}Treffen <strong>{localTime(e.meet)}</strong> · {/if}Beginn <strong>{localTime(e.start)}</strong>{#if e.end} · Ende <strong>{localTime(e.end)}</strong>{/if}
 		</div>
-		{#if e.address}<div class="small">📍 <a href={mapsUrl(e)} target="_blank" rel="noopener">{e.address}</a></div>{/if}
+		{#if e.location}<div class="small">📍 <a href={mapsUrl(e)} target="_blank" rel="noopener">{e.location}</a></div>{/if}
 		{#if e.notes}<div class="muted small" style="white-space: pre-line">{e.notes}</div>{/if}
 	</div>
 {/snippet}

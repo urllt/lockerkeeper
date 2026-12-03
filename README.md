@@ -30,8 +30,8 @@ into more team features later (attendance, fines, team cash …).
   only visible to the person, Trainer and Betreuer (not when the coach answers for somebody else).
   After the deadline only the coach can change answers (enforced by the server,
   `POST /api/team-duty/attendance`). Only the coach creates, changes and deletes events; the end
-  must be after the begin. Every event can have a location and an address (map link, also in the
-  calendar export). Answers are shown as a table with a coloured heading row per answer.
+  must be after the begin. Every event has one place / address line (shown as a map link; in the
+  calendar export as location plus a clickable map link). Answers are shown as a table with a coloured heading row per answer.
 - **Inactive players** automatically answer 👎 with the reason "Inaktiv" for every upcoming event
   (also new ones). When the coach removes the *Inaktiv* tick, all their upcoming answers are reset;
   past events stay as they are.
