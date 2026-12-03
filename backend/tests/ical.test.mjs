@@ -25,7 +25,7 @@ test("builds a valid calendar with escaped text and folded lines", () => {
   assert.match(ics, /DTSTART:20260110T180000Z/);
   assert.match(ics, /DTEND:20260110T200000Z/);
   assert.match(ics, /LOCATION:Halle\\; Süd/);
-  assert.match(ics, /DESCRIPTION:Spiel · Heimspiel/);
+  assert.match(ics, /DESCRIPTION:Spiel/);
   for (const line of ics.split("\r\n")) {
     assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
   }
@@ -56,4 +56,12 @@ test("uses the real end, meeting time, deadline and notes", () => {
   assert.match(unfolded, /Treffpunkt 18:45 Uhr/);
   assert.match(unfolded, /Antworten bis 02\.12\. 19:00 Uhr/);
   assert.match(unfolded, /Hallenschuhe mitbringen/);
+});
+
+test("place and address end up in LOCATION", () => {
+  const ics = buildCalendar({
+    team: { id: "t", name: "T" },
+    events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z", location: "Sporthalle am Park", address: "Parkstraße 5, 67059 Ludwigshafen" }],
+  });
+  assert.match(ics.replace(/\r\n /g, ""), /LOCATION:Sporthalle am Park\\, Parkstraße 5\\, 67059 Ludwigshafen/);
 });

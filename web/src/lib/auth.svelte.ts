@@ -52,7 +52,7 @@ export const isStaff = () => !!auth.user && (auth.roles.includes('coach') || aut
 
 /** Short description of what the logged-in account may do. */
 export const permissionText = () =>
-	isCoach() ? 'Trainer – darf alles bearbeiten' : isStaff() ? 'Kassenwart – Dienste, Termine, Kasse' : 'Nur ansehen';
+	isCoach() ? 'Trainer – darf alles bearbeiten' : isStaff() ? 'Kassenwart – Dienste und Kasse' : 'Nur ansehen';
 
 export function avatarUrl(user: StaffUser, size = '100x100') {
 	return user.avatar ? pb.files.getURL(user, user.avatar, { thumb: size }) : '';

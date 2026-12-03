@@ -3,7 +3,7 @@
 	import { pb, errorMessage } from '../pb';
 	import { kindIcon, kindLabel } from '../format';
 	import { showToast } from '../toast.svelte';
-	import { answerLimit, countdown, fromPb, localTime, summarize } from '../events';
+	import { answerLimit, countdown, fromPb, localTime, mapsUrl, summarize } from '../events';
 	import type { Attendance, AttendanceReason, AttendanceStatus, Member, TeamEvent } from '../types';
 
 	let {
@@ -52,6 +52,9 @@
 	let reason = $state('');
 	let busy = $state(false);
 
+	/** A reason is required for ❓ / 👎 – except when the coach answers for somebody else. */
+	const reasonRequired = $derived(answering !== null && answering !== 'yes' && !(isCoach && target !== me));
+
 	function open(status: AttendanceStatus, forMember = me) {
 		if (!forMember) return showToast('Dein Login ist noch mit keinem Namen in der Mitgliederliste verknüpft – frag deinen Trainer.');
 		if (locked && forMember === me) return showToast('Die Antwortfrist ist abgelaufen – jetzt kann nur noch der Trainer etwas ändern.');
@@ -63,7 +66,7 @@
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (!answering) return;
-		if (answering !== 'yes' && !reason.trim()) return showToast('Bitte gib einen Grund an.');
+		if (reasonRequired && !reason.trim()) return showToast('Bitte gib einen Grund an.');
 		busy = true;
 		try {
 			await pb.send('/api/team-duty/attendance', {
@@ -93,9 +96,7 @@
 		<div class="grow">
 			<h3>{kindIcon[event.kind]} {event.title}</h3>
 			<div class="muted small">
-				{[kindLabel[event.kind], event.kind === 'game' ? (event.home ? 'Heimspiel' : 'Auswärts') : '', event.location, event.series ? '🔁 Serie' : '']
-					.filter(Boolean)
-					.join(' · ')}
+				{[kindLabel[event.kind], event.location, event.series ? '🔁 Serie' : ''].filter(Boolean).join(' · ')}
 			</div>
 		</div>
 		{#if canManage}
@@ -120,6 +121,12 @@
 		<div><span class="muted small">Beginn</span> <strong>{localTime(event.start)}</strong></div>
 		<div><span class="muted small">Ende</span> <strong>{event.end ? localTime(event.end) : '–'}</strong></div>
 	</div>
+
+	{#if event.address}
+		<p class="address small">
+			📍 <a href={mapsUrl(event)} target="_blank" rel="noopener">{event.address}</a>
+		</p>
+	{/if}
 
 	{#if event.notes}<p class="notes small">{event.notes}</p>{/if}
 
@@ -162,8 +169,8 @@
 				rows="2"
 				maxlength="500"
 				bind:value={reason}
-				required={answering !== 'yes'}
-				placeholder={answering === 'yes' ? 'Bemerkung (optional)' : 'Grund (Pflicht) – z. B. krank, Arbeit, Urlaub'}
+				required={reasonRequired}
+				placeholder={reasonRequired ? 'Grund (Pflicht) – z. B. krank, Arbeit, Urlaub' : answering === 'yes' ? 'Bemerkung (optional)' : 'Grund (optional)'}
 			></textarea>
 			<p class="muted small" style="margin: 0">Den Grund sehen nur Trainer und Betreuer.</p>
 			<div class="row">
@@ -174,33 +181,33 @@
 	{/if}
 
 	{#if showList}
-		<div class="people">
-			{#each [['yes', 'Zugesagt'], ['maybe', 'Unsicher'], ['no', 'Abgesagt'], ['open', 'Noch keine Antwort']] as const as [key, title] (key)}
+		<table class="people">
+			{#each [['yes', 'Zugesagt', '👍'], ['maybe', 'Unsicher', '❓'], ['no', 'Abgesagt', '👎'], ['open', 'Noch keine Antwort', '…']] as const as [key, title, icon] (key)}
 				{@const list = summary[key]}
 				{#if list.length}
-					<div class="group">
-						<div class="small"><strong>{title}</strong> <span class="muted">({list.length})</span></div>
-						<ul>
-							{#each list as m (m.id)}
-								<li class:me={m.id === me}>
-									{#if isCoach}
-										<span class="name">{m.name}</span>
-										<span class="set">
-											{#each ['yes', 'maybe', 'no'] as const as s (s)}
-												<button class="mini" class:on={key === s} title={`${LABEL[s]} für ${m.name} eintragen`} onclick={() => open(s, m.id)}>{ICON[s]}</button>
-											{/each}
-										</span>
-									{:else}
-										<span class="name">{m.name}</span>
-									{/if}
+					<tbody class="group-{key}">
+						<tr class="group-head">
+							<th colspan="2">{icon} {title} <span class="count">({list.length})</span></th>
+						</tr>
+						{#each list as m (m.id)}
+							<tr class:me={m.id === me}>
+								<td>
+									<span class="name">{m.name}</span>
 									{#if reasonOf(m.id)}<div class="reason muted small">„{reasonOf(m.id)}“</div>{/if}
-								</li>
-							{/each}
-						</ul>
-					</div>
+								</td>
+								<td class="set">
+									{#if isCoach}
+										{#each ['yes', 'maybe', 'no'] as const as s (s)}
+											<button class="mini" class:on={key === s} title={`${LABEL[s]} für ${m.name} eintragen`} onclick={() => open(s, m.id)}>{ICON[s]}</button>
+										{/each}
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
 				{/if}
 			{/each}
-		</div>
+		</table>
 	{/if}
 </article>
 
@@ -308,30 +315,60 @@
 		border-top: 1px solid var(--line);
 		background: var(--bg);
 	}
+	/* Answers: one table, each group starts with a coloured header row. */
 	.people {
-		padding: 0.6rem 1rem 0.8rem;
+		width: 100%;
+		border-collapse: collapse;
 		border-top: 1px solid var(--line);
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-		gap: 0.6rem 1.2rem;
+		font-size: 0.95rem;
 	}
-	.people ul {
-		list-style: none;
-		margin: 0.25rem 0 0;
-		padding: 0;
+	.people td {
+		padding: 0.45rem 1rem;
+		border-bottom: 1px solid var(--line);
+		text-align: left;
+		vertical-align: top;
 	}
-	.people li {
-		padding: 0.15rem 0;
+	.group-head th {
+		text-align: left;
+		padding: 0.4rem 1rem;
+		font-size: 0.8rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		border-bottom: 1px solid var(--line);
 	}
-	.people li.me .name {
+	.group-head .count {
+		font-weight: 400;
+	}
+	.group-yes .group-head th {
+		background: var(--ok-soft);
+		color: var(--ok);
+		border-left: 4px solid var(--ok);
+	}
+	.group-maybe .group-head th {
+		background: color-mix(in srgb, #f5b82e 22%, transparent);
+		color: #b7860b;
+		border-left: 4px solid #f5b82e;
+	}
+	.group-no .group-head th {
+		background: color-mix(in srgb, var(--danger) 16%, transparent);
+		color: var(--danger);
+		border-left: 4px solid var(--danger);
+	}
+	.group-open .group-head th {
+		background: var(--bg);
+		color: var(--muted);
+		border-left: 4px solid var(--line);
+	}
+	.people tr.me .name {
 		font-weight: 700;
 		background: var(--me);
 		border-radius: 4px;
 	}
 	.set {
-		float: right;
-		display: inline-flex;
-		gap: 0.15rem;
+		width: 1%;
+		white-space: nowrap;
+		text-align: right !important;
 	}
 	.mini {
 		padding: 0 0.25rem;
@@ -342,6 +379,11 @@
 	.mini.on,
 	.mini:hover {
 		opacity: 1;
+	}
+	.address {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		border-bottom: 1px solid var(--line);
 	}
 	.reason {
 		font-style: italic;

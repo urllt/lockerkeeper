@@ -103,7 +103,7 @@ routerAdd(
 /**
  * POST /api/team-duty/events/bulk
  * Body: { create?: Event[], update?: {id, ...fields}[], delete?: string[], label?: string }
- * Creates / changes / deletes several events at once (series) – coach or treasurer only.
+ * Creates / changes / deletes several events at once (series) – coach only.
  */
 routerAdd(
   "POST",
@@ -112,8 +112,8 @@ routerAdd(
     const acc = require(`${__hooks}/lib/accounts.js`);
     const auth = e.auth;
     const roles = auth ? acc.rolesOfAccount(e.app, auth) : [];
-    if (!auth || auth.getString("status") !== "approved" || (roles.indexOf("coach") < 0 && roles.indexOf("treasurer") < 0)) {
-      throw new ForbiddenError("Nur Trainer und Kassenwart können Termine bearbeiten.");
+    if (!auth || auth.getString("status") !== "approved" || roles.indexOf("coach") < 0) {
+      throw new ForbiddenError("Nur Trainer können Termine bearbeiten.");
     }
     const teamId = auth.getString("team");
     const body = e.requestInfo().body || {};
@@ -122,7 +122,7 @@ routerAdd(
     const remove = Array.isArray(body.delete) ? body.delete : [];
     if (create.length + update.length + remove.length > 400) throw new BadRequestError("Zu viele Termine auf einmal.");
 
-    const FIELDS = ["title", "kind", "start", "meet", "end", "deadline", "location", "home", "notes", "series"];
+    const FIELDS = ["title", "kind", "start", "meet", "end", "deadline", "location", "address", "notes", "series"];
     const apply = (rec, data) => {
       for (const f of FIELDS) if (data[f] !== undefined) rec.set(f, data[f]);
     };

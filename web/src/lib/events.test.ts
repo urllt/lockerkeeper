@@ -1,20 +1,28 @@
 // Run with: npm test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countdown, followingUpdates, monthGrid, seriesDates, summarize, timesOf, timesOn } from './events.ts';
+import { countdown, followingUpdates, monthGrid, seriesDates, summarize, timesError, timesOf, timesOn } from './events.ts';
 import type { Attendance, Member, TeamEvent } from './types.ts';
 
 process.env.TZ = 'Europe/Berlin';
 const base = { created: '', updated: '', team: 't' };
 
-test('times of one event incl. deadline and end after midnight', () => {
-	const t = timesOn('2026-12-03', { date: '2026-12-03', meet: '19:45', start: '20:00', end: '00:30', deadlineHours: 24 });
+test('times of one event incl. deadline', () => {
+	const t = timesOn('2026-12-03', { date: '2026-12-03', meet: '19:45', start: '20:00', end: '21:30', deadlineHours: 24 });
 	assert.equal(t.start, '2026-12-03 19:00:00.000Z'); // 20:00 Berlin = 19:00 UTC
 	assert.equal(t.meet, '2026-12-03 18:45:00.000Z');
-	assert.equal(t.end, '2026-12-03 23:30:00.000Z');
+	assert.equal(t.end, '2026-12-03 20:30:00.000Z');
 	assert.equal(t.deadline, '2026-12-02 19:00:00.000Z');
 	const noExtras = timesOn('2026-12-03', { date: '2026-12-03', meet: '', start: '20:00', end: '', deadlineHours: 0 });
 	assert.deepEqual([noExtras.meet, noExtras.end, noExtras.deadline], ['', '', '']);
+});
+
+test('the end must be after the begin, the meeting time not after it', () => {
+	const base = { date: '2026-12-03', meet: '', start: '20:00', end: '', deadlineHours: 0 };
+	assert.equal(timesError({ ...base, end: '21:30' }), null);
+	assert.match(timesError({ ...base, end: '20:00' }) ?? '', /Ende/);
+	assert.match(timesError({ ...base, end: '00:30' }) ?? '', /Ende/);
+	assert.match(timesError({ ...base, meet: '20:15' }) ?? '', /Treffpunkt/);
 });
 
 test('series dates: weekly and every two weeks until an end date', () => {
@@ -29,12 +37,12 @@ test('series dates: weekly and every two weeks until an end date', () => {
 
 const ev = (id: string, date: string, series = 's1'): TeamEvent => ({
 	...base, id, title: 'Training', kind: 'training', start: `${date} 19:00:00.000Z`, meet: '', end: '', deadline: '',
-	series, notes: '', location: 'Halle', home: false
+	series, notes: '', location: 'Halle', address: '', home: false
 });
 
 test('"this and all following" keeps each day and applies new times', () => {
 	const events = [ev('a', '2026-12-03'), ev('b', '2026-12-10'), ev('c', '2026-12-17'), ev('x', '2026-12-10', 's2')];
-	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', home: false, notes: '' },
+	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', address: 'Weg 1', notes: '' },
 		{ date: '2026-12-10', meet: '19:30', start: '19:45', end: '21:15', deadlineHours: 12 });
 	assert.deepEqual(ups.map((u) => u.id), ['b', 'c']);
 	assert.equal(ups[1].start, '2026-12-17 18:45:00.000Z');

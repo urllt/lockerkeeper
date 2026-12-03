@@ -10,7 +10,7 @@ const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
  * @param {{
  *   team: { id: string, name: string },
  *   events: { id: string, title: string, start: string, end?: string, meet?: string, deadline?: string,
- *             notes?: string, location?: string, kind?: string, home?: boolean }[],
+ *             notes?: string, location?: string, address?: string, kind?: string }[],
  *   now?: Date,
  * }} input
  * @returns {string}
@@ -32,7 +32,6 @@ function buildCalendar(input) {
     const start = toTime(ev.start);
     const end = ev.end && toTime(ev.end) > start ? toTime(ev.end) : start + EVENT_DURATION_MS;
     const details = [KIND_LABEL[ev.kind] || "Termin"];
-    if (ev.kind === "game") details.push(ev.home ? "Heimspiel" : "Auswärtsspiel");
     if (ev.meet) details.push(`Treffpunkt ${clock(ev.meet)} Uhr`);
     if (ev.deadline) details.push(`Antworten bis ${day(ev.deadline)} ${clock(ev.deadline)} Uhr`);
     lines.push(
@@ -44,7 +43,9 @@ function buildCalendar(input) {
       "SUMMARY:" + escapeText(`${input.team.name}: ${ev.title}`),
       "DESCRIPTION:" + escapeText(details.join(" · ") + (ev.notes ? "\n\n" + ev.notes : "")),
     );
-    if (ev.location) lines.push("LOCATION:" + escapeText(ev.location));
+    // Place and street address – calendar apps open this in the maps app.
+    const where = [ev.location, ev.address].filter(Boolean).join(", ");
+    if (where) lines.push("LOCATION:" + escapeText(where));
     lines.push("END:VEVENT");
   }
 

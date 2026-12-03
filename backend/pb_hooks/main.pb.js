@@ -26,6 +26,7 @@ routerAdd("GET", "/api/team-duty/ical/{key}", (e) => {
       title: ev.getString("title"),
       start: ev.getString("start"),
       location: ev.getString("location"),
+      address: ev.getString("address"),
       kind: ev.getString("kind"),
       home: ev.getBool("home"),
       meet: ev.getString("meet"),

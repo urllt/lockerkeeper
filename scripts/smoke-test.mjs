@@ -140,7 +140,7 @@ try {
   const exclEntry = logA.items.find((x) => x.summary === "Mitglied geändert: Carl");
   check(exclEntry?.changes?.[0]?.to === "Trikots", "member changes are logged with readable values");
   check(logA.items.every((x) => x.actor === coachA.record.id || x.actor_name.startsWith("Administrator")), "log shows who made the change");
-  const firstTick = (await pub(teamA.public_key)).json.items[0];
+  const firstTick = (await api("GET", `/api/collections/duty_checks/records?filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { token: A })).json.items[0];
   check(firstTick?.checked_by === "Coach Anna" || firstTick?.checked_by?.includes("@"), "tick remembers who set it");
   check((await api("GET", "/api/collections/audit_log/records", { token: B })).json.items.every((x) => x.team === teamB.id), "coach B only sees team B's log");
   check((await api("GET", "/api/collections/audit_log/records", { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "public visitors can't read the log");
@@ -302,9 +302,18 @@ try {
   check((await api("DELETE", `/api/collections/members/records/${ms[1].id}`, { token: T })).status === 404, "the treasurer can't delete members");
   check((await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: T, body: { excluded_contributions: [contrib.json.id] } })).status === 200, "the treasurer can exempt members from contributions");
   check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { name: "Hacked" } })).status === 404, "the treasurer can't change team settings");
-  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { name: "X" } })).status === 404, "the treasurer can't rename duties");
+  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { name: "Trikots neu", icon: "🎽", sort: 2 } })).status === 200, "the treasurer can rename and sort duties");
+  await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { name: "Trikots", icon: "👕", sort: 1 } });
+  check((await api("PATCH", `/api/collections/duty_types/records/${typeB.id}`, { token: T, body: { name: "X" } })).status === 404, "the treasurer can't change other teams' duties");
+  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { team: teamB.id } })).status === 404, "the treasurer can't move duties to another team");
   check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: T, body: { rounds: 3 } })).status === 200, "the treasurer can add rounds");
-  check((await mk(T, "duty_types", { team: teamA.id, name: "Neu", sort: 9 })).status >= 400, "the treasurer can't create duties");
+  const newDuty = await mk(T, "duty_types", { team: teamA.id, name: "Getränke", icon: "🧴", sort: 9, rounds: 1 });
+  check(newDuty.status === 200, "the treasurer can create duties");
+  check((await mk(T, "duty_types", { team: teamB.id, name: "Fremd", sort: 9 })).status >= 400, "the treasurer can't create duties for other teams");
+  check((await api("DELETE", `/api/collections/duty_types/records/${newDuty.json.id}`, { token: T })).status === 204, "the treasurer can delete duties");
+  const plain = await staff(teamA, ["player"]);
+  check((await mk(plain.token, "duty_types", { team: teamA.id, name: "Nope", sort: 9 })).status >= 400, "players can't create duties");
+  check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: plain.token, body: { name: "X" } })).status === 404, "players can't rename duties");
   check((await mk(T, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income", description: "Kasse ok" })).status === 200, "the treasurer still manages the team fund");
   const accLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "users"')}`, { token: A })).json;
   check(accLog.items.some((x) => x.summary.startsWith("Kontoanfrage: Carl")) && accLog.items.some((x) => x.summary === "Konto freigegeben: Carl"),
@@ -317,9 +326,9 @@ try {
   check((await answer(P, { event: open.id, status: "maybe" })).status === 400, "maybe needs a reason");
   check((await answer(P, { event: open.id, status: "no", reason: "Krank" })).status === 200, "no with a reason works");
   check((await answer(P, { event: open.id, member: ms[0].id, status: "yes" })).status === 400, "players only answer for themselves");
-  const att = (await api("GET", `/api/collections/attendance/records?filter=${encodeURIComponent(`event="${open.id}"`)}`, { token: T })).json;
+  const att = (await api("GET", `/api/collections/attendance/records?filter=${encodeURIComponent(`event="${open.id}" && member="${ms[2].id}"`)}`, { token: T })).json;
   check(att.totalItems === 1 && att.items[0].status === "no", "everybody in the team sees who is coming (also the treasurer)");
-  const reasonsFor = async (token) => (await api("GET", `/api/collections/attendance_reasons/records?filter=${encodeURIComponent(`event="${open.id}"`)}`, { token })).json.totalItems;
+  const reasonsFor = async (token) => (await api("GET", `/api/collections/attendance_reasons/records?filter=${encodeURIComponent(`event="${open.id}" && member="${ms[2].id}"`)}`, { token })).json.totalItems;
   check((await reasonsFor(P)) === 1, "the player sees their own reason");
   check((await reasonsFor(A)) === 1, "the Trainer sees the reasons");
   check((await reasonsFor(T)) === 0, "others (here: Kassenwart without Trainer/Betreuer tick) don't see reasons");
@@ -340,6 +349,67 @@ try {
   check((await bulk(A, { delete: created.items.map((x) => x.id) })).status === 200, "the coach deletes a series");
   const ics2 = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text;
   check(/BEGIN:VEVENT/.test(ics2) && !/Krank/.test(ics2), "calendar feed has the events, but never reasons");
+
+  // Fixes: coach-only events, times, coach answers without reason, inactive members, public names
+  check((await mk(T, "events", { team: teamA.id, title: "Kasse", kind: "other", start: inDays(3) })).status >= 400, "the treasurer can't create events");
+  check((await api("PATCH", `/api/collections/events/records/${open.id}`, { token: T, body: { title: "x" } })).status === 404, "the treasurer can't change events");
+  check((await bulk(T, { create: [{ title: "x", kind: "other", start: inDays(4) }] })).status === 403, "the treasurer can't create series");
+  const badEnd = await mk(A, "events", { team: teamA.id, title: "Falsch", kind: "training", start: "2027-03-01 19:00:00.000Z", end: "2027-03-01 18:00:00.000Z" });
+  check(badEnd.status === 400 && /Ende/.test(badEnd.text), "the end must be after the begin");
+  check((await bulk(A, { create: [{ title: "Falsch", kind: "training", start: "2027-03-01 19:00:00.000Z", end: "2027-03-01 19:00:00.000Z" }] })).status === 400, "…also for series");
+  const withAddress = await mk(A, "events", { team: teamA.id, title: "Mit Adresse", kind: "game", start: inDays(5), location: "Halle Süd", address: "Hauptstraße 1, 12345 Musterstadt" });
+  check(withAddress.status === 200 && withAddress.json.address === "Hauptstraße 1, 12345 Musterstadt", "events have an address");
+  const feed = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text.replace(/\r\n /g, "");
+  check(feed.includes("LOCATION:Halle Süd\\, Hauptstraße 1\\, 12345 Musterstadt"), "the address is in the calendar feed");
+  check((await answer(A, { event: open.id, member: ms[1].id, status: "no" })).status === 200, "the coach answers no for somebody else without a reason");
+  check((await answer(A, { event: open.id, status: "no" })).status === 400, "…but for themselves the coach needs a reason too");
+  // ms[3]: a fresh member who becomes inactive
+  const dora = (await mk(A, "members", { team: teamA.id, name: "Dora Beispiel", roles: ["player"] })).json;
+  await answer(A, { event: open.id, member: dora.id, status: "yes" });
+  await api("PATCH", `/api/collections/members/records/${dora.id}`, { token: A, body: { roles: ["player", "inactive"] } });
+  const doraAnswers = async () => (await api("GET", `/api/collections/attendance/records?perPage=200&filter=${encodeURIComponent(`member="${dora.id}"`)}`, { token: A })).json.items;
+  const futureEvents = (await api("GET", `/api/collections/events/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}" && start > @now`)}`, { token: A })).json.totalItems;
+  let da = await doraAnswers();
+  check(da.length === futureEvents && da.every((a) => a.status === "no"), `inactive: "no" for all ${futureEvents} upcoming events`);
+  const doraReason = (await api("GET", `/api/collections/attendance_reasons/records?filter=${encodeURIComponent(`member="${dora.id}" && event="${open.id}"`)}`, { token: A })).json.items[0];
+  check(doraReason?.reason === "Inaktiv", "…with the reason \"Inaktiv\"");
+  const newEv = (await mk(A, "events", { team: teamA.id, title: "Neu", kind: "training", start: inDays(9) })).json;
+  da = await doraAnswers();
+  check(da.some((a) => a.event === newEv.id && a.status === "no"), "new events get \"no\" for inactive members automatically");
+  await api("PATCH", `/api/collections/members/records/${dora.id}`, { token: A, body: { roles: ["player"] } });
+  check((await doraAnswers()).length === 0, "active again: answers for upcoming events are reset");
+  const pubMembers = (await api("GET", `/api/collections/members/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.items;
+  check(pubMembers.some((m) => m.name === "Dora B.") && !pubMembers.some((m) => m.name === "Dora Beispiel"), "the public link only shows first name + initial");
+  const inApp = (await api("GET", `/api/collections/members/records/${dora.id}`, { token: P })).json;
+  check(inApp.name === "Dora Beispiel", "logged-in team members see full names");
+
+  // Absences / injuries: the player and the coach edit; upcoming events in the period get "no".
+  const day = (d) => inDays(d).slice(0, 10) + " 00:00:00.000Z";
+  const pm = plain.record.member;
+  const pmAnswers = async () => (await api("GET", `/api/collections/attendance/records?perPage=200&filter=${encodeURIComponent(`member="${pm}"`)}`, { token: A })).json.items;
+  const inRange = (await api("GET", `/api/collections/events/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}" && start > @now && start < "${inDays(13).slice(0, 10)} 00:00:00.000Z"`)}`, { token: A })).json.totalItems;
+  const abs = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "injured", from: day(0), to: day(12), note: "Bänderriss" });
+  check(abs.status === 200, "a player enters their own injury");
+  let pa = await pmAnswers();
+  check(inRange > 0 && pa.length === inRange && pa.every((a) => a.status === "no"), `…all ${inRange} upcoming events in the period get "no"`);
+  const absReason = (await api("GET", `/api/collections/attendance_reasons/records?perPage=200&filter=${encodeURIComponent(`member="${pm}"`)}`, { token: A })).json.items;
+  check(absReason.length === inRange && absReason.every((r) => r.reason === "Verletzt: Bänderriss"), "…with the kind (and note) as reason");
+  check((await mk(plain.token, "absences", { team: teamA.id, member: ms[1].id, kind: "away", from: day(1), to: day(2) })).status >= 400, "players can't enter absences for others");
+  check((await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "away", from: day(5), to: day(2) })).status === 400, "\"bis\" can't be before \"von\"");
+  check((await api("PATCH", `/api/collections/absences/records/${abs.json.id}`, { token: T, body: { note: "x" } })).status === 404, "others can't change somebody's absence");
+  check((await api("DELETE", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 404, "…or delete it");
+  check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 404, "absences are hidden from others (Kassenwart without Trainer/Betreuer tick)");
+  check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: B })).status === 404, "…and from other teams");
+  check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: A })).status === 200, "the coach sees it");
+  const lateEv = (await mk(A, "events", { team: teamA.id, title: "Später", kind: "training", start: inDays(11) })).json;
+  check((await pmAnswers()).some((a) => a.event === lateEv.id && a.status === "no"), "new events in the period get \"no\" automatically");
+  const shorter = await api("PATCH", `/api/collections/absences/records/${abs.json.id}`, { token: A, body: { to: day(0) } });
+  check(shorter.status === 200 && !(await pmAnswers()).some((a) => a.event === lateEv.id), "the coach shortens it – answers after the new end are reset");
+  check((await api("DELETE", `/api/collections/absences/records/${abs.json.id}`, { token: plain.token })).status === 204, "the player deletes their absence");
+  check((await pmAnswers()).length === 0, "…and all automatic answers are gone");
+  const forOther = await mk(A, "absences", { team: teamA.id, member: pm, kind: "sick", from: day(3), to: day(6) });
+  check(forOther.status === 200 && forOther.json.created_by, "the coach enters an absence for a player");
+  check((await api("DELETE", `/api/collections/absences/records/${forOther.json.id}`, { token: A })).status === 204, "…and deletes it");
 
   const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");

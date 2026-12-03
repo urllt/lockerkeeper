@@ -129,7 +129,7 @@ for (let i = -2; i < 6; i++) {
     kind: "game",
     start: d.toISOString().replace("T", " "),
     location: home ? "Sporthalle am Park" : "",
-    home,
+    address: home ? "Parkstraße 5, 67059 Ludwigshafen" : "",
   });
 }
 
@@ -146,6 +146,7 @@ for (let i = 0; i < 10; i++) {
     title: "Training",
     kind: "training",
     location: "Sporthalle am Park",
+    address: "Parkstraße 5, 67059 Ludwigshafen",
     start: iso(start),
     meet: iso(new Date(start.getTime() - 15 * 60000)),
     end: iso(new Date(start.getTime() + 90 * 60000)),
@@ -164,6 +165,12 @@ const answers = [
 for (const [name, status, reason] of answers) {
   await api("POST", "/api/team-duty/attendance", coach, { event: firstTraining.id, member: memberIds[name], status, reason });
 }
+
+// An injury entered by the coach: upcoming trainings in the period are answered "no" automatically.
+const absDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10) + " 00:00:00.000Z";
+await api("POST", "/api/collections/absences/records", coach, {
+  team: team.id, member: memberIds["Henry"], kind: "injured", from: absDay(-3), to: absDay(18), note: "Bänderriss, ca. 3 Wochen Pause",
+});
 
 // Team fund ("Kasse").
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10) + " 12:00:00.000Z";

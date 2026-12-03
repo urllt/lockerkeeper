@@ -27,12 +27,18 @@ export interface EventTimes {
 	deadlineHours: number;
 }
 
-/** Times of one event on a given day (end after midnight counts as next day). */
+/** Problem with the entered times (German), or null. The end must be after the begin. */
+export function timesError(t: EventTimes): string | null {
+	if (t.end && t.end <= t.start) return 'Das Ende muss nach dem Beginn liegen.';
+	if (t.meet && t.meet > t.start) return 'Der Treffpunkt darf nicht nach dem Beginn liegen.';
+	return null;
+}
+
+/** Times of one event on a given day. */
 export function timesOn(date: string, t: EventTimes) {
 	const start = at(date, t.start);
 	const meet = t.meet ? at(date, t.meet) : null;
-	let end = t.end ? at(date, t.end) : null;
-	if (end && end <= start) end = new Date(end.getTime() + 24 * 3600 * 1000);
+	const end = t.end ? at(date, t.end) : null;
 	const deadline = t.deadlineHours > 0 ? new Date(start.getTime() - t.deadlineHours * 3600 * 1000) : null;
 	return {
 		start: toPb(start),
@@ -87,7 +93,7 @@ export function timesOf(ev: TeamEvent): EventTimes {
 export function followingUpdates(
 	events: TeamEvent[],
 	edited: TeamEvent,
-	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'home' | 'notes'>,
+	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'address' | 'notes'>,
 	times: EventTimes
 ) {
 	const from = fromPb(edited.start).getTime();
@@ -98,6 +104,10 @@ export function followingUpdates(
 			return { id: e.id, ...fields, ...timesOn(day, times) };
 		});
 }
+
+/** Link that opens the place in the maps app (Google Maps works on every phone). */
+export const mapsUrl = (ev: Pick<TeamEvent, 'location' | 'address'>) =>
+	`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ev.location, ev.address].filter(Boolean).join(', '))}`;
 
 /** Later events of the same series (incl. the given one). */
 export const followingIds = (events: TeamEvent[], ev: TeamEvent) =>

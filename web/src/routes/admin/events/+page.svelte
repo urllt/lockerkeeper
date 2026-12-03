@@ -2,12 +2,13 @@
 	// Events: list or month calendar, answers (yes / maybe / no), series, calendar subscription.
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
-	import { auth, isCoach, isStaff } from '#lib/auth.svelte.ts';
+	import { auth, isCoach } from '#lib/auth.svelte.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import { followingIds, fromPb } from '#lib/events.ts';
 	import EventCard from '#lib/components/EventCard.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import MonthCalendar from '#lib/components/MonthCalendar.svelte';
+	import Absences from '#lib/components/Absences.svelte';
 	import type { Attendance, AttendanceReason, TeamEvent } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -74,7 +75,7 @@
 		reasons,
 		me: auth.user?.member ?? '',
 		isCoach: isCoach(),
-		canManage: isStaff(),
+		canManage: isCoach(),
 		now,
 		onChanged: loadAnswers,
 		onEdit: (e: TeamEvent) => ((editing = e), (creating = false), scrollTo({ top: 0, behavior: 'smooth' })),
@@ -87,10 +88,12 @@
 		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
 		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>📅 Kalender</button>
 	</div>
-	{#if isStaff() && !creating && !editing}
+	{#if isCoach() && !creating && !editing}
 		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>
 	{/if}
 </div>
+
+<Absences teamId={data.team.id} members={data.members} me={auth.user?.member ?? ''} isCoach={isCoach()} onChanged={loadAnswers} />
 
 {#if creating || editing}
 	{#key editing?.id ?? 'new'}

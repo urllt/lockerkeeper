@@ -4,6 +4,7 @@
 	import { cellKey, indexChecks, roundCount, type Column } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
+	import DutyTypes from '#lib/components/DutyTypes.svelte';
 	import { auth, isStaff } from '#lib/auth.svelte.ts';
 	import type { DutyCheck, DutyType, Member } from '#lib/types.ts';
 
@@ -63,7 +64,7 @@
 </script>
 
 {#if !data.dutyTypes.length}
-	<p class="notice">Es sind noch keine Dienste angelegt.</p>
+	<p class="notice">Es sind noch keine Dienste angelegt{isStaff() ? ' – lege unten den ersten an.' : '.'}</p>
 {:else}
 	<NextUp {data} me={auth.user?.member ?? ''} />
 
@@ -105,4 +106,8 @@
 			Deine Zeile ist hervorgehoben. Abhaken können nur Trainer und Kassenwart. Inaktive (blass) zählen nicht mit.
 		{/if}
 	</p>
+{/if}
+
+{#if isStaff()}
+	<DutyTypes teamId={data.team.id} dutyTypes={data.dutyTypes} />
 {/if}
