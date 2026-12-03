@@ -139,6 +139,7 @@
 
 	{#if !past}
 		<p class="deadline small" class:over={!left}>
+			⏱
 			{#if left}
 				{left} zum Antworten{#if event.deadline}{' '}<span class="muted">(bis {fromPb(event.deadline).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr)</span>{/if}
 			{:else}
