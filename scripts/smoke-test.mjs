@@ -399,7 +399,10 @@ try {
   check((await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "away", from: day(5), to: day(2) })).status === 400, "\"bis\" can't be before \"von\"");
   check((await api("PATCH", `/api/collections/absences/records/${abs.json.id}`, { token: T, body: { note: "x" } })).status === 404, "others can't change somebody's absence");
   check((await api("DELETE", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 404, "…or delete it");
-  check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 404, "absences are hidden from others (Kassenwart without Trainer/Betreuer tick)");
+  check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 200, "everybody in the team sees all absences");
+  check((await api("GET", `/api/collections/absences/records?filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "…but not via the public link");
+  const overlap = await mk(A, "absences", { team: teamA.id, member: pm, kind: "away", from: day(10), to: day(15) });
+  check(overlap.status === 400 && /schon abwesend/.test(overlap.text), "overlapping absences of the same person are rejected");
   check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: B })).status === 404, "…and from other teams");
   check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: A })).status === 200, "the coach sees it");
   const lateEv = (await mk(A, "events", { team: teamA.id, title: "Später", kind: "training", start: inDays(11) })).json;
@@ -411,6 +414,25 @@ try {
   const forOther = await mk(A, "absences", { team: teamA.id, member: pm, kind: "sick", from: day(3), to: day(6) });
   check(forOther.status === 200 && forOther.json.created_by, "the coach enters an absence for a player");
   check((await api("DELETE", `/api/collections/absences/records/${forOther.json.id}`, { token: A })).status === 204, "…and deletes it");
+
+  // Inactive player enters an absence, then becomes active again: the absence still applies.
+  const awayInactive = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "away", from: day(4), to: day(6), note: "Urlaub" });
+  check(awayInactive.status === 200, "an absence can be entered while inactive");
+  await api("PATCH", `/api/collections/members/records/${pm}`, { token: A, body: { roles: ["player", "inactive"] } });
+  await api("PATCH", `/api/collections/members/records/${pm}`, { token: A, body: { roles: ["player"] } });
+  const inAbsence = (await api("GET", `/api/collections/events/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}" && start > @now && start >= "${inDays(4).slice(0, 10)} 00:00:00.000Z" && start < "${inDays(7).slice(0, 10)} 00:00:00.000Z"`)}`, { token: A })).json.totalItems;
+  pa = await pmAnswers();
+  check(inAbsence > 0 && pa.length === inAbsence && pa.every((a) => a.status === "no"), `active again: the absence still applies (${inAbsence} events)`);
+  await api("DELETE", `/api/collections/absences/records/${awayInactive.json.id}`, { token: A });
+
+  // "Everybody is in by default" per event and as team setting for new trainings.
+  const dy = await mk(A, "events", { team: teamA.id, title: "Training Standard", kind: "training", start: inDays(15), default_answer: "yes" });
+  check(dy.status === 200 && dy.json.default_answer === "yes", "events can have \"everybody is in by default\"");
+  check((await bulk(A, { update: [{ id: dy.json.id, default_answer: "no" }] })).status === 200 &&
+    (await api("GET", `/api/collections/events/records/${dy.json.id}`, { token: A })).json.default_answer === "no", "…or \"everybody is out by default\", also for a series");
+  check((await api("PATCH", `/api/collections/events/records/${dy.json.id}`, { token: A, body: { default_answer: "maybe" } })).status === 400, "…only yes / no / nothing");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { default_answer_training: "no" } })).json.default_answer_training === "no", "the coach sets the default for new trainings");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { default_answer_training: "yes" } })).status === 404, "…the treasurer can't");
 
   const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");

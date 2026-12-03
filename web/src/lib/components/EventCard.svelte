@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One event: times, deadline countdown, answers (yes / maybe / no) and who is coming.
 	import { pb, errorMessage } from '../pb';
-	import { kindIcon, kindLabel } from '../format';
+	import { kindLabel } from '../format';
 	import { showToast } from '../toast.svelte';
 	import { answerLimit, countdown, fromPb, localTime, mapsUrl, summarize } from '../events';
 	import type { Attendance, AttendanceReason, AttendanceStatus, Member, TeamEvent } from '../types';
@@ -35,8 +35,9 @@
 	const LABEL: Record<AttendanceStatus, string> = { yes: 'Zusage', maybe: 'Unsicher', no: 'Absage' };
 	const ICON: Record<AttendanceStatus, string> = { yes: '👍', maybe: '❓', no: '👎' };
 
-	const summary = $derived(summarize(event.id, members, attendance));
-	const mine = $derived(attendance.find((a) => a.event === event.id && a.member === me)?.status);
+	const summary = $derived(summarize(event.id, members, attendance, event.default_answer));
+	const isAuto = (id: string) => summary.auto.some((m) => m.id === id);
+	const mine = $derived(attendance.find((a) => a.event === event.id && a.member === me)?.status ?? (isAuto(me) && event.default_answer ? event.default_answer : undefined));
 	const reasonOf = (memberId: string) => reasons.find((r) => r.event === event.id && r.member === memberId)?.reason ?? '';
 	const limit = $derived(answerLimit(event));
 	const left = $derived(countdown(limit, now));
@@ -94,9 +95,9 @@
 			<span>{dayMonth}</span>
 		</div>
 		<div class="grow">
-			<h3>{kindIcon[event.kind]} {event.title}</h3>
+			<h3>{event.title}</h3>
 			<div class="muted small">
-				{[kindLabel[event.kind], event.series ? '🔁 Serie' : ''].filter(Boolean).join(' · ')}
+				{[kindLabel[event.kind], event.series ? 'Serie' : ''].filter(Boolean).join(' · ')}
 			</div>
 		</div>
 		{#if canManage}
@@ -129,6 +130,12 @@
 	{/if}
 
 	{#if event.notes}<p class="notes small">{event.notes}</p>{/if}
+
+	{#if event.default_answer === 'yes' && !past}
+		<p class="default-answer small yes">👍 Alle sind standardmäßig zugesagt – wer nicht kann, sagt bitte ab.</p>
+	{:else if event.default_answer === 'no' && !past}
+		<p class="default-answer small no">👎 Alle sind standardmäßig abgesagt – wer kommt, sagt bitte zu.</p>
+	{/if}
 
 	{#if !past}
 		<p class="deadline small" class:over={!left}>
@@ -193,6 +200,7 @@
 							<tr class:me={m.id === me}>
 								<td>
 									<span class="name">{m.name}</span>
+									{#if (key === 'yes' || key === 'no') && isAuto(m.id)}<span class="muted small"> · automatisch</span>{/if}
 									{#if reasonOf(m.id)}<div class="reason muted small">„{reasonOf(m.id)}“</div>{/if}
 								</td>
 								<td class="set">
@@ -379,6 +387,17 @@
 	.mini.on,
 	.mini:hover {
 		opacity: 1;
+	}
+	.default-answer {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		border-bottom: 1px solid var(--line);
+	}
+	.default-answer.yes {
+		color: var(--ok);
+	}
+	.default-answer.no {
+		color: var(--danger);
 	}
 	.address {
 		margin: 0;

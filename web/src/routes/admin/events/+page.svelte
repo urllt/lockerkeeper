@@ -13,7 +13,7 @@
 
 	const data = $derived(admin.data!);
 
-	let view = $state<'list' | 'calendar'>('list');
+	let view = $state<'list' | 'calendar' | 'absences'>('list');
 	let showPast = $state(false);
 	let limit = $state(10);
 	let editing = $state<TeamEvent | null>(null);
@@ -86,21 +86,21 @@
 <div class="row between" style="margin-bottom: .75rem">
 	<div class="segmented" role="tablist" style="margin: 0">
 		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
-		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>📅 Kalender</button>
+		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>Kalender</button>
+		<button role="tab" aria-selected={view === 'absences'} class:active={view === 'absences'} onclick={() => (view = 'absences')}>Abwesenheiten</button>
 	</div>
-	{#if isCoach() && !creating && !editing}
+	{#if isCoach() && !creating && !editing && view !== 'absences'}
 		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>
 	{/if}
 </div>
 
-<Absences teamId={data.team.id} members={data.members} me={auth.user?.member ?? ''} isCoach={isCoach()} onChanged={loadAnswers} />
-
-{#if creating || editing}
+{#if (creating || editing) && view !== 'absences'}
 	{#key editing?.id ?? 'new'}
 		<EventForm
 			teamId={data.team.id}
 			events={data.events}
 			event={editing}
+			defaultAnswerTraining={data.team.default_answer_training ?? ''}
 			onDone={() => {
 				creating = false;
 				editing = null;
@@ -110,7 +110,9 @@
 	{/key}
 {/if}
 
-{#if view === 'calendar'}
+{#if view === 'absences'}
+	<Absences teamId={data.team.id} members={data.members} me={auth.user?.member ?? ''} isCoach={isCoach()} onChanged={loadAnswers} />
+{:else if view === 'calendar'}
 	<MonthCalendar events={data.events} selected={selected?.id} onSelect={(e) => (selected = e)} />
 	{#if selected}
 		<div style="margin-top: .75rem">
@@ -140,7 +142,7 @@
 {/if}
 
 <div class="card stack small" style="margin-top: 1.25rem">
-	<strong>📅 Termine im eigenen Kalender</strong>
+	<strong>Termine im eigenen Kalender</strong>
 	<p class="muted" style="margin: 0">
 		Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
 		(der Kalender fragt alle paar Stunden nach).

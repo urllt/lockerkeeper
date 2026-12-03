@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
+	import { DEFAULT_ANSWERS } from '#lib/format.ts';
 
 	const data = $derived(admin.data!);
 	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
@@ -37,6 +38,23 @@
 	<label class="field grow">Teamname <input bind:value={teamName} required /></label>
 	<button type="submit" disabled={teamName.trim() === data.team.name}>Speichern</button>
 </form>
+
+<h2>Termine</h2>
+<div class="card stack">
+	<label class="field">
+		Standard-Antwort bei neuen Trainings
+		<select
+			value={data.team.default_answer_training ?? ''}
+			onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { default_answer_training: e.currentTarget.value }))}
+		>
+			{#each DEFAULT_ANSWERS as [value, label] (value)}<option {value}>{label}</option>{/each}
+		</select>
+	</label>
+	<p class="muted small" style="margin: 0">
+		Gilt für Trainings, die ab jetzt angelegt werden. Bei jedem einzelnen Termin (auch Spielen) lässt sich die
+		Standard-Antwort beim Bearbeiten ändern – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
+	</p>
+</div>
 
 <h2>Link für das Team</h2>
 <div class="card stack">

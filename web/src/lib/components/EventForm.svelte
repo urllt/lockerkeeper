@@ -2,25 +2,35 @@
 	// Create or edit an event: times (meeting, begin, optional end), deadline, repeat.
 	import { pb, errorMessage } from '../pb';
 	import { kindLabel, todayInput } from '../format';
-	import { showToast } from '../toast.svelte';
 	import {
 		followingUpdates,
 		newSeriesId,
 		seriesDates,
-		timesError,
 		timesOf,
+		timesProblem,
 		timesOn,
 		type EventTimes,
 		type Repeat
 	} from '../events';
-	import type { EventKind, TeamEvent } from '../types';
+	import { MSG } from '../validation';
+	import FormError from './FormError.svelte';
+	import { DEFAULT_ANSWERS } from '../format';
+	import type { DefaultAnswer, EventKind, TeamEvent } from '../types';
 
 	let {
 		teamId,
 		events,
 		event = null,
+		defaultAnswerTraining = '',
 		onDone
-	}: { teamId: string; events: TeamEvent[]; event?: TeamEvent | null; onDone: () => void } = $props();
+	}: {
+		teamId: string;
+		events: TeamEvent[];
+		event?: TeamEvent | null;
+		/** Team setting: preset of the default answer for new trainings. */
+		defaultAnswerTraining?: DefaultAnswer;
+		onDone: () => void;
+	} = $props();
 
 	const DEADLINES = [0, 1, 2, 3, 6, 12, 24, 48, 72];
 
@@ -31,6 +41,7 @@
 			kind: (event?.kind ?? 'training') as EventKind,
 			location: event?.location ?? '',
 			notes: event?.notes ?? '',
+			default_answer: (event ? event.default_answer : defaultAnswerTraining) as DefaultAnswer,
 			...t,
 			repeat: 'none' as Repeat,
 			until: '',
@@ -60,17 +71,41 @@
 
 	const count = $derived(form.repeat === 'none' ? 1 : seriesDates(form.date, form.repeat, form.until).length);
 
+	// New events: the team setting decides for trainings, until the box is ticked by hand.
+	let defaultTouched = $state(false);
+	function changeKind(kind: EventKind) {
+		form.kind = kind;
+		if (!event && !defaultTouched) form.default_answer = kind === 'training' ? defaultAnswerTraining : '';
+	}
+
+	/** Wrong input is shown right under the fields (same wording as the server's). */
+	const problem = $derived.by(() => {
+		const times = timesProblem(form);
+		if (times) return times;
+		if (!event && form.repeat !== 'none') {
+			if (!form.until) return { field: 'until', message: MSG.UNTIL_MISSING };
+			if (form.until < form.date) return { field: 'until', message: MSG.UNTIL_BEFORE_DATE };
+		}
+		return null;
+	});
+	// A missing end date of a series is only pointed out after a save attempt.
+	let tried = $state(false);
+	// Errors from the server (e.g. no permission) appear in the same place.
+	let serverError = $state('');
+	const shown = $derived(problem && (problem.message !== MSG.UNTIL_MISSING || tried) ? problem : null);
+
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		const problem = timesError(form);
-		if (problem) return showToast(problem);
-		if (form.repeat !== 'none' && !form.until) return showToast('Bitte gib an, bis wann der Termin wiederholt wird.');
+		tried = true;
+		serverError = '';
+		if (problem) return;
 		busy = true;
 		const fields = {
 			title: form.title.trim(),
 			kind: form.kind,
 			location: form.location.trim(),
-			notes: form.notes.trim()
+			notes: form.notes.trim(),
+			default_answer: form.default_answer
 		};
 		const times: EventTimes = { date: form.date, meet: form.meet, start: form.start, end: form.end, deadlineHours: form.deadlineHours };
 		try {
@@ -94,7 +129,7 @@
 			}
 			onDone();
 		} catch (err) {
-			showToast(errorMessage(err));
+			serverError = errorMessage(err);
 		} finally {
 			busy = false;
 		}
@@ -107,14 +142,14 @@
 		<label class="field" style="grid-column: span 2">Titel <input bind:value={form.title} required maxlength="120" /></label>
 		<label class="field">
 			Art
-			<select bind:value={form.kind}>
+			<select value={form.kind} onchange={(e) => changeKind(e.currentTarget.value as EventKind)}>
 				{#each Object.entries(kindLabel) as [value, label] (value)}<option {value}>{label}</option>{/each}
 			</select>
 		</label>
 		<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
-		<label class="field">Treffen (optional) <input type="time" bind:value={form.meet} /></label>
+		<label class="field">Treffen (optional) <input type="time" bind:value={form.meet} aria-invalid={shown?.field === 'meet'} /></label>
 		<label class="field">Beginn <input type="time" value={form.start} onchange={(e) => changeStart(e.currentTarget.value)} required /></label>
-		<label class="field">Ende (optional) <input type="time" bind:value={form.end} min={form.start} /></label>
+		<label class="field">Ende (optional) <input type="time" bind:value={form.end} aria-invalid={shown?.field === 'end'} /></label>
 		<label class="field">
 			Antwortfrist
 			<select bind:value={form.deadlineHours}>
@@ -144,7 +179,7 @@
 				</select>
 			</label>
 			{#if form.repeat !== 'none'}
-				<label class="field">bis einschließlich <input type="date" bind:value={form.until} min={form.date} required /></label>
+				<label class="field">Bis einschließlich <input type="date" bind:value={form.until} aria-invalid={shown?.field === 'until'} /></label>
 				<p class="muted small" style="align-self: end; margin: 0">{count} Termine</p>
 			{/if}
 		</div>
@@ -156,8 +191,17 @@
 		</div>
 	{/if}
 
+	<label class="field">
+		Standard-Antwort
+		<select bind:value={form.default_answer} onchange={() => (defaultTouched = true)}>
+			{#each DEFAULT_ANSWERS as [value, label] (value)}<option {value}>{label}</option>{/each}
+		</select>
+	</label>
+
+	<FormError problem={shown ?? (serverError ? { message: serverError } : null)} />
+
 	<div class="row">
-		<button class="primary" type="submit" disabled={busy}>Speichern</button>
+		<button class="primary" type="submit" disabled={busy || !!shown}>Speichern</button>
 		<button type="button" onclick={onDone}>Abbrechen</button>
 	</div>
 </form>

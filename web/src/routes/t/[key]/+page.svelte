@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
-	import { formatDateTime, kindIcon, kindLabel, toDate } from '#lib/format.ts';
+	import { formatDateTime, kindLabel, toDate } from '#lib/format.ts';
 	import { localTime, mapsUrl } from '#lib/events.ts';
 	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
 	import { columnStatus, currentRound, indexChecks, rowsOf } from '#lib/checklist.ts';
@@ -82,7 +82,7 @@
 
 {#snippet eventCard(e: TeamEvent)}
 	<div class="card">
-		<h3>{kindIcon[e.kind]} {e.title}</h3>
+		<h3>{e.title}</h3>
 		<div class="muted small">
 			{[formatDateTime(e.start), kindLabel[e.kind]].filter(Boolean).join(' · ')}
 		</div>
@@ -147,7 +147,7 @@
 			<p class="muted">Keine kommenden Termine.</p>
 		{/if}
 		<p class="muted small">
-			📅 Termine im Handy-Kalender: <a href={calendarUrl.replace(/^https?:/, 'webcal:')}>abonnieren</a> ·
+			Termine im Handy-Kalender: <a href={calendarUrl.replace(/^https?:/, 'webcal:')}>abonnieren</a> ·
 			<a href={calendarUrl}>.ics herunterladen</a>
 		</p>
 		{#if past.length}

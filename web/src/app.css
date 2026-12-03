@@ -255,3 +255,24 @@ button.link {
 	font: inherit;
 	cursor: pointer;
 }
+
+/* Wrong input: same look in every form */
+.form-error {
+	margin: 0;
+	padding: 0.55rem 0.8rem;
+	border-radius: 8px;
+	border: 1px solid var(--danger);
+	background: color-mix(in srgb, var(--danger) 10%, transparent);
+	color: var(--danger);
+	font-size: 0.9rem;
+}
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+	border-color: var(--danger);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent);
+}
+@media (max-width: 480px) {
+	.segmented button {
+		padding: 0.45rem 0.65rem;
+	}
+}

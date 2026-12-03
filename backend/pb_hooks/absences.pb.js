@@ -3,9 +3,7 @@
 /** Absences: check the period, keep the automatic "no" answers in sync, log changes. */
 
 onRecordCreate((e) => {
-  if (e.record.getString("to").slice(0, 10) < e.record.getString("from").slice(0, 10)) {
-    throw new BadRequestError("„Bis“ darf nicht vor „von“ liegen.");
-  }
+  require(`${__hooks}/lib/fixes.js`).checkAbsence(e.app, e.record);
   e.next();
 }, "absences");
 
@@ -16,9 +14,7 @@ onRecordCreateRequest((e) => {
 }, "absences");
 
 onRecordUpdate((e) => {
-  if (e.record.getString("to").slice(0, 10) < e.record.getString("from").slice(0, 10)) {
-    throw new BadRequestError("„Bis“ darf nicht vor „von“ liegen.");
-  }
+  require(`${__hooks}/lib/fixes.js`).checkAbsence(e.app, e.record);
   e.next();
 }, "absences");
 
