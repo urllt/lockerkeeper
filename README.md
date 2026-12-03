@@ -7,13 +7,14 @@ into more team features later (attendance, fines, team cash …).
   (*Leibchen 1, Leibchen 2, Trikots 1 …*). Coach or treasurer tick who has washed (any number of
   boxes in a row), all rounds are always shown. Players can be excluded from single duties (empty
   cell). Above the table: who is still open in the current round. No automatic suggestions.
+  Coach and treasurer add, rename, sort and delete duty columns at the bottom of the *Dienste* tab.
 - **Member roles** (any combination per person): player, inactive (name shown faded, doesn't
   count), coach, support staff, treasurer. Lists are sorted players → inactive → coaches/staff/
   treasurer, each alphabetically.
 - **Players & parents** open a secret team link, no login needed: checklist (read-only) with
   "I am …" highlighting, upcoming events, calendar subscription, WhatsApp sharing.
 - **Coach & treasurer** log in (button top right, profile menu with their details) to tick boxes,
-  start new rounds, manage events, members, roles and settings.
+  start new rounds; the coach also manages events, members, roles and settings.
 - **Team fund** ("Kasse", only for coach and treasurer logins): balance, income, expenses and
   open amounts at the top; sub-tabs *Buchungen* (every payment in/out, CSV export), *Strafen*
   (fines from the catalogue, mark as paid / done), *Strafenkatalog* (every fine with its amount,
@@ -26,8 +27,20 @@ into more team features later (attendance, fines, team cash …).
 - **Events** (Termine): meeting time, begin, optional end, notes, response deadline with countdown,
   weekly / bi-weekly series ("only this one" or "this and all following" when editing/deleting),
   list or month calendar. Everybody answers 👍 / ❓ / 👎 – a reason is required for ❓ and 👎 and
-  only visible to the person, Trainer and Betreuer. After the deadline only the coach can change
-  answers (enforced by the server, `POST /api/team-duty/attendance`).
+  only visible to the person, Trainer and Betreuer (not when the coach answers for somebody else).
+  After the deadline only the coach can change answers (enforced by the server,
+  `POST /api/team-duty/attendance`). Only the coach creates, changes and deletes events; the end
+  must be after the begin. Every event has one place / address line (shown as a map link; in the
+  calendar export as location plus a clickable map link). Answers are shown as a table with a coloured heading row per answer.
+- **Inactive players** automatically answer 👎 with the reason "Inaktiv" for every upcoming event
+  (also new ones). When the coach removes the *Inaktiv* tick, all their upcoming answers are reset;
+  past events stay as they are.
+- **Absences & injuries** (Termine tab): away / injured / sick / other, from–to (whole days) and an
+  optional note. Each member enters their own, the coach for anybody; only the person and the coach
+  can change or delete them, visible to the person, Trainer and Betreuer. Upcoming events in the
+  period get 👎 automatically with the kind as reason (e.g. "Verletzt: Bänderriss"); changing or
+  deleting an absence updates those answers, past events stay untouched.
+- **Public link** shows first name + initial only ("Max M."); logged-in team members see full names.
 - **Calendar subscription** (iCal): every event incl. meeting time, end and deadline in the phone /
   computer calendar – needs the app to be reachable from the internet (see Cloudflare Tunnel).
 - **Light / dark mode** switch in the top bar (stored in the browser, default follows the device).
@@ -63,13 +76,13 @@ Dockerfile, docker-compose.yml
 |-----|-----|--------|
 | Visitor | Link `https://…/t/<team-key>` | Read checklist (no ticking), member names, events of that team |
 | Player account | Registered via invite link, approved by a coach | Read duties, events, members with roles and the **whole team fund**; own profile; delete own account |
-| Treasurer (member role *Kassenwart*) | Same login | + tick duties, rounds, exemptions, events, team fund, change log – **not** members or team settings |
+| Treasurer (member role *Kassenwart*) | Same login | + tick duties, rounds, duty columns, exemptions, team fund, change log – **not** events, members or team settings |
 | Coach (member role *Trainer*) | Same login | Everything of the own team: members, roles, accounts, invite link, settings – like an admin, while being part of the team list |
 
 **Permissions come only from the role ticks** of the member a login is linked to – every
 access rule on the server reads them directly (`@request.auth.member.roles`), there is no
-separate permission field. *Trainer* tick → admin, *Kassenwart* tick → duties, events, team fund
-and change log, otherwise view only. A login without a linked name can only view. A coach can't
+separate permission field. *Trainer* tick → admin, *Kassenwart* tick → duties (incl. duty columns), team
+fund and change log, otherwise view only. A login without a linked name can only view. A coach can't
 remove their own Trainer tick (no lock-out) and can link their own login to a name in
 *Mitglieder* (that name gets the Trainer tick). The **first login** the administrator creates for
 a team automatically gets an entry in the member list with the Trainer tick.

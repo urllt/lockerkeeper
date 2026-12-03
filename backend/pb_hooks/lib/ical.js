@@ -10,7 +10,7 @@ const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
  * @param {{
  *   team: { id: string, name: string },
  *   events: { id: string, title: string, start: string, end?: string, meet?: string, deadline?: string,
- *             notes?: string, location?: string, kind?: string, home?: boolean }[],
+ *             notes?: string, location?: string, kind?: string }[],
  *   now?: Date,
  * }} input
  * @returns {string}
@@ -32,9 +32,16 @@ function buildCalendar(input) {
     const start = toTime(ev.start);
     const end = ev.end && toTime(ev.end) > start ? toTime(ev.end) : start + EVENT_DURATION_MS;
     const details = [KIND_LABEL[ev.kind] || "Termin"];
-    if (ev.kind === "game") details.push(ev.home ? "Heimspiel" : "Auswärtsspiel");
     if (ev.meet) details.push(`Treffpunkt ${clock(ev.meet)} Uhr`);
     if (ev.deadline) details.push(`Antworten bis ${day(ev.deadline)} ${clock(ev.deadline)} Uhr`);
+    // Place / address stays readable in LOCATION; the map link goes into URL
+    // (clickable in Apple Calendar) and at the end of the description (clickable in
+    // Google Calendar, Outlook and most other apps).
+    const where = (ev.location || "").trim();
+    const map = where ? mapsUrl(where) : "";
+    let description = details.join(" · ");
+    if (ev.notes) description += "\n\n" + ev.notes;
+    if (map) description += "\n\nKarte: " + map;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${ev.id}@team-duty`,
@@ -42,14 +49,19 @@ function buildCalendar(input) {
       "DTSTART:" + formatUtc(start),
       "DTEND:" + formatUtc(end),
       "SUMMARY:" + escapeText(`${input.team.name}: ${ev.title}`),
-      "DESCRIPTION:" + escapeText(details.join(" · ") + (ev.notes ? "\n\n" + ev.notes : "")),
+      "DESCRIPTION:" + escapeText(description),
     );
-    if (ev.location) lines.push("LOCATION:" + escapeText(ev.location));
+    if (where) lines.push("LOCATION:" + escapeText(where), "URL:" + map);
     lines.push("END:VEVENT");
   }
 
   lines.push("END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Google Maps search link – opens the maps app on phones, the website on computers. */
+function mapsUrl(where) {
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(where);
 }
 
 /** Local (server time zone, Europe/Berlin in Docker) "19:45" and "03.12." for descriptions. */

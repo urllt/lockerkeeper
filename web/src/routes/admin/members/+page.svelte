@@ -181,7 +181,7 @@
 	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' – ändern kann sie nur der Trainer'}. <strong>Inaktiv</strong> =
 	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler.
 	<br />Die Häkchen allein bestimmen, was jemand in der App darf: <strong>Trainer</strong> verwaltet alles,
-	<strong>Kassenwart</strong> bearbeitet Dienste, Termine und Kasse, alle anderen können alles sehen, aber nichts ändern.
+	<strong>Kassenwart</strong> bearbeitet Dienste (inkl. Dienst-Spalten) und Kasse, alle anderen können alles sehen, aber nichts ändern.
 	{#if isCoach()}Ein heller Haken hinter dem Namen = mit einem Login (E-Mail) verknüpft; antippen, um den Login zu löschen.{/if}
 </p>
 

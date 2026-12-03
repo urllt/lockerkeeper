@@ -7,6 +7,7 @@
 		followingUpdates,
 		newSeriesId,
 		seriesDates,
+		timesError,
 		timesOf,
 		timesOn,
 		type EventTimes,
@@ -29,7 +30,6 @@
 			title: event?.title ?? 'Training',
 			kind: (event?.kind ?? 'training') as EventKind,
 			location: event?.location ?? '',
-			home: event?.home ?? true,
 			notes: event?.notes ?? '',
 			...t,
 			repeat: 'none' as Repeat,
@@ -62,15 +62,14 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (form.end && form.end === form.start) return showToast('Ende und Beginn sind gleich.');
-		if (form.meet && form.meet > form.start) return showToast('Der Treffpunkt liegt nach dem Beginn.');
+		const problem = timesError(form);
+		if (problem) return showToast(problem);
 		if (form.repeat !== 'none' && !form.until) return showToast('Bitte gib an, bis wann der Termin wiederholt wird.');
 		busy = true;
 		const fields = {
 			title: form.title.trim(),
 			kind: form.kind,
 			location: form.location.trim(),
-			home: form.home,
 			notes: form.notes.trim()
 		};
 		const times: EventTimes = { date: form.date, meet: form.meet, start: form.start, end: form.end, deadlineHours: form.deadlineHours };
@@ -115,7 +114,7 @@
 		<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
 		<label class="field">Treffen (optional) <input type="time" bind:value={form.meet} /></label>
 		<label class="field">Beginn <input type="time" value={form.start} onchange={(e) => changeStart(e.currentTarget.value)} required /></label>
-		<label class="field">Ende (optional) <input type="time" bind:value={form.end} /></label>
+		<label class="field">Ende (optional) <input type="time" bind:value={form.end} min={form.start} /></label>
 		<label class="field">
 			Antwortfrist
 			<select bind:value={form.deadlineHours}>
@@ -124,10 +123,10 @@
 				{/each}
 			</select>
 		</label>
-		<label class="field" style="grid-column: span 2">Ort <input bind:value={form.location} placeholder="z. B. Sporthalle am Park" maxlength="200" /></label>
-		{#if form.kind === 'game'}
-			<label class="check"><input type="checkbox" bind:checked={form.home} /> Heimspiel</label>
-		{/if}
+		<label class="field" style="grid-column: 1 / -1">
+			Ort / Adresse (optional)
+			<input bind:value={form.location} placeholder="z. B. Rheinauenhalle, Musterstraße 1, 67165 Waldsee" maxlength="300" />
+		</label>
 		<label class="field" style="grid-column: 1 / -1">
 			Hinweise (optional)
 			<textarea class="input" rows="2" maxlength="1000" bind:value={form.notes} placeholder="z. B. Hallenschuhe mitbringen"></textarea>

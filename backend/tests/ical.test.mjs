@@ -25,7 +25,7 @@ test("builds a valid calendar with escaped text and folded lines", () => {
   assert.match(ics, /DTSTART:20260110T180000Z/);
   assert.match(ics, /DTEND:20260110T200000Z/);
   assert.match(ics, /LOCATION:Halle\\; Süd/);
-  assert.match(ics, /DESCRIPTION:Spiel · Heimspiel/);
+  assert.match(ics, /DESCRIPTION:Spiel/);
   for (const line of ics.split("\r\n")) {
     assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
   }
@@ -56,4 +56,21 @@ test("uses the real end, meeting time, deadline and notes", () => {
   assert.match(unfolded, /Treffpunkt 18:45 Uhr/);
   assert.match(unfolded, /Antworten bis 02\.12\. 19:00 Uhr/);
   assert.match(unfolded, /Hallenschuhe mitbringen/);
+});
+
+test("place / address ends up in LOCATION with a map link", () => {
+  const ics = buildCalendar({
+    team: { id: "t", name: "T" },
+    events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z", location: "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen" }],
+  });
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.match(unfolded, /LOCATION:Sporthalle am Park\\, Parkstraße 5\\, 67059 Ludwigshafen/);
+  const url = "https://www.google.com/maps/search/?api=1&query=Sporthalle%20am%20Park%2C%20Parkstra%C3%9Fe%205%2C%2067059%20Ludwigshafen";
+  assert.ok(unfolded.includes("URL:" + url + "\r\n"), "the map link is the event URL");
+  assert.ok(unfolded.includes("Karte: " + url), "…and at the end of the description");
+});
+
+test("no map link without a place", () => {
+  const ics = buildCalendar({ team: { id: "t", name: "T" }, events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z" }] });
+  assert.doesNotMatch(ics, /URL:|LOCATION:|Karte/);
 });

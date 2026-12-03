@@ -48,6 +48,7 @@ export interface TeamEvent extends BaseRecord {
 	/** Shared id of repeated events ('' for single events). */
 	series: string;
 	notes: string;
+	/** Place and/or address in one line, e.g. "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen" */
 	location: string;
 	home: boolean;
 }
@@ -167,4 +168,17 @@ export interface Transaction extends BaseRecord {
 	penalty: string;
 	contribution: string;
 	booked_by: string;
+}
+
+export type AbsenceKind = 'away' | 'injured' | 'sick' | 'other';
+
+/** Absence / injury: whole days from–to. Visible to the person, Trainer and Betreuer. */
+export interface Absence extends BaseRecord {
+	team: string;
+	member: string;
+	kind: AbsenceKind;
+	from: string;
+	to: string;
+	note: string;
+	created_by: string;
 }

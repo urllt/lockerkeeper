@@ -31,6 +31,12 @@ test("without a deadline the start time is the limit", () => {
   assert.match(checkAnswer({ ...base, deadline: "", now: later, status: "yes" }), /Antwortfrist/);
 });
 
+test("the coach answering for somebody else doesn't need a reason", () => {
+  assert.equal(checkAnswer({ ...base, isSelf: false, isCoach: true, status: "no", reason: "" }), null);
+  assert.equal(checkAnswer({ ...base, isSelf: false, isCoach: true, status: "maybe", reason: "" }), null);
+  assert.match(checkAnswer({ ...base, isSelf: true, isCoach: true, status: "no", reason: "" }), /Grund/);
+});
+
 test("members only answer for themselves, the coach for everybody", () => {
   assert.match(checkAnswer({ ...base, isSelf: false, status: "yes" }), /selbst/);
   assert.equal(checkAnswer({ ...base, isSelf: false, isCoach: true, status: "no", reason: "verletzt" }), null);

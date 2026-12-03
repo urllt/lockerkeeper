@@ -2,7 +2,8 @@
  * Rules for answering an event (pure logic, unit tested in backend/tests).
  *
  * - status: yes | maybe | no
- * - a reason is required for "maybe" and "no", optional for "yes"
+ * - a reason is required for "maybe" and "no", optional for "yes" – except when a coach
+ *   answers for somebody else
  * - members answer for themselves until the deadline (or, without deadline, until the start);
  *   a coach can answer for anybody at any time
  */
@@ -16,7 +17,8 @@ function toTime(value) {
 /** @returns {string|null} error message (German) or null if the answer is allowed */
 function checkAnswer({ status, reason, isCoach, isSelf, now, deadline, start }) {
   if (!STATUS_LABEL[status]) return "Ungültige Antwort.";
-  if (status !== "yes" && !String(reason || "").trim()) {
+  const reasonRequired = status !== "yes" && !(isCoach && !isSelf);
+  if (reasonRequired && !String(reason || "").trim()) {
     return "Bitte gib einen Grund an (bei „Unsicher“ und „Absage“ ist er Pflicht).";
   }
   if (String(reason || "").length > 500) return "Der Grund ist zu lang (max. 500 Zeichen).";
