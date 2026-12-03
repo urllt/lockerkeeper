@@ -58,11 +58,11 @@
 						<td>
 							{#if excludeMode}
 								<button class="pill" class:out={exempt} onclick={() => onToggleExempt(m, c)}
-									title={exempt ? `${m.name} muss ${c.name} wieder zahlen` : `${m.name} von ${c.name} befreien`}>
-									{exempt ? 'befreit' : 'zahlt'}
+									title={exempt ? `${m.name} muss ${c.name} wieder zahlen` : `${m.name} von ${c.name} ausschließen`}>
+									{exempt ? 'ausgeschlossen' : 'zahlt'}
 								</button>
 							{:else if exempt && !paid}
-								<span class="sr-only">befreit</span>
+								<span class="sr-only">ausgeschlossen</span>
 							{:else if !editable}
 								<span class="tick" class:on={!!paid} role="img" aria-label={paid ? 'bezahlt' : 'offen'}
 									title={paid ? paidText(paid) : 'offen'}>{#if paid}✓{/if}</span>
