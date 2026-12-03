@@ -141,19 +141,21 @@
 	{/if}
 {/if}
 
-<div class="card stack small" style="margin-top: 1.25rem">
-	<strong>Termine im eigenen Kalender</strong>
-	<p class="muted" style="margin: 0">
-		Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
-		(der Kalender fragt alle paar Stunden nach).
-	</p>
-	<div class="row">
-		<a class="button small primary" href={calendarUrl.replace(/^https?:/, 'webcal:')}>Kalender abonnieren (iPhone, Mac, Outlook)</a>
-		<button class="small" onclick={() => navigator.clipboard.writeText(calendarUrl).then(() => showToast('Kalender-Link kopiert', 'info'))}>
-			Link kopieren (Google Kalender)
-		</button>
+{#if view !== 'absences'}
+	<div class="card stack small" style="margin-top: 1.25rem">
+		<strong>Termine im eigenen Kalender</strong>
+		<p class="muted" style="margin: 0">
+			Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
+			(der Kalender fragt alle paar Stunden nach).
+		</p>
+		<div class="row">
+			<a class="button small primary" href={calendarUrl.replace(/^https?:/, 'webcal:')}>Kalender abonnieren (iPhone, Mac, Outlook)</a>
+			<button class="small" onclick={() => navigator.clipboard.writeText(calendarUrl).then(() => showToast('Kalender-Link kopiert', 'info'))}>
+				Link kopieren (Google Kalender)
+			</button>
+		</div>
+		<p class="muted" style="margin: 0">
+			Google Kalender: am Computer unter „Weitere Kalender → Per URL“ den kopierten Link einfügen.
+		</p>
 	</div>
-	<p class="muted" style="margin: 0">
-		Google Kalender: am Computer unter „Weitere Kalender → Per URL“ den kopierten Link einfügen.
-	</p>
-</div>
+{/if}
