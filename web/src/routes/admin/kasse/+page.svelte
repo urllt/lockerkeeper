@@ -2,7 +2,7 @@
 	// Transactions ("Buchungen"): every payment in or out of the team fund.
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { canManageTreasury, dateInputToPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
+	import { canManageTreasury, dateInputToPb, isTreasurer, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { categoryLabel, euroSigned, transactionsCsv } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
@@ -15,7 +15,7 @@
 	let filter = $state<'' | TransactionCategory>('');
 	const list = $derived(filter ? treasury.transactions.filter((t) => t.category === filter) : treasury.transactions);
 
-	const emptyForm = () => ({ kind: 'income' as 'income' | 'expense', amount: '', date: todayInput(), description: '', member: '' });
+	const emptyForm = () => ({ kind: 'income' as 'income' | 'expense', amount: '', date: todayInput(), description: '', member: '', private: false });
 	let form = $state(emptyForm());
 
 	async function book(e: SubmitEvent) {
@@ -29,7 +29,8 @@
 				amount: form.kind === 'expense' ? -amount : amount,
 				category: form.kind,
 				description: form.description.trim(),
-				member: form.member
+				member: form.member,
+				private: isTreasurer() && form.private
 			})
 		);
 		if (ok) form = emptyForm();
@@ -39,6 +40,14 @@
 		const linked = t.penalty ? ' Die Strafe ist danach wieder offen.' : t.contribution ? ' Der Beitrag ist danach wieder offen.' : '';
 		if (!confirm(`Buchung „${t.description || categoryLabel[t.category]}“ (${euroSigned(t.amount)}) stornieren?${linked}`)) return;
 		treasuryAct(() => pb.collection('transactions').delete(t.id));
+	}
+
+	function setPrivate(t: Transaction, value: boolean) {
+		const question = value
+			? `Buchung „${t.description}“ vertraulich machen? Dann sehen nur noch Kassenwarte Grund und Betrag.`
+			: `Buchung „${t.description}“ (${euroSigned(t.amount)}) für alle sichtbar machen? Danach sehen alle im Team Grund und Betrag.`;
+		if (!confirm(question)) return;
+		treasuryAct(() => pb.collection('transactions').update(t.id, { private: value }));
 	}
 
 	function exportCsv() {
@@ -76,6 +85,15 @@
 			Beschreibung <input bind:value={form.description} placeholder="z. B. Spende Sponsor, Neue Bälle, Mannschaftsabend" required />
 		</label>
 	</div>
+	{#if isTreasurer()}
+		<label class="check">
+			<input type="checkbox" bind:checked={form.private} />
+			<span>
+				Vertraulich – Grund und Betrag sehen nur Kassenwarte
+				<span class="muted small">(z. B. Weihnachtsgeschenke). Für alle anderen fehlt die Buchung auch im Kassenstand.</span>
+			</span>
+		</label>
+	{/if}
 	<div><button class="primary" type="submit">Buchen</button></div>
 	<p class="muted small">Strafen und Beiträge werden automatisch gebucht, wenn du sie in den Tabs „Strafen“ und „Beiträge“ als bezahlt markierst.</p>
 </form>
@@ -99,11 +117,19 @@
 		</thead>
 		<tbody>
 			{#each list as t (t.id)}
-				<tr>
+				<tr class:private={t.private}>
 					<td class="nowrap">{formatDate(t.date)}</td>
 					<td>
 						{t.description || '–'}
+						{#if t.private}<span class="badge private-badge">vertraulich</span>{/if}
 						{#if t.booked_by}<div class="muted small">gebucht von {t.booked_by}</div>{/if}
+						{#if isTreasurer() && (t.category === 'income' || t.category === 'expense')}
+							<div class="small">
+								<button class="link" onclick={() => setPrivate(t, !t.private)}>
+									{t.private ? 'für alle sichtbar machen' : 'vertraulich machen'}
+								</button>
+							</div>
+						{/if}
 					</td>
 					<td>{t.member ? memberName.get(t.member) ?? '(gelöscht)' : ''}</td>
 					<td><span class="badge">{categoryLabel[t.category]}</span></td>
@@ -129,5 +155,11 @@
 	}
 	.amount.neg {
 		color: var(--danger);
+	}
+	tr.private {
+		background: var(--accent-soft);
+	}
+	.private-badge {
+		margin-left: 0.35rem;
 	}
 </style>

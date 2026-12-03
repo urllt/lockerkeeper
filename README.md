@@ -20,6 +20,9 @@ into more team features later (attendance, fines, team cash …).
   (fines from the catalogue, mark as paid / done), *Strafenkatalog* (every fine with its amount,
   plus non-monetary fines like "Kuchen mitbringen") and *Beiträge* (contribution list like the
   duty list – tick = paid). Paying a fine or contribution books it automatically.
+  *Confidential* incomes/expenses (checkbox, e.g. Christmas presents): reason and amount are only
+  visible to logins with the *Kassenwart* tick – not even to coaches; for everybody else they are
+  missing from the list, the balance and the change log. Can be made visible later.
 - **Accounts**: everybody can register via the team invite link; a coach approves new accounts
   and sets permissions (player / treasurer / coach). Login with a 6-digit code by e-mail (or a
   password); sessions last 90 days and renew on every visit, so regular users stay logged in.

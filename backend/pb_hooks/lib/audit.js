@@ -54,6 +54,7 @@ const FIELD_LABEL = {
   meet: "Treffen",
   end: "Ende",
   deadline: "Antwortfrist",
+  private: "Vertraulich",
   notes: "Hinweise",
   status: "Status",
   role: "Berechtigung",
@@ -139,6 +140,8 @@ function describe(input) {
     }
     if (from === to) continue;
     if (action !== "update" && from === "" && to === "") continue;
+    // "Vertraulich: nein" on every normal booking would only be noise.
+    if (field === "private" && action !== "update" && !current.private) continue;
     changes.push({ field, label: FIELD_LABEL[field] || field, from, to });
   }
   if (action === "update" && changes.length === 0) return null;
@@ -150,7 +153,11 @@ function describe(input) {
   } else if (collection === "transactions") {
     const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);
-    summary = `Buchung ${{ create: "hinzugefügt", update: "geändert", delete: "storniert" }[action]}: ${parts.filter(Boolean).join(" ")}`;
+    const noun = before.private || after.private ? "Vertrauliche Buchung" : "Buchung";
+    summary = `${noun} ${{ create: "hinzugefügt", update: "geändert", delete: "storniert" }[action]}: ${parts.filter(Boolean).join(" ")}`;
+    if (action === "update" && changes.length === 1 && changes[0].field === "private") {
+      summary = `Buchung ${after.private ? "vertraulich gemacht" : "für alle sichtbar gemacht"}: ${parts.filter(Boolean).join(" ")}`;
+    }
   } else if (collection === "users") {
     const who = current.name || current.email || "";
     const statusChange = changes.find((c) => c.field === "status");

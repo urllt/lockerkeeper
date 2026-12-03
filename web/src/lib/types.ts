@@ -176,6 +176,8 @@ export interface Transaction extends BaseRecord {
 	penalty: string;
 	contribution: string;
 	booked_by: string;
+	/** Confidential: only accounts with the Kassenwart tick see it (and its log entries). */
+	private?: boolean;
 }
 
 export type AbsenceKind = 'away' | 'injured' | 'sick' | 'other';
