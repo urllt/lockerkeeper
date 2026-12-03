@@ -44,3 +44,10 @@ export const kindIcon: Record<EventKind, string> = {
 	training: '🏃',
 	other: '📅'
 };
+
+/** Options for an event's default answer (form and settings). */
+export const DEFAULT_ANSWERS: [string, string][] = [
+	['', 'keine – jeder antwortet selbst'],
+	['yes', '👍 alle zugesagt – wer nicht kann, sagt ab'],
+	['no', '👎 alle abgesagt – wer kommt, sagt zu']
+];

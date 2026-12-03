@@ -32,9 +32,10 @@ into more team features later (attendance, fines, team cash …).
   `POST /api/team-duty/attendance`). Only the coach creates, changes and deletes events; the end
   must be after the begin. Every event has one place / address line (shown as a map link; in the
   calendar export as location plus a clickable map link). Answers are shown as a table with a coloured heading row per answer.
-- **"Everybody is in by default"** per event (opt-out): members without an answer count as 👍
-  (marked "automatisch") until they answer otherwise. In *Einstellungen* the coach can pre-tick it
-  for all new trainings; for an existing series use "this and all following".
+- **Default answer** per event: *everybody in* (opt-out) or *everybody out* (opt-in) – members
+  without an own answer count as 👍 or 👎 (marked "automatisch") until they answer otherwise. In
+  *Einstellungen* the coach sets the preset for new trainings; for an existing series use "this and
+  all following".
 - **Wrong input** (meeting after begin, end before begin, absence "to" before "from", overlaps …)
   is shown the same way in every form – a red note under the fields with the same wording the
   server uses.

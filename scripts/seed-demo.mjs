@@ -145,7 +145,7 @@ for (let i = 0; i < 10; i++) {
     title: "Training",
     kind: "training",
     location: "Sporthalle am Park, Parkstraße 5, 67059 Ludwigshafen",
-    default_yes: true,
+    default_answer: "yes",
     start: iso(start),
     meet: iso(new Date(start.getTime() - 15 * 60000)),
     end: iso(new Date(start.getTime() + 90 * 60000)),
@@ -229,7 +229,7 @@ await api("POST", "/api/collections/users/records", admin, {
   verified: true,
 });
 const inviteKey = (await api("GET", `/api/collections/teams/records/${team.id}`, admin)).invite_key;
-await api("PATCH", `/api/collections/teams/records/${team.id}`, admin, { default_yes_training: true });
+await api("PATCH", `/api/collections/teams/records/${team.id}`, admin, { default_answer_training: "yes" });
 await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"] });
 
 console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);

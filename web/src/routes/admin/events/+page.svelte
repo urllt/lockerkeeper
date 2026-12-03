@@ -100,7 +100,7 @@
 			teamId={data.team.id}
 			events={data.events}
 			event={editing}
-			defaultYesTraining={!!data.team.default_yes_training}
+			defaultAnswerTraining={data.team.default_answer_training ?? ''}
 			onDone={() => {
 				creating = false;
 				editing = null;

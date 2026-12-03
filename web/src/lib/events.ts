@@ -1,7 +1,7 @@
 // Pure logic for events: series, deadlines, answers, month grid. Unit tested (events.test.ts).
 import { counts, rowsOf } from './checklist.ts';
 import { MSG, type Problem } from './validation.ts';
-import type { Attendance, AttendanceStatus, Member, TeamEvent } from './types.ts';
+import type { Attendance, AttendanceStatus, DefaultAnswer, Member, TeamEvent } from './types.ts';
 
 /** PocketBase date string from a JS date. */
 export const toPb = (d: Date) => d.toISOString().replace('T', ' ');
@@ -96,7 +96,7 @@ export function timesOf(ev: TeamEvent): EventTimes {
 export function followingUpdates(
 	events: TeamEvent[],
 	edited: TeamEvent,
-	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes' | 'default_yes'>,
+	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes' | 'default_answer'>,
 	times: EventTimes
 ) {
 	const from = fromPb(edited.start).getTime();
@@ -140,16 +140,17 @@ export interface AnswerSummary {
 	no: Member[];
 	/** active members without an answer yet */
 	open: Member[];
-	/** Counted as yes only because of the event's default (no own answer). */
+	/** Counted only because of the event's default answer (no own answer). */
 	auto: Member[];
 }
 
 /** Who answered what for one event. */
 /**
- * Who answered what. With `defaultYes` (event setting "everybody is in by default") nobody is
- * open: members without an answer count as "yes" and are listed in `auto` as well.
+ * Who answered what. With a default answer ("yes" = everybody is in until they cancel, "no" =
+ * everybody is out until they accept) nobody is open: members without an own answer get the
+ * default and are listed in `auto` as well. Inactive members never count.
  */
-export function summarize(eventId: string, members: Member[], attendance: Attendance[], defaultYes = false): AnswerSummary {
+export function summarize(eventId: string, members: Member[], attendance: Attendance[], defaultAnswer: DefaultAnswer = ''): AnswerSummary {
 	const byMember = new Map<string, AttendanceStatus>();
 	for (const a of attendance) if (a.event === eventId) byMember.set(a.member, a.status);
 	const out: AnswerSummary = { yes: [], maybe: [], no: [], open: [], auto: [] };
@@ -157,8 +158,8 @@ export function summarize(eventId: string, members: Member[], attendance: Attend
 		const s = byMember.get(m.id);
 		if (s) out[s].push(m);
 		else if (!counts(m)) continue;
-		else if (defaultYes) {
-			out.yes.push(m);
+		else if (defaultAnswer) {
+			out[defaultAnswer].push(m);
 			out.auto.push(m);
 		} else out.open.push(m);
 	}

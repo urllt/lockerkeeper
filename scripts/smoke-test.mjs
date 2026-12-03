@@ -426,12 +426,13 @@ try {
   await api("DELETE", `/api/collections/absences/records/${awayInactive.json.id}`, { token: A });
 
   // "Everybody is in by default" per event and as team setting for new trainings.
-  const dy = await mk(A, "events", { team: teamA.id, title: "Training Standard", kind: "training", start: inDays(15), default_yes: true });
-  check(dy.status === 200 && dy.json.default_yes === true, "events can have \"everybody is in by default\"");
-  check((await bulk(A, { update: [{ id: dy.json.id, default_yes: false }] })).status === 200 &&
-    (await api("GET", `/api/collections/events/records/${dy.json.id}`, { token: A })).json.default_yes === false, "…also changeable for a series");
-  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { default_yes_training: true } })).json.default_yes_training === true, "the coach sets the default for new trainings");
-  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { default_yes_training: false } })).status === 404, "…the treasurer can't");
+  const dy = await mk(A, "events", { team: teamA.id, title: "Training Standard", kind: "training", start: inDays(15), default_answer: "yes" });
+  check(dy.status === 200 && dy.json.default_answer === "yes", "events can have \"everybody is in by default\"");
+  check((await bulk(A, { update: [{ id: dy.json.id, default_answer: "no" }] })).status === 200 &&
+    (await api("GET", `/api/collections/events/records/${dy.json.id}`, { token: A })).json.default_answer === "no", "…or \"everybody is out by default\", also for a series");
+  check((await api("PATCH", `/api/collections/events/records/${dy.json.id}`, { token: A, body: { default_answer: "maybe" } })).status === 400, "…only yes / no / nothing");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { default_answer_training: "no" } })).json.default_answer_training === "no", "the coach sets the default for new trainings");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { default_answer_training: "yes" } })).status === 404, "…the treasurer can't");
 
   const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");

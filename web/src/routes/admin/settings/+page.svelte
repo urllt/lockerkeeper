@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act } from '#lib/admin-store.svelte.ts';
+	import { DEFAULT_ANSWERS } from '#lib/format.ts';
 
 	const data = $derived(admin.data!);
 	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
@@ -40,17 +41,18 @@
 
 <h2>Termine</h2>
 <div class="card stack">
-	<label class="check">
-		<input
-			type="checkbox"
-			checked={!!data.team.default_yes_training}
-			onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { default_yes_training: e.currentTarget.checked }))}
-		/>
-		<span>Bei neuen Trainings sind alle standardmäßig zugesagt – wer nicht kann, muss absagen</span>
+	<label class="field">
+		Standard-Antwort bei neuen Trainings
+		<select
+			value={data.team.default_answer_training ?? ''}
+			onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { default_answer_training: e.currentTarget.value }))}
+		>
+			{#each DEFAULT_ANSWERS as [value, label] (value)}<option {value}>{label}</option>{/each}
+		</select>
 	</label>
 	<p class="muted small" style="margin: 0">
-		Gilt für Trainings, die ab jetzt angelegt werden. Bei jedem einzelnen Termin (auch Spielen) lässt sich das beim
-		Bearbeiten ein- oder ausschalten – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
+		Gilt für Trainings, die ab jetzt angelegt werden. Bei jedem einzelnen Termin (auch Spielen) lässt sich die
+		Standard-Antwort beim Bearbeiten ändern – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
 	</p>
 </div>
 

@@ -122,7 +122,7 @@ routerAdd(
     const remove = Array.isArray(body.delete) ? body.delete : [];
     if (create.length + update.length + remove.length > 400) throw new BadRequestError("Zu viele Termine auf einmal.");
 
-    const FIELDS = ["title", "kind", "start", "meet", "end", "deadline", "location", "notes", "default_yes", "series"];
+    const FIELDS = ["title", "kind", "start", "meet", "end", "deadline", "location", "notes", "default_answer", "series"];
     const apply = (rec, data) => {
       for (const f of FIELDS) if (data[f] !== undefined) rec.set(f, data[f]);
     };

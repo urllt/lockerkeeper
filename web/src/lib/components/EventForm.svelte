@@ -14,20 +14,21 @@
 	} from '../events';
 	import { MSG } from '../validation';
 	import FormError from './FormError.svelte';
-	import type { EventKind, TeamEvent } from '../types';
+	import { DEFAULT_ANSWERS } from '../format';
+	import type { DefaultAnswer, EventKind, TeamEvent } from '../types';
 
 	let {
 		teamId,
 		events,
 		event = null,
-		defaultYesTraining = false,
+		defaultAnswerTraining = '',
 		onDone
 	}: {
 		teamId: string;
 		events: TeamEvent[];
 		event?: TeamEvent | null;
-		/** Team setting: new trainings start with "everybody is in" ticked. */
-		defaultYesTraining?: boolean;
+		/** Team setting: preset of the default answer for new trainings. */
+		defaultAnswerTraining?: DefaultAnswer;
 		onDone: () => void;
 	} = $props();
 
@@ -40,7 +41,7 @@
 			kind: (event?.kind ?? 'training') as EventKind,
 			location: event?.location ?? '',
 			notes: event?.notes ?? '',
-			default_yes: event ? event.default_yes : defaultYesTraining,
+			default_answer: (event ? event.default_answer : defaultAnswerTraining) as DefaultAnswer,
 			...t,
 			repeat: 'none' as Repeat,
 			until: '',
@@ -74,7 +75,7 @@
 	let defaultTouched = $state(false);
 	function changeKind(kind: EventKind) {
 		form.kind = kind;
-		if (!event && !defaultTouched) form.default_yes = kind === 'training' && defaultYesTraining;
+		if (!event && !defaultTouched) form.default_answer = kind === 'training' ? defaultAnswerTraining : '';
 	}
 
 	/** Wrong input is shown right under the fields (same wording as the server's). */
@@ -104,7 +105,7 @@
 			kind: form.kind,
 			location: form.location.trim(),
 			notes: form.notes.trim(),
-			default_yes: form.default_yes
+			default_answer: form.default_answer
 		};
 		const times: EventTimes = { date: form.date, meet: form.meet, start: form.start, end: form.end, deadlineHours: form.deadlineHours };
 		try {
@@ -190,9 +191,11 @@
 		</div>
 	{/if}
 
-	<label class="check">
-		<input type="checkbox" bind:checked={form.default_yes} onchange={() => (defaultTouched = true)} />
-		<span>Alle sind standardmäßig zugesagt – wer nicht kann, muss absagen</span>
+	<label class="field">
+		Standard-Antwort
+		<select bind:value={form.default_answer} onchange={() => (defaultTouched = true)}>
+			{#each DEFAULT_ANSWERS as [value, label] (value)}<option {value}>{label}</option>{/each}
+		</select>
 	</label>
 
 	<FormError problem={shown ?? (serverError ? { message: serverError } : null)} />

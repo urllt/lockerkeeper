@@ -37,12 +37,12 @@ test('series dates: weekly and every two weeks until an end date', () => {
 
 const ev = (id: string, date: string, series = 's1'): TeamEvent => ({
 	...base, id, title: 'Training', kind: 'training', start: `${date} 19:00:00.000Z`, meet: '', end: '', deadline: '',
-	series, notes: '', location: 'Halle', home: false, default_yes: false
+	series, notes: '', location: 'Halle', home: false, default_answer: ''
 });
 
 test('"this and all following" keeps each day and applies new times', () => {
 	const events = [ev('a', '2026-12-03'), ev('b', '2026-12-10'), ev('c', '2026-12-17'), ev('x', '2026-12-10', 's2')];
-	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', notes: '', default_yes: true },
+	const ups = followingUpdates(events, events[1], { title: 'Training neu', kind: 'training', location: 'Halle 2', notes: '', default_answer: 'yes' },
 		{ date: '2026-12-10', meet: '19:30', start: '19:45', end: '21:15', deadlineHours: 12 });
 	assert.deepEqual(ups.map((u) => u.id), ['b', 'c']);
 	assert.equal(ups[1].start, '2026-12-17 18:45:00.000Z');
@@ -74,8 +74,11 @@ test('answer summary: inactive members without answer are not listed as open', (
 	const s = summarize('e', members, att);
 	assert.deepEqual([s.yes, s.maybe, s.no, s.open].map((l) => l.map((x) => x.id)), [['anna'], [], ['ben'], ['carl']]);
 	// "everybody is in by default": carl counts as yes (automatically), inactive dora still not
-	const d = summarize('e', members, att, true);
+	const d = summarize('e', members, att, 'yes');
 	assert.deepEqual([d.yes, d.no, d.open, d.auto].map((l) => l.map((x) => x.id)), [['anna', 'carl'], ['ben'], [], ['carl']]);
+	// "everybody is out by default": carl counts as no (automatically)
+	const n = summarize('e', members, att, 'no');
+	assert.deepEqual([n.yes, n.no, n.open, n.auto].map((l) => l.map((x) => x.id)), [['anna'], ['ben', 'carl'], [], ['carl']]);
 });
 
 test('month grid starts on Monday', () => {
