@@ -18,7 +18,7 @@
 		onChanged
 	}: { teamId: string; members: Member[]; me: string; isCoach: boolean; onChanged: () => void } = $props();
 
-	const KIND: Record<AbsenceKind, string> = { away: 'Urlaub / abwesend', injured: 'Verletzt', sick: 'Krank', other: 'Sonstiges' };
+	const KIND: Record<AbsenceKind, string> = { away: 'Urlaub', injured: 'Verletzt', sick: 'Krank', other: 'Sonstiges' };
 
 	let list = $state<Absence[]>([]);
 	let editing = $state<Absence | null>(null);

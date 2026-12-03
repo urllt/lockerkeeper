@@ -2,7 +2,7 @@
  * Absences → automatic "no" for upcoming events in the period (pure helpers + PocketBase glue).
  */
 
-const KIND_LABEL = { away: "Abwesend", injured: "Verletzt", sick: "Krank", other: "Abwesend" };
+const KIND_LABEL = { away: "Urlaub", injured: "Verletzt", sick: "Krank", other: "Abwesend" };
 const BY = "automatisch (Abwesenheit)";
 
 /** Local "YYYY-MM-DD" of a PocketBase date (server time zone, Europe/Berlin in Docker). */
