@@ -101,7 +101,6 @@
 		{/each}
 	</div>
 	<div><button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button></div>
-	<p class="muted small">Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
 {/if}
 

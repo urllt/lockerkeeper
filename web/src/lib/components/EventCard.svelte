@@ -238,17 +238,15 @@
 						</span>
 					{/if}
 				</div>
-			{:else}
-				{#if !addingTask}<p class="muted small none">Noch keine Aufgaben – z. B. Thekendienst, Kasse, Fahrdienst.</p>{/if}
 			{/each}
 			{#if canManage && addingTask}
 				<form class="task-form" onsubmit={addTask}>
 					<input
 						class="input"
 						bind:value={taskName}
+						placeholder="z. B. Thekendienst, Kasse, Fahrdienst"
 						maxlength={TASK_NAME_MAX}
 						list={`task-names-${event.id}`}
-						placeholder="z. B. Thekendienst"
 						aria-label="Name der Aufgabe"
 					/>
 					<datalist id={`task-names-${event.id}`}>
@@ -359,10 +357,10 @@
 		border-left: 5px solid var(--line);
 	}
 	.event.kind-training {
-		border-left-color: var(--accent);
+		border-left-color: var(--training);
 	}
 	.event.kind-game {
-		border-left-color: var(--ok);
+		border-left-color: var(--game);
 	}
 	.event.past {
 		opacity: 0.7;
@@ -607,9 +605,6 @@
 	.icon-only {
 		padding: 0.25rem;
 		line-height: 0;
-	}
-	.none {
-		margin: 0.1rem 0 0;
 	}
 	.task-form {
 		display: flex;

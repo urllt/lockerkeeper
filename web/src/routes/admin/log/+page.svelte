@@ -136,8 +136,6 @@
 	<button onclick={() => load(false)} disabled={loading}>Ältere Einträge laden</button>
 {/if}
 
-<p class="muted small">Das Protokoll kann niemand ändern oder löschen.</p>
-
 <style>
 	.log {
 		padding: 0;

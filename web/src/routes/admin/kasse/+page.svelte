@@ -77,7 +77,6 @@
 		</label>
 	</div>
 	<div><button class="primary" type="submit">Buchen</button></div>
-	<p class="muted small">Bezahlte Strafen und Beiträge werden automatisch gebucht.</p>
 </form>
 {/if}
 
