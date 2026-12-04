@@ -78,8 +78,8 @@ onRecordDeleteRequest((e) => {
   e.next();
 }, "members");
 
-/** GET /api/team-duty/invite/{key} – team name + names to pick from when registering. */
-routerAdd("GET", "/api/team-duty/invite/{key}", (e) => {
+/** GET /api/lockerkeeper/invite/{key} – team name + names to pick from when registering. */
+routerAdd("GET", "/api/lockerkeeper/invite/{key}", (e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
   const team = acc.teamByInvite(e.app, e.request.pathValue("key"));
   const linked = {};
@@ -94,13 +94,13 @@ routerAdd("GET", "/api/team-duty/invite/{key}", (e) => {
 });
 
 /**
- * POST /api/team-duty/register
+ * POST /api/lockerkeeper/register
  * Body: { invite, email, name, member? }
  * Creates a PENDING player account in the invite's team. The person can't log in until a
  * coach approves it. The response is the same whether the e-mail is new or already known
  * (no account enumeration).
  */
-routerAdd("POST", "/api/team-duty/register", (e) => {
+routerAdd("POST", "/api/lockerkeeper/register", (e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
   const body = e.requestInfo().body || {};
   const team = acc.teamByInvite(e.app, String(body.invite || ""));
@@ -154,10 +154,10 @@ routerAdd("POST", "/api/team-duty/register", (e) => {
   return e.json(200, { ok: true });
 });
 
-/** GET /api/team-duty/invite-key – the team's invite key (coach only). */
+/** GET /api/lockerkeeper/invite-key – the team's invite key (coach only). */
 routerAdd(
   "GET",
-  "/api/team-duty/invite-key",
+  "/api/lockerkeeper/invite-key",
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
     const team = acc.requireCoachTeam(e);
@@ -166,10 +166,10 @@ routerAdd(
   $apis.requireAuth("users"),
 );
 
-/** POST /api/team-duty/invite-key/renew – new invite link; the old one stops working (coach only). */
+/** POST /api/lockerkeeper/invite-key/renew – new invite link; the old one stops working (coach only). */
 routerAdd(
   "POST",
-  "/api/team-duty/invite-key/renew",
+  "/api/lockerkeeper/invite-key/renew",
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
     const team = acc.requireCoachTeam(e);

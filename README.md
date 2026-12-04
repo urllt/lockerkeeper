@@ -1,4 +1,6 @@
-# 🤾 team-duty
+# 🤾 lockerkeeper – Kabinenwart
+
+*lockerkeeper* is the technical name; the German app shows **Kabinenwart**.
 
 Who has washed the jerseys? A small duty checklist for a handball team, designed to grow
 into more team features later (attendance, fines, team cash …).
@@ -32,7 +34,7 @@ into more team features later (attendance, fines, team cash …).
   list or month calendar. Everybody answers 👍 / ❓ / 👎 – a reason is required for ❓ and 👎 and
   only visible to the person, Trainer and Betreuer (not when the coach answers for somebody else).
   After the deadline only the coach can change answers (enforced by the server,
-  `POST /api/team-duty/attendance`). Only the coach creates, changes and deletes events; the end
+  `POST /api/lockerkeeper/attendance`). Only the coach creates, changes and deletes events; the end
   must be after the begin. Every event has one place / address line (shown as a map link; in the
   calendar export as location plus a clickable map link). Answers are shown as a table with a coloured heading row per answer.
 - **Default answer** per event: *everybody in* (opt-out) or *everybody out* (opt-in) – members
@@ -182,16 +184,16 @@ migrations by hand like `1764460000_init_schema.js`.
 ## Deployment on a Synology NAS
 
 1. **Container Manager** (Package Center) must be installed. Works on Intel/AMD and ARM64 models.
-2. Copy the repository to the NAS, e.g. `/volume1/docker/team-duty`
+2. Copy the repository to the NAS, e.g. `/volume1/docker/lockerkeeper`
    (git clone via SSH, or download the ZIP from GitHub and upload it with File Station).
    The empty folder `pb_data/` (database) comes with the repository – Synology doesn't create
    bind-mount folders itself ("Bind mount failed: … pb_data does not exist").
-3. Container Manager → **Project** → *Create* → path `/volume1/docker/team-duty` →
+3. Container Manager → **Project** → *Create* → path `/volume1/docker/lockerkeeper` →
    use the existing `docker-compose.yml` → build & start.
-   (Or via SSH: `cd /volume1/docker/team-duty && sudo docker compose up -d --build`.)
+   (Or via SSH: `cd /volume1/docker/lockerkeeper && sudo docker compose up -d --build`.)
 4. Create the superuser:
    ```bash
-   sudo docker exec -it team-duty /pb/pocketbase superuser upsert you@example.com 'strong-password' --dir=/pb/pb_data
+   sudo docker exec -it lockerkeeper /pb/pocketbase superuser upsert you@example.com 'strong-password' --dir=/pb/pb_data
    ```
 5. Open `http://<nas-ip>:8090/_/` → collection **users** → *New record*: e-mail, password, name,
    `team` = your team, *verified* on. This first login automatically appears in the member list
@@ -206,7 +208,7 @@ No open router ports, works with changing IPs and DS-Lite/CGNAT, free HTTPS.
 1. Put your domain on Cloudflare (free plan).
 2. Cloudflare dashboard → *Zero Trust* → *Networks* → *Tunnels* → create a tunnel (cloudflared).
    Copy the token.
-3. *Public hostname*: e.g. `dienste.your-domain.de` → service `http://team-duty:8090`.
+3. *Public hostname*: e.g. `dienste.your-domain.de` → service `http://lockerkeeper:8090`.
 4. On the NAS: `cp .env.example .env`, paste the token, then start with the tunnel profile:
    ```bash
    sudo docker compose --profile tunnel up -d --build
@@ -250,7 +252,7 @@ and `backend/pb_hooks/accounts.pb.js`; `npm run test:e2e` checks them):
 - Rate limits on login, code requests and registration. Behind Cloudflare the real visitor IP
   (`CF-Connecting-IP`) is used. If you expose the app **without** Cloudflare, remove that header
   in the dashboard (*Settings → Application → Trusted proxy*), otherwise visitors could fake it.
-- The invite key is a hidden field – only the coach can read it via `/api/team-duty/invite-key`.
+- The invite key is a hidden field – only the coach can read it via `/api/lockerkeeper/invite-key`.
 
 ### Sending e-mails for free
 
@@ -262,7 +264,7 @@ The login codes need an e-mail account the app can send from (SMTP). Two free op
 2. Google account → search for **App passwords** → create one named "Team-App" → copy the
    16-character password.
 3. PocketBase dashboard `/_/` → *Settings* → *Mail settings*:
-   - Sender name: `Team-Dienste`, sender address: the Gmail address
+   - Sender name: `Kabinenwart`, sender address: the Gmail address
    - *Use SMTP mail server*: on · Host `smtp.gmail.com` · Port `587` · TLS: off (STARTTLS is used)
    - Username: the Gmail address · Password: the app password
 4. *Send test email* to yourself.

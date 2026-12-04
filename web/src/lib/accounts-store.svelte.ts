@@ -16,7 +16,7 @@ export async function loadAccounts() {
 	try {
 		const [list, invite] = await Promise.all([
 			pb.collection('users').getFullList<StaffUser>({ sort: 'name,email' }),
-			pb.send<{ key: string }>('/api/team-duty/invite-key', {})
+			pb.send<{ key: string }>('/api/lockerkeeper/invite-key', {})
 		]);
 		Object.assign(accounts, { list, inviteKey: invite.key, error: '', loaded: true });
 	} catch (e) {
@@ -45,5 +45,5 @@ export const deleteAccount = (a: StaffUser) => run(() => pb.collection('users').
 
 export const renewInvite = () =>
 	run(async () => {
-		accounts.inviteKey = (await pb.send<{ key: string }>('/api/team-duty/invite-key/renew', { method: 'POST' })).key;
+		accounts.inviteKey = (await pb.send<{ key: string }>('/api/lockerkeeper/invite-key/renew', { method: 'POST' })).key;
 	});

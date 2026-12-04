@@ -33,7 +33,7 @@
 
 <header class="topbar">
 	<div class="inner">
-		<a class="brand" href={resolve('/')}><img src={ball} alt="" width="26" height="26" /> Team-Dienste</a>
+		<a class="brand" href={resolve('/')}><img src={ball} alt="" width="26" height="26" /> Kabinenwart</a>
 
 		<div class="right">
 		<button

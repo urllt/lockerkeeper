@@ -6,13 +6,13 @@
  */
 
 /**
- * POST /api/team-duty/attendance
+ * POST /api/lockerkeeper/attendance
  * Body: { event, member?, status: "yes"|"maybe"|"no", reason? }
  * member defaults to the own linked member. Coaches may answer for anybody, also after the deadline.
  */
 routerAdd(
   "POST",
-  "/api/team-duty/attendance",
+  "/api/lockerkeeper/attendance",
   (e) => {
     const { checkAnswer, STATUS_LABEL } = require(`${__hooks}/lib/attendance.js`);
     const acc = require(`${__hooks}/lib/accounts.js`);
@@ -101,13 +101,13 @@ routerAdd(
 );
 
 /**
- * POST /api/team-duty/events/bulk
+ * POST /api/lockerkeeper/events/bulk
  * Body: { create?: Event[], update?: {id, ...fields}[], delete?: string[], label?: string }
  * Creates / changes / deletes several events at once (series) – coach only.
  */
 routerAdd(
   "POST",
-  "/api/team-duty/events/bulk",
+  "/api/lockerkeeper/events/bulk",
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
     const auth = e.auth;

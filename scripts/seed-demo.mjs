@@ -154,7 +154,7 @@ for (let i = 0; i < 10; i++) {
     series: "demoseries01",
   });
 }
-await api("POST", "/api/team-duty/events/bulk", coach, { create: trainings, label: "Terminserie „Training“ angelegt" });
+await api("POST", "/api/lockerkeeper/events/bulk", coach, { create: trainings, label: "Terminserie „Training“ angelegt" });
 const firstTraining = (await api("GET", `/api/collections/events/records?sort=start&perPage=1&filter=${filter(`series="demoseries01"`)}`, coach)).items[0];
 const answers = [
   ["Alex", "yes", ""], ["Felix", "yes", ""], ["Henry", "yes", ""], ["Jonathan", "yes", "komme 10 Min. später"],
@@ -162,7 +162,7 @@ const answers = [
   ["Obi", "no", "Urlaub"], ["Marc", "yes", ""],
 ];
 for (const [name, status, reason] of answers) {
-  await api("POST", "/api/team-duty/attendance", coach, { event: firstTraining.id, member: memberIds[name], status, reason });
+  await api("POST", "/api/lockerkeeper/attendance", coach, { event: firstTraining.id, member: memberIds[name], status, reason });
 }
 
 // An injury entered by the coach: upcoming trainings in the period are answered "no" automatically.
@@ -232,7 +232,7 @@ await api("POST", "/api/collections/users/records", admin, {
 });
 const inviteKey = (await api("GET", `/api/collections/teams/records/${team.id}`, admin)).invite_key;
 await api("PATCH", `/api/collections/teams/records/${team.id}`, admin, { default_answer_training: "yes" });
-await api("POST", "/api/team-duty/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"] });
+await api("POST", "/api/lockerkeeper/register", null, { invite: inviteKey, email: "julius@example.com", name: "Julius", member: memberIds["Julius"] });
 
 console.log(`Seeded team "${team.name}" with ${sheet.length} members, ${checks} ticks, 8 games, a team fund and accounts.`);
 console.log(`Public link: ${BASE}/t/${team.public_key}`);

@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Initial schema for team-duty.
+ * Initial schema for lockerkeeper (Kabinenwart).
  *
  * Access model
  * ------------

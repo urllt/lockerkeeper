@@ -92,7 +92,7 @@
 		busy = true;
 		serverError = '';
 		try {
-			await pb.send('/api/team-duty/import/run', { method: 'POST' });
+			await pb.send('/api/lockerkeeper/import/run', { method: 'POST' });
 			onImported();
 		} catch (err) {
 			serverError = errorMessage(err);

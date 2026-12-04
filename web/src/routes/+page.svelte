@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
-	const LAST_KEY = 'team-duty:last-team';
+	const LAST_KEY = 'lockerkeeper:last-team';
 	let code = $state('');
 	const last = typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_KEY) : null;
 
@@ -13,7 +13,7 @@
 	}
 </script>
 
-<h1>🤾 Team-Dienste</h1>
+<h1>🤾 Kabinenwart</h1>
 <p class="muted">Deine Team Management App</p>
 
 {#if last}

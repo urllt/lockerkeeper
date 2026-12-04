@@ -7,7 +7,7 @@
  */
 
 const SOURCE = "handball.net";
-const USER_AGENT = "team-duty (Spielplan-Import)";
+const USER_AGENT = "lockerkeeper (Spielplan-Import)";
 
 // ---- Feed URL ------------------------------------------------------------------------------------
 
