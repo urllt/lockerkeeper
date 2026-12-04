@@ -38,10 +38,10 @@
 <header class="topbar">
 	<div class="inner">
 		<a class="brand" href={resolve('/')}>
-			<span class="crest" aria-hidden="true">{club.short}</span>
+			<img class="crest" src={club.crest} alt="" width="28" height="40" />
 			<span class="names">
 				<span class="app">Kabinenwart</span>
-				<span class="club">{club.name}<span class="dept"> · {club.department}</span></span>
+				<span class="club">{club.name}<span class="dept">{` · ${club.department}`}</span></span>
 			</span>
 		</a>
 
@@ -134,18 +134,9 @@
 	}
 	.crest {
 		flex: none;
-		width: 32px;
-		height: 32px;
-		border-radius: 50%;
-		background: var(--accent-fill);
-		color: #fff;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		font-family: var(--font-head);
-		font-weight: 700;
-		font-size: 0.9rem;
-		letter-spacing: 0.02em;
+		width: auto;
+		height: 40px;
+		display: block;
 	}
 	.names {
 		display: flex;
