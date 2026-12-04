@@ -83,8 +83,4 @@
 		</select>
 		<button type="submit">Hinzufügen</button>
 	</form>
-	<p class="muted small" style="margin: 0">
-		<strong>Reihum</strong>: alle kommen der Reihe nach dran, Runde für Runde. <strong>Merkliste</strong>: zeigt nur, wer
-		draufsteht – z. B. „Bier offen“: wer noch einen Kasten mitbringen muss.
-	</p>
 </div>

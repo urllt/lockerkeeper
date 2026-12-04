@@ -8,7 +8,7 @@
 	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
 	import { contributionPayments, contributionStatus, euro, isMonetary, openPerMember } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
-	import { columnStatus, currentRound, indexChecks, isList, listEntries, rowsOf } from '#lib/checklist.ts';
+	import { rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
@@ -57,19 +57,6 @@
 	}
 
 	const rows = $derived(data ? rowsOf(data.members) : []);
-	const index = $derived(indexChecks(data?.checks ?? []));
-
-	/** Per duty type: current round and who is still open – plain facts, no suggestion. */
-	const summary = $derived(
-		data
-			? data.dutyTypes.map((type) => {
-					if (isList(type)) return { type, round: 0, open: listEntries(type, data!.checks, data!.members).map((x) => x.member) };
-					const round = currentRound(type, rows, data!.checks, index);
-					return { type, round, ...columnStatus({ type, round, label: '' }, rows, index) };
-				})
-			: []
-	);
-
 	const now = Date.now();
 	const upcoming = $derived(data?.events.filter((e) => toDate(e.start).getTime() > now - 3 * 3600 * 1000) ?? []);
 	const past = $derived(data?.events.filter((e) => toDate(e.start).getTime() <= now - 3 * 3600 * 1000).reverse() ?? []);
@@ -98,20 +85,6 @@
 	const memberName = (id: string) => data?.members.find((m) => m.id === id)?.name ?? '?';
 
 	const calendarUrl = $derived(new URL(`/api/lockerkeeper/ical/${encodeURIComponent(key)}`, location.origin).toString());
-
-	const shareText = $derived(
-		data
-			? `${data.team.name} – Dienste\n` +
-					summary
-						.map((s) =>
-							s.round
-								? `${s.type.icon} ${s.type.name} (Runde ${s.round}): ${s.open.length ? 'noch offen: ' + s.open.map((m) => m.name).join(', ') : 'alle erledigt ✓'}`
-								: `${s.type.icon} ${s.type.name}: ${s.open.length ? s.open.map((m) => m.name).join(', ') : 'niemand offen ✓'}`
-						)
-						.join('\n') +
-					`\n\n${location.origin}/t/${key}`
-			: ''
-	);
 </script>
 
 <svelte:head>
@@ -179,14 +152,6 @@
 
 		<DutyMatrix {data} {me} />
 
-		<div class="stack" style="margin-top: 1rem">
-			<p class="muted small">Leeres Feld = macht bei diesem Dienst nicht mit. Abhaken können nur Trainer und Kassenwart.</p>
-			<div>
-				<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
-					Per WhatsApp teilen
-				</a>
-			</div>
-		</div>
 	{:else if tab === 'kasse' && fund.enabled}
 		<div class="row between" style="margin-bottom: .75rem">
 			<label class="row small">
@@ -231,7 +196,6 @@
 				</div>
 			{/if}
 			<ContributionMatrix members={data.members} {me} contributions={fund.contributions} transactions={fund.transactions} editable={false} onToggle={() => {}} onToggleExempt={() => {}} />
-			<p class="muted small" style="margin-top: .5rem">Leeres Feld = muss diesen Beitrag nicht zahlen.</p>
 		{/if}
 
 		<h2>Offene Strafen</h2>
@@ -254,7 +218,6 @@
 				<p style="margin: 0">Keine offenen Strafen. Alles bezahlt.</p>
 			{/if}
 		</div>
-		<p class="muted small">Bezahlt wird beim Kassenwart.</p>
 	{:else}
 		{#if upcoming.length}
 			{#each upcoming as e (e.id)}{@render eventCard(e)}{/each}

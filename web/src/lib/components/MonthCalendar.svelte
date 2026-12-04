@@ -116,7 +116,12 @@
 		text-overflow: ellipsis;
 	}
 	.chip.kind-game {
-		background: var(--ok-soft);
+		background: var(--game-soft);
+		box-shadow: inset 3px 0 0 var(--game);
+	}
+	.chip.kind-training {
+		background: var(--training-soft);
+		box-shadow: inset 3px 0 0 var(--training);
 	}
 	.chip.sel {
 		outline: 2px solid var(--accent);
