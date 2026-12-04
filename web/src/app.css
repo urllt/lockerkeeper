@@ -14,10 +14,10 @@
 	--me: #fff1c9;
 	/* Event kinds (side stripe of the event cards, calendar chips) – neutral colours, so they
 	   are not mistaken for yes (green) / no (red) answers. */
-	--game: #2f6fd6;
-	--game-soft: #e5eefc;
-	--training: #8b93a1;
-	--training-soft: #eceef2;
+	--game: #86a8dc;
+	--game-soft: #edf2fa;
+	--training: #c4c8cf;
+	--training-soft: #f0f1f3;
 	--radius: 8px;
 	--radius-small: 6px;
 	--font-head: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
@@ -42,10 +42,10 @@
 		--ok-soft: #15301f;
 		--danger: #ff8a7a;
 		--me: #3d3418;
-		--game: #5b9cff;
-		--game-soft: #1b2a44;
-		--training: #7d8594;
-		--training-soft: #26292f;
+		--game: #5f7fae;
+		--game-soft: #1f2632;
+		--training: #464b54;
+		--training-soft: #26282d;
 	}
 }
 :root[data-theme='dark'] {
@@ -61,10 +61,10 @@
 	--ok-soft: #15301f;
 	--danger: #ff8a7a;
 	--me: #3d3418;
-	--game: #5b9cff;
-	--game-soft: #1b2a44;
-	--training: #7d8594;
-	--training-soft: #26292f;
+	--game: #5f7fae;
+	--game-soft: #1f2632;
+	--training: #464b54;
+	--training-soft: #26282d;
 }
 :root[data-theme='light'] {
 	color-scheme: light;
