@@ -52,14 +52,20 @@
 		act(() => pb.collection('duty_types').update(type.id, { rounds: roundCount(type, data.checks) + 1 }));
 	}
 
-	/** The newest round can be removed as long as nobody ticked it yet. */
-	function canRemoveRound(type: DutyType) {
-		const n = roundCount(type, data.checks);
-		return n > 1 && !data.checks.some((c) => c.duty_type === type.id && c.round === n);
-	}
+	/** The newest round can always be removed, as long as one round is left. */
+	const canRemoveRound = (type: DutyType) => roundCount(type, data.checks) > 1;
 
 	function removeRound(type: DutyType) {
-		act(() => pb.collection('duty_types').update(type.id, { rounds: roundCount(type, data.checks) - 1 }));
+		const n = roundCount(type, data.checks);
+		const ticks = data.checks.filter((c) => c.duty_type === type.id && c.round === n);
+		const question = ticks.length
+			? `Runde ${n} von „${type.name}“ entfernen? ${ticks.length === 1 ? 'Das Häkchen' : `Die ${ticks.length} Häkchen`} in dieser Runde ${ticks.length === 1 ? 'wird' : 'werden'} gelöscht.`
+			: `Runde ${n} von „${type.name}“ entfernen?`;
+		if (!confirm(question)) return;
+		act(async () => {
+			for (const c of ticks) await pb.collection('duty_checks').delete(c.id);
+			await pb.collection('duty_types').update(type.id, { rounds: n - 1 });
+		});
 	}
 </script>
 
@@ -82,7 +88,12 @@
 						+ Runde {t.icon || t.name}
 					</button>
 					{#if canRemoveRound(t)}
-						<button class="small" onclick={() => removeRound(t)} title={`Letzte (leere) Runde ${t.name} entfernen`}>−</button>
+						<button
+							class="small"
+							onclick={() => removeRound(t)}
+							title={`Letzte Runde ${t.name} entfernen`}
+							aria-label={`Letzte Runde ${t.name} entfernen`}>−</button
+						>
 					{/if}
 				</span>
 			{/each}
