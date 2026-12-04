@@ -5,6 +5,7 @@
 	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { errorMessage } from '#lib/pb.ts';
+	import { codeDigits } from '#lib/validation.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -53,6 +54,10 @@
 	};
 	const checkCode = (e: SubmitEvent) => {
 		e.preventDefault();
+		if (code.length !== 6) {
+			loginError = 'Der Code hat 6 Ziffern – bitte vollständig eingeben.';
+			return;
+		}
 		return run(async () => {
 			await loginWithCode(otpId, code);
 			code = '';
@@ -107,7 +112,12 @@
 				<form class="stack" onsubmit={checkCode}>
 					<label class="field">
 						Code
-						<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" bind:value={code} required />
+						<input
+							inputmode="numeric"
+							autocomplete="one-time-code"
+							bind:value={() => code, (v) => (code = codeDigits(v))}
+							required
+						/>
 					</label>
 					<button class="primary" type="submit" disabled={busy}>Anmelden</button>
 					<button type="button" class="small" onclick={() => switchMode('code')}>Andere E-Mail / neuen Code</button>
