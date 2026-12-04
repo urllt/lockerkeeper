@@ -315,6 +315,24 @@ try {
   check((await mk(plain.token, "duty_types", { team: teamA.id, name: "Nope", sort: 9 })).status >= 400, "players can't create duties");
   check((await api("PATCH", `/api/collections/duty_types/records/${type.id}`, { token: plain.token, body: { name: "X" } })).status === 404, "players can't rename duties");
   check((await mk(T, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income", description: "Kasse ok" })).status === 200, "the treasurer still manages the team fund");
+
+  // Confidential bookings: only accounts with the Kassenwart tick see them (not even coaches).
+  const gift = await mk(T, "transactions", { team: teamA.id, date: inDays(0), amount: -80, category: "expense", description: "Weihnachtsgeschenk Trainer", private: true });
+  check(gift.status === 200 && gift.json.private === true, "the treasurer can book confidentially");
+  const seesGift = async (token) => (await api("GET", `/api/collections/transactions/records?perPage=200&filter=${encodeURIComponent('private = true')}`, { token })).json?.items?.length ?? 0;
+  check((await seesGift(T)) === 1, "the treasurer sees the confidential booking");
+  check((await seesGift(A)) === 0 && (await seesGift(P)) === 0, "coach and players don't see it");
+  check((await api("GET", `/api/collections/transactions/records/${gift.json.id}`, { token: A })).status === 404, "the coach can't open it directly");
+  check((await api("DELETE", `/api/collections/transactions/records/${gift.json.id}`, { token: A })).status === 404, "the coach can't cancel it");
+  check((await mk(A, "transactions", { team: teamA.id, date: inDays(0), amount: -5, category: "expense", description: "x", private: true })).status >= 400, "only treasurers can book confidentially");
+  const privPen = await mk(T, "transactions", { team: teamA.id, date: inDays(0), amount: 2, category: "penalty", member: ms[1].id, private: true });
+  check(privPen.status === 400 && /Nur Einnahmen und Ausgaben/.test(privPen.json?.message ?? ""), "fines and contributions can't be confidential");
+  const giftLog = async (token) => (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('summary ~ "Weihnachtsgeschenk"')}`, { token })).json?.items ?? [];
+  check((await giftLog(T)).length === 1 && (await giftLog(T))[0].summary.startsWith("Vertrauliche Buchung"), "the treasurer sees it in the change log");
+  check((await giftLog(A)).length === 0, "the coach doesn't see it in the change log");
+  const shown = await api("PATCH", `/api/collections/transactions/records/${gift.json.id}`, { token: T, body: { private: false } });
+  check(shown.status === 200 && (await api("GET", `/api/collections/transactions/records/${gift.json.id}`, { token: P })).status === 200, "after Christmas the treasurer can make it visible to everybody");
+  await api("DELETE", `/api/collections/transactions/records/${gift.json.id}`, { token: T });
   const accLog = (await api("GET", `/api/collections/audit_log/records?perPage=200&filter=${encodeURIComponent('collection = "users"')}`, { token: A })).json;
   check(accLog.items.some((x) => x.summary.startsWith("Kontoanfrage: Carl")) && accLog.items.some((x) => x.summary === "Konto freigegeben: Carl"),
     "registration and approval appear in the change log");
