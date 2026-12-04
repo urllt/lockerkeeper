@@ -42,6 +42,8 @@ const FIELD_LABEL = {
   member: "Mitglied",
   duty_type: "Dienst",
   done_at: "Erledigt am",
+  per_minutes: "Pro angefangene Minuten",
+  minutes: "Minuten zu spät",
   amount: "Betrag",
   date: "Datum",
   category: "Art",

@@ -192,6 +192,12 @@ try {
   check(txLog.items.some((x) => x.summary.startsWith("Buchung hinzugefügt: −35,50 € Neue Bälle")), "expenses appear in the change log");
 
   // Non-monetary fines -------------------------------------------------------------------
+  const lateType = await mk(A, "penalty_types", { team: teamA.id, name: "Zu spät (pro 5 Min.)", amount: 5, kind: "money", per_minutes: 5 });
+  check(lateType.status === 200 && lateType.json.per_minutes === 5, "a fine can be per started 5 minutes");
+  const latePen = await mk(A, "penalties", { team: teamA.id, member: ms[1].id, penalty_type: lateType.json.id, title: "Zu spät (7 Min.)", amount: 10, minutes: 7, date: inDays(0) });
+  check(latePen.status === 200 && latePen.json.minutes === 7 && latePen.json.amount === 10, "a fine stores the minutes late it was calculated from");
+  check((await mk(A, "penalties", { team: teamA.id, member: ms[1].id, title: "x", amount: 1, minutes: 2.5, date: inDays(0) })).status === 400, "minutes late are whole minutes");
+  await api("DELETE", `/api/collections/penalties/records/${latePen.json.id}`, { token: A });
   const cake = await mk(A, "penalty_types", { team: teamA.id, name: "Kuchen mitbringen", amount: 0, kind: "other", description: "Selbstgebacken, für alle" });
   check(cake.status === 200 && cake.json.kind === "other" && cake.json.description === "Selbstgebacken, für alle", "catalogue can hold non-monetary fines with a description");
   const cakePen = await mk(A, "penalties", { team: teamA.id, member: ms[1].id, penalty_type: cake.json.id, title: "Kuchen mitbringen", amount: 0, date: inDays(0) });

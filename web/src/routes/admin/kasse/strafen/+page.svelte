@@ -5,7 +5,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { euro, isMonetary, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
+	import { euro, fineRateLabel, isMonetary, lateFine, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
 	import type { Penalty } from '#lib/types.ts';
@@ -33,27 +33,42 @@
 	});
 
 	// ---- Give a fine (from the catalogue) -----------------------------------------------
-	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '' });
+	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '', minutes: '', rate: '' });
 	let form = $state(emptyForm());
 	const selectedType = $derived(treasury.penaltyTypes.find((t) => t.id === form.type));
+	const byMinutes = $derived(!!selectedType?.per_minutes && selectedType.kind !== 'other');
+	const parseAmount = (v: string) => Math.abs(Number(String(v).replace(',', '.'))) || 0;
+	const amountText = (n: number) => String(n).replace('.', ',');
+	/** Choosing a fine by minutes fills in the catalogue's amount per block (can be changed, e.g. double on match day). */
+	function chooseType(id: string) {
+		form.type = id;
+		const t = treasury.penaltyTypes.find((x) => x.id === id);
+		form.rate = t?.per_minutes ? amountText(t.amount) : '';
+	}
+	const late = $derived(
+		byMinutes ? lateFine(Math.round(Number(form.minutes) || 0), selectedType!.per_minutes!, parseAmount(form.rate)) : null
+	);
 	const descriptionOf = (p: Penalty) => treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? '';
 
 	async function give(e: SubmitEvent) {
 		e.preventDefault();
 		const t = selectedType;
 		if (!t) return;
+		const minutes = late ? Math.round(Number(form.minutes) || 0) : 0;
+		if (late && !late.amount) return;
 		const ok = await treasuryAct(() =>
 			pb.collection('penalties').create({
 				team: data.team.id,
 				member: form.member,
 				penalty_type: t.id,
-				title: t.name,
-				amount: t.kind === 'other' ? 0 : t.amount,
+				title: late ? `${t.name} (${minutes} Min.)` : t.name,
+				amount: t.kind === 'other' ? 0 : late ? late.amount : t.amount,
+				minutes,
 				date: dateInputToPb(form.date),
 				note: form.note.trim()
 			})
 		);
-		if (ok) form = { ...emptyForm(), date: form.date, type: form.type };
+		if (ok) form = { ...emptyForm(), date: form.date, type: form.type, rate: form.rate };
 	}
 
 	function settle(p: Penalty) {
@@ -106,20 +121,43 @@
 			</label>
 			<label class="field" style="grid-column: span 2">
 				Strafe
-				<select bind:value={form.type} required>
+				<select value={form.type} onchange={(e) => chooseType(e.currentTarget.value)} required>
 					<option value="" disabled>– aus dem Katalog wählen –</option>
 					{#each treasury.penaltyTypes as t (t.id)}
-						<option value={t.id}>{t.name} – {t.kind === 'other' ? penaltyKindLabel.other : euro(t.amount)}</option>
+						<option value={t.id}>{t.name} – {t.kind === 'other' ? penaltyKindLabel.other : fineRateLabel(t)}</option>
 					{/each}
 				</select>
 			</label>
 			{#if selectedType?.description}
 				<p class="notice small" style="grid-column: 1 / -1; margin: 0">{selectedType.description}</p>
 			{/if}
+			{#if byMinutes && selectedType}
+				<label class="field">
+					Minuten zu spät
+					<input type="number" min="1" max="1440" step="1" bind:value={form.minutes} placeholder="z. B. 7" required />
+				</label>
+				<label class="field">
+					€ pro angefangene {selectedType.per_minutes} Min.
+					<input inputmode="decimal" bind:value={form.rate} required />
+				</label>
+				<p class="late small" style="grid-column: 1 / -1; margin: 0">
+					{#if late && late.blocks}
+						{form.minutes} Min. = {late.blocks} angefangene {selectedType.per_minutes} Min. × {euro(parseAmount(form.rate))} =
+						<strong>{euro(late.amount)}</strong>
+						{#if parseAmount(form.rate) !== selectedType.amount}<span class="muted">(Katalog: {euro(selectedType.amount)})</span>{/if}
+					{:else}
+						<span class="muted">Minuten eintragen – der Betrag wird ausgerechnet.</span>
+					{/if}
+				</p>
+			{/if}
 			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
-			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} /></label>
+			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} placeholder={byMinutes ? 'z. B. Spieltag – doppelter Satz' : ''} /></label>
 		</div>
-		<div><button class="primary" type="submit">Strafe vergeben</button></div>
+		<div>
+			<button class="primary" type="submit" disabled={!!late && !late.amount}>
+				Strafe vergeben{late?.amount ? ` (${euro(late.amount)})` : ''}
+			</button>
+		</div>
 	{:else}
 		<p class="muted">
 			Der Strafenkatalog ist noch leer. Lege zuerst Strafen im Tab
@@ -196,6 +234,11 @@
 	}
 	.pre {
 		white-space: pre-line;
+	}
+	.late {
+		padding: 0.45rem 0.7rem;
+		border-radius: 8px;
+		background: var(--accent-soft);
 	}
 	td.what {
 		white-space: pre-line;
