@@ -13,6 +13,9 @@ test("tick and untick", () => {
   const check = { team: "x", member: "m1", duty_type: "t1", round: 2, done_at: "2026-11-30 10:00:00.000Z" };
   assert.equal(describe({ collection: "duty_checks", action: "create", after: check, nameOf }).summary, "Haken gesetzt: Alex – Trikots 2");
   assert.equal(describe({ collection: "duty_checks", action: "delete", before: check, nameOf }).summary, "Haken entfernt: Alex – Trikots 2");
+  const kindOf = () => "list";
+  assert.equal(describe({ collection: "duty_checks", action: "create", after: check, nameOf, kindOf }).summary, "Auf die Liste „Trikots“: Alex");
+  assert.equal(describe({ collection: "duty_checks", action: "delete", before: check, nameOf, kindOf }).summary, "Von der Liste „Trikots“ gestrichen: Alex");
 });
 
 test("member update lists only changed fields, with names instead of ids", () => {

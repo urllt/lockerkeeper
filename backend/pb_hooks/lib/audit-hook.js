@@ -65,7 +65,14 @@ function nameResolver(app) {
 function prepare(e, action, before, after) {
   const collection = e.record.collection().name;
   if (collection === "teams" && action === "delete") return null; // the team's log is deleted with it
-  const result = describe({ collection, action, before, after, nameOf: nameResolver(e.app) });
+  const kindOf = (typeId) => {
+    try {
+      return e.app.findRecordById("duty_types", typeId).getString("kind");
+    } catch (_) {
+      return "";
+    }
+  };
+  const result = describe({ collection, action, before, after, nameOf: nameResolver(e.app), kindOf });
   if (!result) return null;
   const values = after || before || {};
   const team = collection === "teams" ? e.record.id : values.team;
