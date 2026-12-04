@@ -86,5 +86,8 @@ test('euro formatting', () => {
 
 test('CSV export', () => {
 	const csv = transactionsCsv([tx('x', -12.3, { description: 'Bälle "Größe 2"' })], () => '');
-	assert.equal(csv.split('\r\n')[1], '2026-12-01;Ausgabe;"Bälle ""Größe 2""";"";-12,30;"Coach"');
+	assert.equal(csv.split('\r\n')[0], 'Datum;Art;Beschreibung;Mitglied;Betrag;Gebucht von;Vertraulich');
+	assert.equal(csv.split('\r\n')[1], '2026-12-01;Ausgabe;"Bälle ""Größe 2""";"";-12,30;"Coach";');
+	const gift = transactionsCsv([tx('y', -80, { description: 'Geschenk', private: true })], () => '');
+	assert.ok(gift.split('\r\n')[1].endsWith(';ja'));
 });
