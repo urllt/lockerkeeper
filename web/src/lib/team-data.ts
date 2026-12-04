@@ -1,5 +1,5 @@
 import { pb, withKey } from './pb';
-import type { Contribution, DutyCheck, DutyType, Member, Penalty, Team, TeamEvent, Transaction } from './types';
+import type { Contribution, DutyCheck, DutyType, EventTask, Member, Penalty, Team, TeamEvent, Transaction } from './types';
 
 export interface TeamData {
 	team: Team;
@@ -7,6 +7,8 @@ export interface TeamData {
 	dutyTypes: DutyType[];
 	events: TeamEvent[];
 	checks: DutyCheck[];
+	/** Tasks at events (Thekendienst …). */
+	tasks: EventTask[];
 }
 
 /**
@@ -21,14 +23,15 @@ export async function loadTeamData(opts: { key?: string; teamId?: string }): Pro
 	if (!team) return null;
 
 	const byTeam = pb.filter('team = {:team}', { team: team.id });
-	const [members, dutyTypes, events, checks] = await Promise.all([
+	const [members, dutyTypes, events, checks, tasks] = await Promise.all([
 		// Sorted here: the public link may not sort by the full name (it would reveal it).
 		pb.collection('members').getFullList<Member>({ ...o, filter: byTeam }).then((l) => l.sort((a, b) => a.name.localeCompare(b.name, 'de'))),
 		pb.collection('duty_types').getFullList<DutyType>({ ...o, filter: byTeam, sort: 'sort,name' }),
 		pb.collection('events').getFullList<TeamEvent>({ ...o, filter: byTeam, sort: 'start' }),
-		pb.collection('duty_checks').getFullList<DutyCheck>({ ...o, filter: byTeam })
+		pb.collection('duty_checks').getFullList<DutyCheck>({ ...o, filter: byTeam }),
+		pb.collection('event_tasks').getFullList<EventTask>({ ...o, filter: byTeam, sort: 'sort,created' })
 	]);
-	return { team, members, dutyTypes, events, checks };
+	return { team, members, dutyTypes, events, checks, tasks };
 }
 
 /** What the public team view shows of the team fund (only if the coach switched it on). */

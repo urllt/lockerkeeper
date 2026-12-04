@@ -1,7 +1,7 @@
 // Pure logic for events: series, deadlines, answers, month grid. Unit tested (events.test.ts).
-import { counts, rowsOf } from './checklist.ts';
+import { counts, groupOf, rowsOf } from './checklist.ts';
 import { MSG, type Problem } from './validation.ts';
-import type { Attendance, AttendanceStatus, DefaultAnswer, Member, TeamEvent } from './types.ts';
+import type { Attendance, AttendanceStatus, DefaultAnswer, EventTask, Member, TeamEvent } from './types.ts';
 
 /** PocketBase date string from a JS date. */
 export const toPb = (d: Date) => d.toISOString().replace('T', ' ');
@@ -218,3 +218,21 @@ export function monthGrid(year: number, month: number): (Date | null)[][] {
 
 export const newSeriesId = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+
+// ---- Tasks at events (Thekendienst …) ----------------------------------------------------------
+
+/** Tasks of one event, in the order they were added. */
+export const tasksOf = (eventId: string, tasks: EventTask[]) =>
+	tasks.filter((t) => t.event === eventId).sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.created.localeCompare(b.created));
+
+/** Task names used before, most used first – suggestions when adding a task. */
+export function taskNames(tasks: EventTask[]): string[] {
+	const count = new Map<string, number>();
+	for (const t of tasks) count.set(t.name.trim(), (count.get(t.name.trim()) ?? 0) + 1);
+	return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')).map(([name]) => name);
+}
+
+/** Who can be given a task: everybody except inactive members, players first. */
+export const assignable = (members: Member[]) => rowsOf(members).filter((m) => groupOf(m) !== 'inactive');
+
+export const TASK_NAME_MAX = 60;

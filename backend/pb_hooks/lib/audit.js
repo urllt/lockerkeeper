@@ -17,6 +17,7 @@ const NOUN = {
   penalty_types: "Strafenkatalog",
   contributions: "Beitrag",
   users: "Konto",
+  event_tasks: "Aufgabe",
 };
 
 const VERB = {
@@ -60,6 +61,7 @@ const FIELD_LABEL = {
   status: "Status",
   role: "Berechtigung",
   email: "E-Mail",
+  event: "Termin",
 };
 
 /** Relation fields → collection they point to (to show names instead of ids). */
@@ -71,6 +73,7 @@ const RELATION = {
   penalty_type: "penalty_types",
   contribution: "contributions",
   excluded_contributions: "contributions",
+  event: "events",
 };
 
 const IGNORED = {
@@ -157,6 +160,16 @@ function describe(input) {
       const what = `${nameOf("members", current.member)} – ${nameOf("duty_types", current.duty_type)} ${current.round}`;
       summary = { create: "Haken gesetzt", update: "Haken geändert", delete: "Haken entfernt" }[action] + ": " + what;
     }
+  } else if (collection === "event_tasks") {
+    const what = `${current.name} bei „${nameOf("events", current.event)}“`;
+    const was = before.member ? nameOf("members", before.member) : "";
+    const now = after.member ? nameOf("members", after.member) : "";
+    if (action === "create") summary = `Aufgabe hinzugefügt: ${what}${now ? " – " + now : ""}`;
+    else if (action === "delete") summary = `Aufgabe entfernt: ${what}${was ? " – " + was : ""}`;
+    else if (before.member !== after.member && !before.member) summary = `Aufgabe übernommen: ${what} – ${now}`;
+    else if (before.member !== after.member && !after.member) summary = `Aufgabe wieder offen: ${what} (war ${was})`;
+    else if (before.member !== after.member) summary = `Aufgabe neu vergeben: ${what} – ${now} (war ${was})`;
+    else summary = `Aufgabe geändert: ${what}`;
   } else if (collection === "transactions") {
     const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);

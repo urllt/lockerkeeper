@@ -59,6 +59,9 @@ into more team features later (attendance, fines, team cash …).
 - **Inactive players** automatically answer 👎 with the reason "Inaktiv" for every upcoming event
   (also new ones). When the coach removes the *Inaktiv* tick, all their upcoming answers are reset;
   past events stay as they are.
+- **Tasks at events** (e.g. *Thekendienst*, *Kasse*): the coach adds them to an event (several at
+  once, earlier names are suggested) and assigns anybody; players take an open task themselves or give
+  their own back until the event starts. Shown on the public team link and in the calendar feed.
 - **Absences & injuries** (Termine tab → *Abwesenheiten*): away / injured / sick / other, from–to
   (whole days) and an optional note. Each member enters their own, the coach for anybody; only the
   person and the coach can change or delete them; everybody in the team (logged in) sees them.

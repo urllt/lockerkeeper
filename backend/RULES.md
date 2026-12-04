@@ -61,6 +61,14 @@ CI fails if this file doesn't match the migrations.
 - **update**: `(ME && @request.auth.team = team && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"')) && (@request.body.team:isset = false || @request.body.team = @request.auth.team)`
 - **delete**: `(ME && @request.auth.team = team && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"'))`
 
+## event_tasks
+
+- **list**: `(ME && @request.auth.team = team) || (@request.headers.x_team_key != "" && team.public_key = @request.headers.x_team_key)`
+- **view**: `(ME && @request.auth.team = team) || (@request.headers.x_team_key != "" && team.public_key = @request.headers.x_team_key)`
+- **create**: `ME && @request.auth.member.roles ~ '"coach"' && @request.body.team = @request.auth.team && @request.body.event.team = @request.auth.team && (@request.body.member:isset = false || @request.body.member = "" || @request.body.member.team = @request.auth.team)`
+- **update**: `(ME && @request.auth.team = team) && @request.body.team:isset = false && @request.body.event:isset = false && (@request.body.member:isset = false || @request.body.member = "" || @request.body.member.team = @request.auth.team) && (@request.auth.member.roles ~ '"coach"' || (@request.auth.member != "" && event.start > @now && @request.body.name:isset = false && @request.body.sort:isset = false && @request.body.member:isset = true && ((member = "" && @request.body.member = @request.auth.member) || (member = @request.auth.member && @request.body.member = ""))))`
+- **delete**: `(ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"'`
+
 ## events
 
 - **list**: `(ME && @request.auth.team = team) || (@request.headers.x_team_key != "" && team.public_key = @request.headers.x_team_key)`

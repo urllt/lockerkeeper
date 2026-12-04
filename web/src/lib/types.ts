@@ -65,6 +65,16 @@ export interface TeamEvent extends BaseRecord {
 	import_gone?: boolean;
 }
 
+/** A task at an event, e.g. "Thekendienst" – the Trainer adds it, players can take open ones. */
+export interface EventTask extends BaseRecord {
+	team: string;
+	event: string;
+	name: string;
+	/** '' = still open */
+	member: string;
+	sort: number;
+}
+
 export type AttendanceStatus = 'yes' | 'maybe' | 'no';
 
 /** Answer of a member for an event – visible to the whole team. */

@@ -73,11 +73,13 @@
 		members: data.members,
 		attendance,
 		reasons,
+		tasks: data.tasks,
 		me: auth.user?.member ?? '',
 		isCoach: isCoach(),
 		canManage: isCoach(),
 		now,
 		onChanged: loadAnswers,
+		onTasksChanged: reload,
 		onEdit: (e: TeamEvent) => ((editing = e), (creating = false), scrollTo({ top: 0, behavior: 'smooth' })),
 		onDelete: remove
 	});

@@ -1,11 +1,11 @@
 // Run with: npm test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countdown, deadlineOf, followingUpdates, monthGrid, seriesDates, summarize, timesError, timesOf, timesOn } from './events.ts';
+import { assignable, countdown, deadlineOf, followingUpdates, monthGrid, seriesDates, summarize, taskNames, tasksOf, timesError, timesOf, timesOn } from './events.ts';
 
 const noDeadline = { deadlineMode: 'none' as const, deadlineHours: 24, deadlineWeekday: 3, deadlineTime: '20:00' };
 const hoursBefore = (h: number) => ({ ...noDeadline, deadlineMode: 'hours' as const, deadlineHours: h });
-import type { Attendance, Member, TeamEvent } from './types.ts';
+import type { Attendance, EventTask, Member, TeamEvent } from './types.ts';
 
 process.env.TZ = 'Europe/Berlin';
 const base = { created: '', updated: '', team: 't' };
@@ -104,4 +104,13 @@ test('month grid starts on Monday', () => {
 	assert.equal(weeks[0][0], null);
 	assert.equal(weeks[0][1]?.getDate(), 1);
 	assert.equal(weeks.flat().filter(Boolean).length, 31);
+});
+
+test('event tasks: order, suggestions, who can take them', () => {
+	const task = (id: string, event: string, name: string, sort = 0, created = id): EventTask => ({ ...base, id, created, event, name, member: '', sort });
+	const tasks = [task('c', 'e1', 'Kasse', 1), task('a', 'e1', 'Thekendienst'), task('b', 'e1', 'Thekendienst'), task('d', 'e2', 'Thekendienst ')];
+	assert.deepEqual(tasksOf('e1', tasks).map((t) => t.id), ['a', 'b', 'c']);
+	assert.deepEqual(taskNames(tasks), ['Thekendienst', 'Kasse']);
+	const m = (id: string, roles: Member['roles']): Member => ({ ...base, id, name: id, roles, excluded_duty_types: [], excluded_contributions: [] }) as Member;
+	assert.deepEqual(assignable([m('Zoe', ['player']), m('Ina', ['player', 'inactive']), m('Al', ['coach'])]).map((x) => x.id), ['Zoe', 'Al']);
 });

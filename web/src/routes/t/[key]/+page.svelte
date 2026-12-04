@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
 	import { formatDate, formatDateTime, kindLabel, toDate } from '#lib/format.ts';
-	import { localTime, mapsUrl } from '#lib/events.ts';
+	import { localTime, mapsUrl, tasksOf } from '#lib/events.ts';
 	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
 	import { contributionPayments, contributionStatus, euro, isMonetary, openPerMember } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
@@ -125,10 +125,17 @@
 			{[formatDateTime(e.start), kindLabel[e.kind]].filter(Boolean).join(' · ')}
 		</div>
 		<div class="small">
-			{#if e.meet}Treffen <strong>{localTime(e.meet)}</strong> · {/if}Beginn <strong>{localTime(e.start)}</strong>{#if e.end} · Ende <strong>{localTime(e.end)}</strong>{/if}
+			{#if e.meet}Treffen <strong>{localTime(e.meet)}</strong>{' · '}{/if}Beginn <strong>{localTime(e.start)}</strong>{#if e.end} · Ende <strong>{localTime(e.end)}</strong>{/if}
 		</div>
 		{#if e.location}<div class="small pin-line"><MapPin size={14} /> <a href={mapsUrl(e)} target="_blank" rel="noopener">{e.location}</a></div>{/if}
 		{#if e.notes}<div class="muted small" style="white-space: pre-line">{e.notes}</div>{/if}
+		{#if tasksOf(e.id, data?.tasks ?? []).length}
+			<ul class="tasks small">
+				{#each tasksOf(e.id, data?.tasks ?? []) as t (t.id)}
+					<li><strong>{t.name}</strong>: {#if t.member}<span class:me={t.member === me}>{memberName(t.member)}</span>{:else}<span class="muted">noch offen</span>{/if}</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 {/snippet}
 
@@ -268,6 +275,17 @@
 {/if}
 
 <style>
+	.tasks {
+		list-style: none;
+		margin: 0.4rem 0 0;
+		padding: 0.4rem 0 0;
+		border-top: 1px solid var(--line);
+	}
+	.tasks .me {
+		font-weight: 700;
+		background: var(--me);
+		border-radius: 4px;
+	}
 	.pin-line {
 		display: flex;
 		align-items: center;
