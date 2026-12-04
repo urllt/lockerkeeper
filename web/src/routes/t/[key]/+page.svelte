@@ -8,7 +8,7 @@
 	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
 	import { contributionPayments, contributionStatus, euro, isMonetary, openPerMember } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
-	import { columnStatus, currentRound, indexChecks, rowsOf } from '#lib/checklist.ts';
+	import { columnStatus, currentRound, indexChecks, isList, listEntries, rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
@@ -63,6 +63,7 @@
 	const summary = $derived(
 		data
 			? data.dutyTypes.map((type) => {
+					if (isList(type)) return { type, round: 0, open: listEntries(type, data!.checks, data!.members).map((x) => x.member) };
 					const round = currentRound(type, rows, data!.checks, index);
 					return { type, round, ...columnStatus({ type, round, label: '' }, rows, index) };
 				})
@@ -102,7 +103,11 @@
 		data
 			? `${data.team.name} – Dienste\n` +
 					summary
-						.map((s) => `${s.type.icon} ${s.type.name} (Runde ${s.round}): ${s.open.length ? 'noch offen: ' + s.open.map((m) => m.name).join(', ') : 'alle erledigt ✓'}`)
+						.map((s) =>
+							s.round
+								? `${s.type.icon} ${s.type.name} (Runde ${s.round}): ${s.open.length ? 'noch offen: ' + s.open.map((m) => m.name).join(', ') : 'alle erledigt ✓'}`
+								: `${s.type.icon} ${s.type.name}: ${s.open.length ? s.open.map((m) => m.name).join(', ') : 'niemand offen ✓'}`
+						)
 						.join('\n') +
 					`\n\n${location.origin}/t/${key}`
 			: ''

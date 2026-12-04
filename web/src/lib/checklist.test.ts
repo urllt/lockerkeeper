@@ -1,7 +1,7 @@
 // Run with: npm test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, roleLabels, rowsOf } from './checklist.ts';
+import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, listEntries, roleLabels, rowsOf } from './checklist.ts';
 import type { DutyCheck, DutyType, Member } from './types.ts';
 
 const base = { created: '', updated: '', team: 't' };
@@ -106,4 +106,23 @@ test('current round is the oldest round with open boxes', () => {
 	assert.equal(currentRound(types[0], rows, checks, index), 2); // Trikots 1 is complete
 	assert.equal(currentRound(types[1], rows, checks, index), 1); // Leibchen 1 still open
 	assert.ok(index.has(cellKey('alex', 'trikots', 2)));
+});
+
+test('Merkliste: no columns, only the people on it (oldest first)', () => {
+	const beer = { id: 'beer', name: 'Bier offen', icon: '', sort: 3, rounds: 1, kind: 'list' } as DutyType;
+	const shirts = { id: 'shirts', name: 'Trikots', icon: '', sort: 1, rounds: 2 } as DutyType;
+	assert.deepEqual(
+		columnsOf([beer, shirts], []).map((c) => c.label),
+		['Trikots 1', 'Trikots 2']
+	);
+	const ms = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Carl' }] as Member[];
+	const checks = [
+		{ id: '1', duty_type: 'beer', member: 'b', round: 1, done_at: '2026-11-20 10:00:00.000Z' },
+		{ id: '2', duty_type: 'beer', member: 'a', round: 1, done_at: '2026-10-01 10:00:00.000Z' },
+		{ id: '3', duty_type: 'shirts', member: 'c', round: 1, done_at: '2026-10-01 10:00:00.000Z' }
+	] as DutyCheck[];
+	assert.deepEqual(
+		listEntries(beer, checks, ms).map((x) => x.member.name),
+		['Anna', 'Ben']
+	);
 });

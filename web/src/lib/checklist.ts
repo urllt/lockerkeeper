@@ -82,8 +82,23 @@ export function roundCount(type: DutyType, checks: DutyCheck[]) {
  * All columns, grouped by duty type (in `sort` order), rounds ascending.
  * With `lastRounds`, only the newest N rounds of each type are returned.
  */
+/** A Merkliste ("Bier offen"): no rounds, no column – only the people on it. */
+export const isList = (type: DutyType) => type.kind === 'list';
+
+/** Duties done in turn (the columns of the checklist). */
+export const rotations = (dutyTypes: DutyType[]) => dutyTypes.filter((t) => !isList(t));
+
+/** Who is on a Merkliste, oldest entry first. Entries are duty_checks of the type. */
+export function listEntries(type: DutyType, checks: DutyCheck[], members: Member[]) {
+	const byId = new Map(members.map((m) => [m.id, m]));
+	return checks
+		.filter((c) => c.duty_type === type.id && byId.has(c.member))
+		.sort((a, b) => (a.done_at || a.created).localeCompare(b.done_at || b.created))
+		.map((check) => ({ check, member: byId.get(check.member)! }));
+}
+
 export function columnsOf(dutyTypes: DutyType[], checks: DutyCheck[], lastRounds?: number): Column[] {
-	const sorted = [...dutyTypes].sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, 'de'));
+	const sorted = rotations(dutyTypes).sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, 'de'));
 	const cols: Column[] = [];
 	for (const type of sorted) {
 		const n = roundCount(type, checks);

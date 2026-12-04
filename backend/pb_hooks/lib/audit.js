@@ -100,6 +100,7 @@ const ROLE = { player: "Spieler", inactive: "Inaktiv", coach: "Trainer", staff: 
  *   before?: Record<string, any> | null,   // field values before (update/delete)
  *   after?: Record<string, any> | null,    // field values after (create/update)
  *   nameOf: (collection: string, id: string) => string,
+ *   kindOf?: (dutyTypeId: string) => string,   // "list" for a Merkliste
  * }} input
  * @returns {{ summary: string, changes: { field: string, label: string, from: string, to: string }[] } | null}
  *          null when nothing relevant changed
@@ -147,8 +148,15 @@ function describe(input) {
 
   let summary;
   if (collection === "duty_checks") {
-    const what = `${nameOf("members", current.member)} – ${nameOf("duty_types", current.duty_type)} ${current.round}`;
-    summary = { create: "Haken gesetzt", update: "Haken geändert", delete: "Haken entfernt" }[action] + ": " + what;
+    const isList = input.kindOf && input.kindOf(current.duty_type) === "list";
+    if (isList) {
+      const list = `„${nameOf("duty_types", current.duty_type)}“`;
+      const who = nameOf("members", current.member);
+      summary = { create: `Auf die Liste ${list}: ${who}`, update: `Liste ${list} geändert: ${who}`, delete: `Von der Liste ${list} gestrichen: ${who}` }[action];
+    } else {
+      const what = `${nameOf("members", current.member)} – ${nameOf("duty_types", current.duty_type)} ${current.round}`;
+      summary = { create: "Haken gesetzt", update: "Haken geändert", delete: "Haken entfernt" }[action] + ": " + what;
+    }
   } else if (collection === "transactions") {
     const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);

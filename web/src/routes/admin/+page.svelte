@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { pb } from '#lib/pb.ts';
 	import { admin, act, quick } from '#lib/admin-store.svelte.ts';
-	import { cellKey, indexChecks, roundCount, type Column } from '#lib/checklist.ts';
+	import { cellKey, indexChecks, rotations, roundCount, type Column } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import DutyTypes from '#lib/components/DutyTypes.svelte';
@@ -48,6 +48,17 @@
 		if (updated) data.members = data.members.map((x) => (x.id === m.id ? updated : x));
 	}
 
+	// Merkliste ("Bier offen"): an entry is a duty_check in round 1, crossing off deletes it.
+	function listAdd(type: DutyType, memberId: string) {
+		act(() =>
+			pb.collection('duty_checks').create({ team: data.team.id, duty_type: type.id, member: memberId, round: 1, done_at: new Date().toISOString() })
+		);
+	}
+	function listRemove(type: DutyType, check: DutyCheck, member: Member) {
+		if (!confirm(`${member.name} von der Liste „${type.name}“ streichen (erledigt)?`)) return;
+		act(() => pb.collection('duty_checks').delete(check.id));
+	}
+
 	function addRound(type: DutyType) {
 		act(() => pb.collection('duty_types').update(type.id, { rounds: roundCount(type, data.checks) + 1 }));
 	}
@@ -72,8 +83,9 @@
 {#if !data.dutyTypes.length}
 	<p class="notice">Es sind noch keine Dienste angelegt{isStaff() ? ' – lege unten den ersten an.' : '.'}</p>
 {:else}
-	<NextUp {data} me={auth.user?.member ?? ''} />
+	<NextUp {data} me={auth.user?.member ?? ''} editable={isStaff()} onListAdd={listAdd} onListRemove={listRemove} />
 
+	{#if rotations(data.dutyTypes).length}
 	{#if isStaff()}
 	<div class="row between" style="margin-bottom: .75rem">
 		<div class="row">
@@ -82,7 +94,7 @@
 			</button>
 		</div>
 		<div class="row">
-			{#each data.dutyTypes as t (t.id)}
+			{#each rotations(data.dutyTypes) as t (t.id)}
 				<span class="row" style="gap: 0">
 					<button class="small" onclick={() => addRound(t)} title={`Neue Runde für ${t.name} beginnen`}>
 						+ Runde {t.icon || t.name}
@@ -109,6 +121,7 @@
 
 	{#if !isStaff()}
 		<p class="muted small" style="margin-top: .75rem">Abhaken können nur Trainer und Kassenwart.</p>
+	{/if}
 	{/if}
 {/if}
 

@@ -33,6 +33,8 @@ export interface DutyType extends BaseRecord {
 	sort: number;
 	/** Number of rounds (columns) in the checklist. */
 	rounds: number;
+	/** '' / 'rotation': everybody in turn. 'list': a Merkliste – only who is on it, e.g. "Bier offen". */
+	kind?: '' | 'rotation' | 'list';
 }
 
 export type EventKind = 'game' | 'training' | 'other';
