@@ -77,7 +77,7 @@
 </script>
 
 <svelte:head>
-	<title>{data ? `🤾 Kabinenwart – ${data.team.name}` : '🤾 Kabinenwart'}</title>
+	<title>{data ? `Kabinenwart – ${data.team.name}` : 'Kabinenwart'}</title>
 </svelte:head>
 
 {#snippet eventCard(e: TeamEvent)}
