@@ -82,7 +82,7 @@
 				</label>
 				<p class="muted small" style="grid-column: 1 / -1; margin: 0">
 					Beim Vergeben trägst du nur die Minuten ein, der Betrag wird ausgerechnet – z. B. 7 Min. zu spät = 2 angefangene
-					{form.perMinutes || '…'} Min. = 2 × {form.amount || '…'} €. Den Betrag pro Block kannst du beim Vergeben ändern (z. B. doppelt am Spieltag).
+					{form.perMinutes || '…'} Min. = 2 × {form.amount || '…'} €. Für Spieltage mit höherem Satz einfach einen eigenen Eintrag anlegen (z. B. „Zu spät zum Spiel“ mit 10 €).
 				</p>
 			{/if}
 		{/if}
