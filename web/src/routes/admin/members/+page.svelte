@@ -33,21 +33,39 @@
 
 	// ---- Members ----------------------------------------------------------------------------
 	let names = $state('');
+	const nameKey = (name: string) => name.trim().toLocaleLowerCase('de');
 	let newRoles = $state<MemberRole[]>(['player']);
 
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
 		// Several names at once: one per line or comma separated.
-		const list = names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
+		// Names that are already in the list are skipped – two identical names can't be told apart.
+		const taken = new Set(data.members.map((m) => nameKey(m.name)));
+		const list: string[] = [];
+		const skipped: string[] = [];
+		for (const name of names.split(/[\n,]/).map((n) => n.trim()).filter(Boolean)) {
+			if (taken.has(nameKey(name))) {
+				skipped.push(name);
+				continue;
+			}
+			taken.add(nameKey(name));
+			list.push(name);
+		}
 		const ok = await act(async () => {
 			for (const name of list) await pb.collection('members').create({ team: data.team.id, name, roles: newRoles });
 		});
+		if (skipped.length) showToast(`Schon in der Liste: ${skipped.join(', ')}`, 'info');
 		if (ok) names = '';
 	}
 
-	function rename(m: Member, name: string) {
-		name = name.trim();
-		if (name && name !== m.name) act(() => pb.collection('members').update(m.id, { name }));
+	function rename(m: Member, input: HTMLInputElement) {
+		const name = input.value.trim();
+		if (!name || name === m.name) return;
+		if (data.members.some((x) => x.id !== m.id && nameKey(x.name) === nameKey(name))) {
+			input.value = m.name;
+			return showToast(`${name} gibt es schon in der Liste.`);
+		}
+		act(() => pb.collection('members').update(m.id, { name }));
 	}
 
 	/** Roles: any combination per member – only the coach changes them. The linked login's
@@ -125,7 +143,7 @@
 							<td class="name">
 								{#if isCoach()}
 									<div class="row" style="flex-wrap: nowrap">
-										<input value={m.name} onchange={(e) => rename(m, e.currentTarget.value)} aria-label="Name" />
+										<input value={m.name} onchange={(e) => rename(m, e.currentTarget)} aria-label="Name" />
 										{#if a}{@render login(a)}{/if}
 									</div>
 								{:else}

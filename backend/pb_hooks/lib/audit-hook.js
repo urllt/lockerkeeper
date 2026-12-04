@@ -82,9 +82,12 @@ function prepare(e, action, before, after) {
 
 function save(e, prepared) {
   if (!prepared) return;
+  // Somebody deleting their own account: the login is already gone, so the entry can't point to
+  // it any more – the name stays in actor_name.
+  const selfDeleted = prepared.collection === "users" && prepared.action === "delete" && prepared.actor.id === prepared.recordId;
   logEntry(e.app, {
     team: prepared.team,
-    actor: prepared.actor.id,
+    actor: selfDeleted ? "" : prepared.actor.id,
     actor_name: prepared.actor.name,
     actor_role: prepared.actor.role,
     action: prepared.action,

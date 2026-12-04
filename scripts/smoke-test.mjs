@@ -523,6 +523,14 @@ try {
   check(awayReasons.length === inAbsence && awayReasons.every((r) => r.reason === "Urlaub: Mallorca"), "the reason for a holiday is \"Urlaub\"");
   await api("DELETE", `/api/collections/absences/records/${awayInactive.json.id}`, { token: A });
 
+  // An own "no" with a reason survives an absence that is entered and deleted again.
+  check((await answer(plain.token, { event: lateEv.id, status: "no", reason: "Arbeit" })).status === 200, "the player says no with a reason");
+  const lateAbs = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "sick", from: day(10), to: day(12) });
+  await api("DELETE", `/api/collections/absences/records/${lateAbs.json.id}`, { token: plain.token });
+  const lateAnswer = (await pmAnswers()).find((a) => a.event === lateEv.id);
+  const lateReason = (await api("GET", `/api/collections/attendance_reasons/records?filter=${encodeURIComponent(`member="${pm}" && event="${lateEv.id}"`)}`, { token: A })).json.items[0];
+  check(lateAbs.status === 200 && lateAnswer?.status === "no" && lateReason?.reason === "Arbeit", "…an absence entered and deleted again keeps that answer and reason");
+
   // "Everybody is in by default" per event and as team setting for new trainings.
   const dy = await mk(A, "events", { team: teamA.id, title: "Training Standard", kind: "training", start: inDays(15), default_answer: "yes" });
   check(dy.status === 200 && dy.json.default_answer === "yes", "events can have \"everybody is in by default\"");
@@ -587,6 +595,9 @@ try {
 
   const selfDelete = await api("DELETE", `/api/collections/users/records/${pending.id}`, { token: P });
   check(selfDelete.status === 204, "players can delete their own account");
+  const selfDeleteLog = (await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent(`record_id = "${pending.id}" && action = "delete"`)}`, { token: A })).json;
+  check(selfDeleteLog.items?.length === 1 && selfDeleteLog.items[0].summary.startsWith("Konto gelöscht") && selfDeleteLog.items[0].actor_name,
+    "deleting the own account is in the change log");
 
   // Calendar feed ---------------------------------------------------------------
   const ics = await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`);

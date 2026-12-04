@@ -4,7 +4,7 @@
 	import { showToast } from '#lib/toast.svelte.ts';
 	import { admin, quick } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { contributionKey, contributionPayments, contributionStatus, euro, parseEuro } from '#lib/treasury.ts';
+	import { AMOUNT_PROBLEM, contributionKey, contributionPayments, contributionStatus, euro, parseEuro } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
 	import { auth } from '#lib/auth.svelte.ts';
 	import type { Contribution, Member, Transaction } from '#lib/types.ts';
@@ -63,6 +63,7 @@
 	async function addContribution(e: SubmitEvent) {
 		e.preventDefault();
 		const amount = parseEuro(form.amount);
+		if (!amount) return showToast(AMOUNT_PROBLEM);
 		const ok = await treasuryAct(() =>
 			pb.collection('contributions').create({
 				team: data.team.id,

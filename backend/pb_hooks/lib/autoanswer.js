@@ -13,8 +13,17 @@ function upsert(app, collection, eventId, memberId, data) {
   app.save(rec);
 }
 
-/** "no" for one event, with the reason (only visible to the person, Trainer and Betreuer). */
+/** Answers that were set automatically (start of answered_by, see lib/absences.js and lib/inactive.js). */
+const AUTO = "automatisch";
+
+/**
+ * "no" for one event, with the reason (only visible to the person, Trainer and Betreuer).
+ * A "no" the person (or the coach) gave themselves is kept with its own reason – otherwise it
+ * would be lost when the absence is deleted again, because then the automatic answers are removed.
+ */
 function setNo(app, teamId, eventId, memberId, by, reason) {
+  const existing = app.findRecordsByFilter("attendance", "event = {:e} && member = {:m}", "", 1, 0, { e: eventId, m: memberId });
+  if (existing.length && existing[0].getString("status") === "no" && existing[0].getString("answered_by").indexOf(AUTO) !== 0) return;
   upsert(app, "attendance", eventId, memberId, { team: teamId, status: "no", answered_by: by });
   upsert(app, "attendance_reasons", eventId, memberId, { team: teamId, reason });
 }
