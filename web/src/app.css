@@ -211,7 +211,7 @@ details > summary { cursor: pointer; font-weight: 600; margin: 1.5rem 0 0.75rem;
 
 footer { margin-top: 3rem; text-align: center; }
 
-/* Segmented tabs (public page) */
+/* Segmented tabs (sub-tabs) */
 .segmented {
 	display: inline-flex;
 	max-width: 100%;
@@ -231,6 +231,18 @@ footer { margin-top: 3rem; text-align: center; }
 	color: var(--muted);
 }
 .segmented button.active {
+	background: var(--text);
+	color: var(--card);
+}
+/* Sub-tabs as links (#kasse/strafen …) */
+.segmented a {
+	white-space: nowrap;
+	padding: 0.45rem 1.1rem;
+	border-radius: 5px;
+	color: var(--muted);
+	text-decoration: none;
+}
+.segmented a.active {
 	background: var(--text);
 	color: var(--card);
 }
