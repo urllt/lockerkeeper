@@ -165,6 +165,8 @@ export interface Contribution extends BaseRecord {
 	name: string;
 	amount: number;
 	due: string;
+	/** Shown read-only in the public team view (who has paid). */
+	public?: boolean;
 }
 
 export type TransactionCategory = 'contribution' | 'penalty' | 'income' | 'expense';

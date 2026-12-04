@@ -183,6 +183,17 @@ try {
     const otherTeam = await api("GET", `/api/collections/${col}/records`, { token: B });
     check(pubTx.json.totalItems === 0 && otherTeam.json.items.every((x) => x.team === teamB.id), `${col}: not visible to the public or other teams`);
   }
+  // Public contributions (e.g. "Weihnachtsfeier"): who has paid, via the team link without login.
+  const pubFund = (k) => api("GET", `/api/lockerkeeper/public/${k}/contributions`);
+  check((await pubFund(teamA.public_key)).json?.contributions?.length === 0, "contributions are not public by default");
+  const party = await mk(A, "contributions", { team: teamA.id, name: "Weihnachtsfeier", amount: 25, public: true });
+  check(party.status === 200 && party.json.public === true, "a contribution can be made public");
+  await pay({ amount: 25, category: "contribution", member: ms[1].id, contribution: party.json.id, description: "Weihnachtsfeier" });
+  const fund = (await pubFund(teamA.public_key)).json;
+  check(fund.contributions.length === 1 && fund.contributions[0].name === "Weihnachtsfeier" && fund.contributions[0].amount === 25, "the team link shows only the public contribution");
+  check(fund.payments.length === 1 && fund.payments[0].member === ms[1].id && !("booked_by" in fund.payments[0]) && !("amount" in fund.payments[0]), "…and who has paid it – nothing else");
+  check((await pubFund("wrong-key")).status === 404 && (await pubFund(teamB.public_key)).json.contributions.length === 0, "wrong key or other team: nothing");
+  check((await api("GET", `/api/collections/contributions/records`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "the contribution records themselves stay private");
   check((await mk(undefined, "transactions", { team: teamA.id, date: inDays(0), amount: 100, category: "income" })).status >= 400, "public visitors can't book anything");
   check((await mk(B, "transactions", { team: teamB.id, date: inDays(0), amount: 5, category: "penalty", member: ms[0].id })).status >= 400, "coach B can't book for team A's member");
   const storno = await api("DELETE", `/api/collections/transactions/records/${payPen.json.id}`, { token: A });

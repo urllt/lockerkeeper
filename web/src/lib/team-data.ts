@@ -1,5 +1,5 @@
 import { pb, withKey } from './pb';
-import type { DutyCheck, DutyType, Member, Team, TeamEvent } from './types';
+import type { Contribution, DutyCheck, DutyType, Member, Team, TeamEvent, Transaction } from './types';
 
 export interface TeamData {
 	team: Team;
@@ -28,4 +28,33 @@ export async function loadTeamData(opts: { key?: string; teamId?: string }): Pro
 		pb.collection('duty_checks').getFullList<DutyCheck>({ ...o, filter: byTeam })
 	]);
 	return { team, members, dutyTypes, events, checks };
+}
+
+/**
+ * Public team view: the contributions the treasurer marked "public" and who has paid them.
+ * The payments come back as minimal transactions (member, contribution, date) so the
+ * contribution list can be shown with the same component as in the Kasse tab.
+ */
+export async function loadPublicContributions(key: string): Promise<{ contributions: Contribution[]; transactions: Transaction[] }> {
+	const res = await pb.send<{
+		contributions: { id: string; name: string; amount: number; due: string }[];
+		payments: { contribution: string; member: string; date: string }[];
+	}>(`/api/lockerkeeper/public/${encodeURIComponent(key)}/contributions`, {});
+	const base = { created: '', updated: '' };
+	return {
+		contributions: res.contributions.map((c) => ({ ...base, ...c, team: '', public: true })),
+		transactions: res.payments.map((p, i) => ({
+			...base,
+			id: `p${i}`,
+			team: '',
+			date: p.date,
+			amount: 0,
+			category: 'contribution',
+			description: '',
+			member: p.member,
+			penalty: '',
+			contribution: p.contribution,
+			booked_by: ''
+		}))
+	};
 }
