@@ -198,12 +198,14 @@ try {
   await api("DELETE", `/api/collections/penalties/records/${openFine.json.id}`, { token: A });
   check((await pubFund("wrong-key")).status === 404 && (await pubFund(teamB.public_key)).json.enabled === false, "wrong key or other team: nothing");
   check((await api("GET", `/api/collections/transactions/records`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "the bookings themselves stay private");
-  check(fund.ledger === null, "balance and bookings are not shown by default");
+  check(fund.ledger === null && fund.settled === null, "balance, bookings and paid fines are not shown by default");
+  check(Array.isArray(fund.penaltyTypes), "the team link shows the fines catalogue");
   // TEMPORARY: balance and all bookings on the team link (until everybody can log in).
   check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { public_ledger: true } })).status === 200, "the coach can also show balance and bookings (temporarily)");
   const ledger = (await pubFund(teamA.public_key)).json.ledger;
   check(Array.isArray(ledger) && ledger.length >= 2 && ledger.every((t) => Object.keys(t).sort().join() === "amount,category,date,description,id,member"),
     "…all bookings, but never who booked them");
+  check(Array.isArray((await pubFund(teamA.public_key)).json.settled), "…and the paid / done fines");
   await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { public_fund: false } });
   check((await pubFund(teamA.public_key)).json.enabled === false, "switching off the team fund on the link hides the bookings too");
   await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { public_ledger: false } });

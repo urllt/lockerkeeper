@@ -94,15 +94,4 @@
 	.negative {
 		color: var(--danger);
 	}
-	.segmented a {
-		white-space: nowrap;
-		padding: 0.45rem 1.1rem;
-		border-radius: 5px;
-		color: var(--muted);
-		text-decoration: none;
-	}
-	.segmented a.active {
-		background: var(--text);
-		color: var(--card);
-	}
 </style>

@@ -1,5 +1,5 @@
 import { pb, withKey } from './pb';
-import type { Contribution, DutyCheck, DutyType, EventTask, Member, Penalty, Team, TeamEvent, Transaction } from './types';
+import type { Contribution, DutyCheck, DutyType, EventTask, Member, Penalty, PenaltyType, Team, TeamEvent, Transaction } from './types';
 
 export interface TeamData {
 	team: Team;
@@ -42,8 +42,12 @@ export interface PublicFund {
 	transactions: Transaction[];
 	/** Open fines only. */
 	penalties: (Penalty & { description: string })[];
+	/** The fines catalogue. */
+	penaltyTypes: PenaltyType[];
 	/** TEMPORARY: balance and all bookings, if the coach switched it on – null otherwise. */
 	ledger: Transaction[] | null;
+	/** TEMPORARY (with the bookings): paid / done fines with the date – null otherwise. */
+	settled: (Penalty & { settled_at: string })[] | null;
 }
 
 /**
@@ -56,7 +60,9 @@ export async function loadPublicFund(key: string): Promise<PublicFund> {
 		contributions: { id: string; name: string; amount: number; due: string }[];
 		payments: { contribution: string; member: string; date: string }[];
 		penalties: { member: string; title: string; amount: number; date: string; description: string }[];
+		penaltyTypes?: { id: string; name: string; kind: PenaltyType['kind']; amount: number; per_minutes: number; description: string }[];
 		ledger?: { id: string; date: string; amount: number; category: Transaction['category']; description: string; member: string }[] | null;
+		settled?: { member: string; title: string; amount: number; date: string; settled_at: string }[] | null;
 	}>(`/api/lockerkeeper/public/${encodeURIComponent(key)}/fund`, {});
 	const base = { created: '', updated: '', team: '' };
 	return {
@@ -75,6 +81,10 @@ export async function loadPublicFund(key: string): Promise<PublicFund> {
 			booked_by: ''
 		})),
 		penalties: res.penalties.map((p, i) => ({ ...base, ...p, id: `p${i}`, penalty_type: '', note: '', done_at: '' })),
-		ledger: res.ledger ? res.ledger.map((t) => ({ ...base, ...t, penalty: '', contribution: '', booked_by: '' })) : null
+		penaltyTypes: (res.penaltyTypes ?? []).map((t) => ({ ...base, ...t })),
+		ledger: res.ledger ? res.ledger.map((t) => ({ ...base, ...t, penalty: '', contribution: '', booked_by: '' })) : null,
+		settled: res.settled
+			? res.settled.map((p, i) => ({ ...base, ...p, id: `s${i}`, penalty_type: '', note: '', done_at: p.settled_at }))
+			: null
 	};
 }
