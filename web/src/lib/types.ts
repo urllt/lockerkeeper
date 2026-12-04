@@ -9,6 +9,8 @@ export interface Team extends BaseRecord {
 	public_key: string;
 	/** Preset of the default answer for new trainings. */
 	default_answer_training?: DefaultAnswer;
+	/** Team link (no login) shows all open contributions and fines. */
+	public_fund?: boolean;
 }
 
 export interface Member extends BaseRecord {
@@ -165,8 +167,6 @@ export interface Contribution extends BaseRecord {
 	name: string;
 	amount: number;
 	due: string;
-	/** Shown read-only in the public team view (who has paid). */
-	public?: boolean;
 }
 
 export type TransactionCategory = 'contribution' | 'penalty' | 'income' | 'expense';

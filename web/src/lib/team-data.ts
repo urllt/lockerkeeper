@@ -1,5 +1,5 @@
 import { pb, withKey } from './pb';
-import type { Contribution, DutyCheck, DutyType, Member, Team, TeamEvent, Transaction } from './types';
+import type { Contribution, DutyCheck, DutyType, Member, Penalty, Team, TeamEvent, Transaction } from './types';
 
 export interface TeamData {
 	team: Team;
@@ -30,23 +30,34 @@ export async function loadTeamData(opts: { key?: string; teamId?: string }): Pro
 	return { team, members, dutyTypes, events, checks };
 }
 
+/** What the public team view shows of the team fund (only if the coach switched it on). */
+export interface PublicFund {
+	enabled: boolean;
+	contributions: Contribution[];
+	/** Contribution payments as minimal transactions (member, contribution, date). */
+	transactions: Transaction[];
+	/** Open fines only. */
+	penalties: (Penalty & { description: string })[];
+}
+
 /**
- * Public team view: the contributions the treasurer marked "public" and who has paid them.
- * The payments come back as minimal transactions (member, contribution, date) so the
- * contribution list can be shown with the same component as in the Kasse tab.
+ * Public team view: all contributions with who has paid them, and all open fines.
+ * Shaped like the records of the Kasse tab, so the same components and helpers work.
  */
-export async function loadPublicContributions(key: string): Promise<{ contributions: Contribution[]; transactions: Transaction[] }> {
+export async function loadPublicFund(key: string): Promise<PublicFund> {
 	const res = await pb.send<{
+		enabled: boolean;
 		contributions: { id: string; name: string; amount: number; due: string }[];
 		payments: { contribution: string; member: string; date: string }[];
-	}>(`/api/lockerkeeper/public/${encodeURIComponent(key)}/contributions`, {});
-	const base = { created: '', updated: '' };
+		penalties: { member: string; title: string; amount: number; date: string; description: string }[];
+	}>(`/api/lockerkeeper/public/${encodeURIComponent(key)}/fund`, {});
+	const base = { created: '', updated: '', team: '' };
 	return {
-		contributions: res.contributions.map((c) => ({ ...base, ...c, team: '', public: true })),
+		enabled: res.enabled,
+		contributions: res.contributions.map((c) => ({ ...base, ...c })),
 		transactions: res.payments.map((p, i) => ({
 			...base,
-			id: `p${i}`,
-			team: '',
+			id: `t${i}`,
 			date: p.date,
 			amount: 0,
 			category: 'contribution',
@@ -55,6 +66,7 @@ export async function loadPublicContributions(key: string): Promise<{ contributi
 			penalty: '',
 			contribution: p.contribution,
 			booked_by: ''
-		}))
+		})),
+		penalties: res.penalties.map((p, i) => ({ ...base, ...p, id: `p${i}`, penalty_type: '', note: '', done_at: '' }))
 	};
 }

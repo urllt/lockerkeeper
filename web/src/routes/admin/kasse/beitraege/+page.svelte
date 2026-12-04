@@ -20,8 +20,7 @@
 	let excludeMode = $state(false);
 	let pending = $state(new Set<string>());
 	let showForm = $state(false);
-	const emptyForm = () => ({ name: '', amount: '', due: '', public: false });
-	let form = $state(emptyForm());
+	let form = $state({ name: '', amount: '', due: '' });
 
 
 	async function toggle(m: Member, c: Contribution) {
@@ -69,19 +68,14 @@
 				team: data.team.id,
 				name: form.name.trim(),
 				amount,
-				due: form.due ? dateInputToPb(form.due) : '',
-				public: form.public
+				due: form.due ? dateInputToPb(form.due) : ''
 			})
 		);
 		if (ok) {
-			form = emptyForm();
+			form = { name: '', amount: '', due: '' };
 			showForm = false;
 		}
 	}
-
-	const setPublic = (c: Contribution, value: boolean) =>
-		treasuryAct(() => pb.collection('contributions').update(c.id, { public: value }));
-	const publicCount = $derived(treasury.contributions.filter((c) => c.public).length);
 
 	function removeContribution(c: Contribution) {
 		if (!confirm(`Beitrag „${c.name}“ löschen? Bereits gebuchte Zahlungen bleiben in den Buchungen erhalten.`)) return;
@@ -125,10 +119,6 @@
 			<label class="field">Betrag pro Person (€) <input inputmode="decimal" bind:value={form.amount} placeholder="20,00" required /></label>
 			<label class="field">Fällig bis (optional) <input type="date" bind:value={form.due} /></label>
 		</div>
-		<label class="check">
-			<input type="checkbox" bind:checked={form.public} />
-			<span>Öffentlich – alle sehen über den Team-Link ohne Login, wer schon bezahlt hat <span class="muted small">(z. B. für die Weihnachtsfeier)</span></span>
-		</label>
 		<div class="row">
 			<button class="primary" type="submit">Anlegen</button>
 			<button type="button" onclick={() => (showForm = false)}>Abbrechen</button>
@@ -151,10 +141,6 @@
 	<p class="muted small" style="margin-top: .75rem">
 		Kästchen anklicken = bezahlt; das bucht den Betrag automatisch in die Kasse. Nochmal klicken storniert die Buchung.
 		Leeres Feld = ausgeschlossen. Inaktive (blass) zählen nicht mit.
-		{#if publicCount}
-			<br />{publicCount === 1 ? '1 Beitrag ist' : `${publicCount} Beiträge sind`} öffentlich: alle sehen über den Team-Link
-			(Reiter „Beiträge“), wer bezahlt hat – ohne Login. Ändern unter „Beiträge verwalten“.
-		{/if}
 	</p>
 	{#if canManageTreasury()}
 	<details>
@@ -163,12 +149,7 @@
 			{#each treasury.contributions as c (c.id)}
 				<div class="row between">
 					<span>{c.name} – {euro(c.amount)}</span>
-					<span class="row" style="gap: .75rem">
-						<label class="check small" title="Über den Team-Link ohne Login sichtbar (wer bezahlt hat)">
-							<input type="checkbox" checked={!!c.public} onchange={(e) => setPublic(c, e.currentTarget.checked)} /> öffentlich
-						</label>
-						<button class="small danger" onclick={() => removeContribution(c)}>Löschen</button>
-					</span>
+					<button class="small danger" onclick={() => removeContribution(c)}>Löschen</button>
 				</div>
 			{/each}
 		</div>

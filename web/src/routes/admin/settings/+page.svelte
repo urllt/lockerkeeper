@@ -62,9 +62,23 @@
 <h2>Link für das Team</h2>
 <div class="card stack">
 	<p class="muted small">
-		Diesen Link in die WhatsApp-Gruppe schicken. Jeder mit dem Link sieht die Dienste – ohne Login.
+		Diesen Link in die WhatsApp-Gruppe schicken. Jeder mit dem Link sieht die Dienste und Termine – ohne Login.
 		Suchmaschinen finden die Seite nicht.
 	</p>
+	<label class="check">
+		<input
+			type="checkbox"
+			checked={!!data.team.public_fund}
+			onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { public_fund: e.currentTarget.checked }))}
+		/>
+		<span>
+			Offene Beiträge und Strafen zeigen
+			<span class="muted small">
+				– Reiter „Kasse“: wer noch was zahlen muss, die Beitragsliste und offene Strafen. Kassenstand und Buchungen bleiben
+				privat.
+			</span>
+		</span>
+	</label>
 	<div class="row">
 		<input class="grow" readonly value={shareUrl} onfocus={(e) => e.currentTarget.select()} aria-label="Team-Link" />
 		<button onclick={copy}>{copied ? 'Kopiert ✓' : 'Kopieren'}</button>
