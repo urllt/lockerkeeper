@@ -20,7 +20,7 @@ function buildCalendar(input) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//team-duty//DE",
+    "PRODID:-//lockerkeeper//DE",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:" + escapeText(`${input.team.name} – Termine`),
@@ -44,7 +44,7 @@ function buildCalendar(input) {
     if (map) description += "\n\nKarte: " + map;
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${ev.id}@team-duty`,
+      `UID:${ev.id}@lockerkeeper`,
       "DTSTAMP:" + formatUtc(now.getTime()),
       "DTSTART:" + formatUtc(start),
       "DTEND:" + formatUtc(end),
@@ -112,4 +112,41 @@ function utf8Length(ch) {
   return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
 }
 
-module.exports = { buildCalendar, toTime };
+/**
+ * Answers a calendar feed request (GET …/ical/{key}): the team's games and trainings of the
+ * last 30 days and everything in the future.
+ */
+function serveCalendar(e, app) {
+  const key = e.request.pathValue("key");
+  let team;
+  try {
+    team = app.findFirstRecordByData("teams", "public_key", key);
+  } catch (_) {
+    throw new NotFoundError("Unbekanntes Team.");
+  }
+
+  // Last 30 days and everything in the future.
+  const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().replace("T", " ");
+  const events = app
+    .findRecordsByFilter("events", "team = {:team} && start >= {:since}", "start", 0, 0, { team: team.id, since })
+    .map((ev) => ({
+      id: ev.id,
+      title: ev.getString("title"),
+      start: ev.getString("start"),
+      location: ev.getString("location"),
+      kind: ev.getString("kind"),
+      home: ev.getBool("home"),
+      meet: ev.getString("meet"),
+      end: ev.getString("end"),
+      deadline: ev.getString("deadline"),
+      notes: ev.getString("notes"),
+    }));
+
+  const calendar = buildCalendar({ team: { id: team.id, name: team.getString("name") }, events });
+
+  e.response.header().set("Content-Type", "text/calendar; charset=utf-8");
+  e.response.header().set("Content-Disposition", 'inline; filename="team-termine.ics"');
+  return e.string(200, calendar);
+}
+
+module.exports = { buildCalendar, toTime, serveCalendar };

@@ -70,7 +70,7 @@
 		if (reasonRequired && !reason.trim()) return showToast('Bitte gib einen Grund an.');
 		busy = true;
 		try {
-			await pb.send('/api/team-duty/attendance', {
+			await pb.send('/api/lockerkeeper/attendance', {
 				method: 'POST',
 				body: { event: event.id, member: target, status: answering, reason: reason.trim() }
 			});

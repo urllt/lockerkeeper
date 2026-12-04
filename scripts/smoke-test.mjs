@@ -202,26 +202,26 @@ try {
   check(cakeLog.items.some((x) => x.summary === "Strafe erledigt: Kuchen mitbringen – Ben"), "marking it done is logged");
 
   // Accounts: invite link, registration, approval ---------------------------------------------
-  const inviteRes = await api("GET", "/api/team-duty/invite-key", { token: A });
+  const inviteRes = await api("GET", "/api/lockerkeeper/invite-key", { token: A });
   const invite = inviteRes.json?.key;
   check(inviteRes.status === 200 && invite?.length >= 16, "coach gets the team invite link");
   const teamAsCoach = (await api("GET", `/api/collections/teams/records/${teamA.id}`, { token: A })).json;
   const teamPublic = (await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${teamA.public_key}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.items[0];
   check(!("invite_key" in teamAsCoach) && !("invite_key" in teamPublic), "the invite key never appears in normal API responses");
   const treasurer = await staff(teamA, ["treasurer"]);
-  check((await api("GET", "/api/team-duty/invite-key", { token: treasurer.token })).status === 403, "only coaches can see the invite link");
-  check((await api("GET", "/api/team-duty/invite-key")).status === 401, "the invite link needs a login");
+  check((await api("GET", "/api/lockerkeeper/invite-key", { token: treasurer.token })).status === 403, "only coaches can see the invite link");
+  check((await api("GET", "/api/lockerkeeper/invite-key")).status === 401, "the invite link needs a login");
 
-  const inviteInfo = await api("GET", `/api/team-duty/invite/${invite}`);
+  const inviteInfo = await api("GET", `/api/lockerkeeper/invite/${invite}`);
   check(inviteInfo.json?.team === "Smoke A" && inviteInfo.json.members.some((m) => m.name === "Carl"), "invite page shows team name and names to pick");
 
-  const register = (body) => api("POST", "/api/team-duty/register", { body: { invite, ...body } });
+  const register = (body) => api("POST", "/api/lockerkeeper/register", { body: { invite, ...body } });
   const newEmail = `player-${rand()}@example.com`;
   check((await register({ email: newEmail, name: "Carl", member: ms[2].id })).status === 200, "a player registers with the team link");
   check((await register({ email: `x-${rand()}@example.com`, name: "Fake Carl", member: ms[2].id })).status === 400, "nobody else can claim an already linked name");
   check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
   check((await register({ email: "not-an-email", name: "Bad Mail" })).status === 400, "registration needs a valid e-mail address");
-  check((await api("POST", "/api/team-duty/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" } })).status === 404, "a wrong invite link is rejected");
+  check((await api("POST", "/api/lockerkeeper/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" } })).status === 404, "a wrong invite link is rejected");
   check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "registrations are rate limited");
 
   const pendingList = (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${newEmail}"`)}`, { token: A })).json;
@@ -266,7 +266,7 @@ try {
   const ownName = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { name: "Carl M." } });
   check(ownName.status === 200 && ownName.json.name === "Carl M.", "players can edit their own name");
   check((await api("GET", "/api/collections/users/records", { token: P })).json.totalItems === 1, "players only see their own account");
-  check((await api("GET", "/api/team-duty/invite-key", { token: P })).status === 403, "players can't see the invite link");
+  check((await api("GET", "/api/lockerkeeper/invite-key", { token: P })).status === 403, "players can't see the invite link");
 
   // Coach limits.
   check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move accounts to another team");
@@ -289,7 +289,7 @@ try {
   const ownRow = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { roles: [...benRoles, "staff"] } });
   check(ownRow.status === 200, "a coach can change other roles in their own row");
   const relink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[0].id } });
-  check(relink.status === 200 && (await api("GET", "/api/team-duty/invite-key", { token: A })).status === 200, "a coach can move their link to another name and stays coach");
+  check(relink.status === 200 && (await api("GET", "/api/lockerkeeper/invite-key", { token: A })).status === 200, "a coach can move their link to another name and stays coach");
   const selfDemote = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: ["staff"] } });
   check(selfDemote.status === 400, "a coach can't remove their own Trainer role");
   check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: "" } })).status === 400, "a coach can't unlink themselves (would lose the coach rights)");
@@ -320,7 +320,7 @@ try {
     "registration and approval appear in the change log");
 
   // Events: answers, deadline, hidden reasons, series ------------------------------------------
-  const answer = (token, body) => api("POST", "/api/team-duty/attendance", { token, body });
+  const answer = (token, body) => api("POST", "/api/lockerkeeper/attendance", { token, body });
   const open = (await mk(A, "events", { team: teamA.id, title: "Training", kind: "training", start: inDays(2), deadline: inDays(1) })).json;
   check((await answer(P, { event: open.id, status: "yes" })).status === 200, "a player answers yes (reason optional)");
   check((await answer(P, { event: open.id, status: "maybe" })).status === 400, "maybe needs a reason");
@@ -338,7 +338,7 @@ try {
   check((await answer(P, { event: late.id, status: "yes" })).status === 400, "after the deadline players can't answer any more");
   check((await answer(A, { event: late.id, member: ms[2].id, status: "no", reason: "laut Trainer verletzt" })).status === 200, "…but the coach can, for anybody");
   check((await answer(B, { event: late.id, member: ms[2].id, status: "yes" })).status === 404, "coach B can't answer for team A");
-  const bulk = (token, body) => api("POST", "/api/team-duty/events/bulk", { token, body });
+  const bulk = (token, body) => api("POST", "/api/lockerkeeper/events/bulk", { token, body });
   const series = [1, 8, 15].map((d) => ({ title: "Serie", kind: "training", start: inDays(d), series: "smokeseries" }));
   check((await bulk(P, { create: series })).status === 403, "players can't create event series");
   check((await bulk(A, { create: series })).status === 200, "the coach creates a series in one go");
@@ -347,7 +347,7 @@ try {
   check((await bulk(B, { delete: created.items.map((x) => x.id) })).status === 404, "coach B can't delete team A's events");
   check((await bulk(A, { update: created.items.slice(1).map((x) => ({ id: x.id, title: "Serie neu" })) })).status === 200, "the coach changes the following events of a series");
   check((await bulk(A, { delete: created.items.map((x) => x.id) })).status === 200, "the coach deletes a series");
-  const ics2 = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text;
+  const ics2 = (await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`)).text;
   check(/BEGIN:VEVENT/.test(ics2) && !/Krank/.test(ics2), "calendar feed has the events, but never reasons");
 
   // Fixes: coach-only events, times, coach answers without reason, inactive members, public names
@@ -359,7 +359,7 @@ try {
   check((await bulk(A, { create: [{ title: "Falsch", kind: "training", start: "2027-03-01 19:00:00.000Z", end: "2027-03-01 19:00:00.000Z" }] })).status === 400, "…also for series");
   const withAddress = await mk(A, "events", { team: teamA.id, title: "Mit Adresse", kind: "game", start: inDays(5), location: "Halle Süd, Hauptstraße 1, 12345 Musterstadt" });
   check(withAddress.status === 200 && withAddress.json.location === "Halle Süd, Hauptstraße 1, 12345 Musterstadt", "events have one place / address line");
-  const feed = (await api("GET", `/api/team-duty/ical/${teamA.public_key}`)).text.replace(/\r\n /g, "");
+  const feed = (await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`)).text.replace(/\r\n /g, "");
   check(feed.includes("LOCATION:Halle Süd\\, Hauptstraße 1\\, 12345 Musterstadt"), "the place / address is in the calendar feed");
   check(feed.includes("URL:https://www.google.com/maps/search/?api=1&query=Halle%20S%C3%BCd%2C%20Hauptstra%C3%9Fe%201%2C%2012345%20Musterstadt"), "…with a map link");
   check((await answer(A, { event: open.id, member: ms[1].id, status: "no" })).status === 200, "the coach answers no for somebody else without a reason");
@@ -437,7 +437,7 @@ try {
   check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: T, body: { default_answer_training: "yes" } })).status === 404, "…the treasurer can't");
 
   // Game schedule import: settings only for the coach (the import itself needs handball.net, not run here).
-  check((await api("POST", "/api/team-duty/import/run", { token: A })).status === 400, "import without settings: clear error");
+  check((await api("POST", "/api/lockerkeeper/import/run", { token: A })).status === 400, "import without settings: clear error");
   const badImport = await mk(A, "game_imports", { team: teamA.id, url: "https://example.com/team/1" });
   check(badImport.status === 400 && /handball\.net/.test(badImport.text), "only links to handball.net teams are accepted");
   const goodImport = await mk(A, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/12345", deadline_mode: "weekday", deadline_weekday: 3, deadline_time: "20:00", home_meet_minutes: 60 });
@@ -445,17 +445,17 @@ try {
   check((await mk(A, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/999" })).status === 400, "one import per team");
   check((await api("GET", `/api/collections/game_imports/records`, { token: T })).json.totalItems === 0, "others can't see the import settings");
   check((await mk(T, "game_imports", { team: teamA.id, url: "https://www.handball.net/team/1" })).status >= 400, "…or create them");
-  check((await api("POST", "/api/team-duty/import/run", { token: T })).status === 403, "…or start the import");
+  check((await api("POST", "/api/lockerkeeper/import/run", { token: T })).status === 403, "…or start the import");
   check((await api("DELETE", `/api/collections/game_imports/records/${goodImport.json.id}`, { token: A })).status === 204, "the coach ends the import");
 
-  const renewed = await api("POST", "/api/team-duty/invite-key/renew", { token: A });
-  check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/team-duty/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
+  const renewed = await api("POST", "/api/lockerkeeper/invite-key/renew", { token: A });
+  check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/lockerkeeper/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
 
   // E-mail code login (only against a throw-away dev instance: it changes the mail settings).
   if (process.env.SMOKE_OTP === "1") {
     const { codes, close } = await startSmtpSink(2525);
     await api("PATCH", "/api/settings", { token: admin, body: {
-      meta: { senderName: "Team-Dienste", senderAddress: "noreply@example.com" },
+      meta: { senderName: "Kabinenwart", senderAddress: "noreply@example.com" },
       smtp: { enabled: true, host: "127.0.0.1", port: 2525, username: "", password: "", tls: false },
     } });
     const req = await api("POST", "/api/collections/users/request-otp", { body: { email: newEmail } });
@@ -477,11 +477,11 @@ try {
   check(selfDelete.status === 204, "players can delete their own account");
 
   // Calendar feed ---------------------------------------------------------------
-  const ics = await api("GET", `/api/team-duty/ical/${teamA.public_key}`);
+  const ics = await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`);
   check(ics.status === 200 && ics.headers.get("content-type").startsWith("text/calendar"), "calendar feed is served");
   check((ics.text.match(/BEGIN:VEVENT/g) || []).length >= 3, "calendar contains the team's events");
-  check((await api("GET", "/api/team-duty/ical/doesnotexist")).status === 404, "unknown key gives 404");
-  check((await api("POST", "/api/team-duty/rotation", { token: A, body: {} })).status === 404, "old rotation endpoint is gone");
+  check((await api("GET", "/api/lockerkeeper/ical/doesnotexist")).status === 404, "unknown key gives 404");
+  check((await api("POST", "/api/lockerkeeper/rotation", { token: A, body: {} })).status === 404, "old rotation endpoint is gone");
 } finally {
   for (const id of createdUsers) await api("DELETE", `/api/collections/users/records/${id}`, { token: admin });
   for (const t of [teamA, teamB]) if (t?.id) await api("DELETE", `/api/collections/teams/records/${t.id}`, { token: admin });

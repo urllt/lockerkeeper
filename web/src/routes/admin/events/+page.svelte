@@ -60,7 +60,7 @@
 		if (!confirm(ids.length > 1 ? `${ids.length} Termine löschen? Alle Antworten dazu werden mitgelöscht.` : `„${ev.title}“ löschen?`)) return;
 		try {
 			if (ids.length === 1) await pb.collection('events').delete(ev.id);
-			else await pb.send('/api/team-duty/events/bulk', { method: 'POST', body: { delete: ids, label: `Terminserie „${ev.title}“ gelöscht` } });
+			else await pb.send('/api/lockerkeeper/events/bulk', { method: 'POST', body: { delete: ids, label: `Terminserie „${ev.title}“ gelöscht` } });
 		} catch (e) {
 			showToast(errorMessage(e));
 		}
@@ -68,7 +68,7 @@
 		refresh();
 	}
 
-	const calendarUrl = $derived(new URL(`/api/team-duty/ical/${encodeURIComponent(data.team.public_key)}`, location.origin).toString());
+	const calendarUrl = $derived(new URL(`/api/lockerkeeper/ical/${encodeURIComponent(data.team.public_key)}`, location.origin).toString());
 	const cardProps = $derived({
 		members: data.members,
 		attendance,

@@ -1,7 +1,7 @@
 // Light / dark mode. "auto" follows the device setting. The choice is stored in the
 // browser's localStorage (stays on this device, is never sent to the server).
 export type Theme = 'auto' | 'light' | 'dark';
-const KEY = 'team-duty:theme';
+const KEY = 'lockerkeeper:theme';
 
 function read(): Theme {
 	try {

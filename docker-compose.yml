@@ -4,8 +4,8 @@
 services:
   app:
     build: .
-    image: team-duty:latest
-    container_name: team-duty
+    image: lockerkeeper:latest
+    container_name: lockerkeeper
     restart: unless-stopped
     ports:
       - "8090:8090" # http://<nas-ip>:8090 in your home network
@@ -19,7 +19,7 @@ services:
 
   tunnel:
     image: cloudflare/cloudflared:latest
-    container_name: team-duty-tunnel
+    container_name: lockerkeeper-tunnel
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:

@@ -3,10 +3,10 @@
 /**
  * Game schedule import from handball.net (logic in lib/gameimport.js).
  * - every 6 hours for all teams with an import
- * - POST /api/team-duty/import/run: right now, for the coach's team
+ * - POST /api/lockerkeeper/import/run: right now, for the coach's team
  */
 
-cronAdd("team-duty-game-import", "17 */6 * * *", () => {
+cronAdd("lockerkeeper-game-import", "17 */6 * * *", () => {
   const gi = require(`${__hooks}/lib/gameimport.js`);
   for (const rec of $app.findAllRecords("game_imports")) {
     try {
@@ -19,7 +19,7 @@ cronAdd("team-duty-game-import", "17 */6 * * *", () => {
 
 routerAdd(
   "POST",
-  "/api/team-duty/import/run",
+  "/api/lockerkeeper/import/run",
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
     const gi = require(`${__hooks}/lib/gameimport.js`);

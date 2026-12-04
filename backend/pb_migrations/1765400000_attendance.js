@@ -10,7 +10,7 @@
  * attendance_reasons:  the reason text – visible only to the person, Trainer and Betreuer
  *
  * Both attendance collections are written only by the server route
- * POST /api/team-duty/attendance (checks deadline, permissions and the mandatory reason).
+ * POST /api/lockerkeeper/attendance (checks deadline, permissions and the mandatory reason).
  */
 migrate(
   (app) => {

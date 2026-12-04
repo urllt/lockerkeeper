@@ -19,7 +19,7 @@
 	$effect(() => {
 		const k = key;
 		loading = true;
-		pb.send<{ team: string; members: { id: string; name: string }[] }>(`/api/team-duty/invite/${encodeURIComponent(k)}`, {})
+		pb.send<{ team: string; members: { id: string; name: string }[] }>(`/api/lockerkeeper/invite/${encodeURIComponent(k)}`, {})
 			.then((res) => {
 				team = res.team;
 				names = res.members;
@@ -39,7 +39,7 @@
 		busy = true;
 		error = '';
 		try {
-			await pb.send('/api/team-duty/register', {
+			await pb.send('/api/lockerkeeper/register', {
 				method: 'POST',
 				body: { invite: key, member: form.member, name: form.name.trim(), email: form.email.trim() }
 			});

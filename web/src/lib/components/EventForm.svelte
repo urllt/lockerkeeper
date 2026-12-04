@@ -111,7 +111,7 @@
 		try {
 			if (event && event.series && form.scope === 'following') {
 				const update = followingUpdates(events, event, fields, times);
-				await pb.send('/api/team-duty/events/bulk', {
+				await pb.send('/api/lockerkeeper/events/bulk', {
 					method: 'POST',
 					body: { update, label: `Terminserie „${fields.title}“ ab ${form.date} geändert` }
 				});
@@ -128,7 +128,7 @@
 			} else {
 				const series = newSeriesId();
 				const create = seriesDates(form.date, form.repeat, form.until).map((d) => ({ ...fields, ...timesOn(d, times), series }));
-				await pb.send('/api/team-duty/events/bulk', {
+				await pb.send('/api/lockerkeeper/events/bulk', {
 					method: 'POST',
 					body: { create, label: `Terminserie „${fields.title}“ angelegt` }
 				});

@@ -27,8 +27,8 @@
 			.then((d) => {
 				data = d;
 				if (d) {
-					localStorage.setItem('team-duty:last-team', k);
-					me = localStorage.getItem(`team-duty:me:${k}`) ?? '';
+					localStorage.setItem('lockerkeeper:last-team', k);
+					me = localStorage.getItem(`lockerkeeper:me:${k}`) ?? '';
 				}
 			})
 			.catch((e) => (error = errorMessage(e)))
@@ -42,8 +42,8 @@
 
 	function setMe(id: string) {
 		me = id;
-		if (id) localStorage.setItem(`team-duty:me:${key}`, id);
-		else localStorage.removeItem(`team-duty:me:${key}`);
+		if (id) localStorage.setItem(`lockerkeeper:me:${key}`, id);
+		else localStorage.removeItem(`lockerkeeper:me:${key}`);
 	}
 
 	const rows = $derived(data ? rowsOf(data.members) : []);
@@ -63,7 +63,7 @@
 	const upcoming = $derived(data?.events.filter((e) => toDate(e.start).getTime() > now - 3 * 3600 * 1000) ?? []);
 	const past = $derived(data?.events.filter((e) => toDate(e.start).getTime() <= now - 3 * 3600 * 1000).reverse() ?? []);
 
-	const calendarUrl = $derived(new URL(`/api/team-duty/ical/${encodeURIComponent(key)}`, location.origin).toString());
+	const calendarUrl = $derived(new URL(`/api/lockerkeeper/ical/${encodeURIComponent(key)}`, location.origin).toString());
 
 	const shareText = $derived(
 		data
@@ -77,7 +77,7 @@
 </script>
 
 <svelte:head>
-	<title>{data ? `${data.team.name} – Dienste` : 'Team-Dienste'}</title>
+	<title>{data ? `🤾 Kabinenwart – ${data.team.name}` : '🤾 Kabinenwart'}</title>
 </svelte:head>
 
 {#snippet eventCard(e: TeamEvent)}

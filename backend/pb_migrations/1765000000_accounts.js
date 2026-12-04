@@ -142,12 +142,12 @@ migrate(
 
     // ---- Protection against password guessing / spam -------------------------------------------
     const settings = app.settings();
-    settings.meta.appName = "Team-Dienste";
+    settings.meta.appName = "Kabinenwart";
     settings.rateLimits.enabled = true;
     settings.rateLimits.rules = [
       { label: "*:auth", audience: "", duration: 10, maxRequests: 5 },
       { label: "POST /api/collections/users/request-otp", audience: "", duration: 60, maxRequests: 3 },
-      { label: "POST /api/team-duty/register", audience: "", duration: 60, maxRequests: 5 },
+      { label: "POST /api/lockerkeeper/register", audience: "", duration: 60, maxRequests: 5 },
       { label: "*:create", audience: "", duration: 5, maxRequests: 30 },
       { label: "/api/", audience: "", duration: 10, maxRequests: 300 },
     ];
