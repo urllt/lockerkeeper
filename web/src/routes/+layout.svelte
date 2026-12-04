@@ -10,7 +10,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>🤾 Kabinenwart</title>
+	<title>Kabinenwart</title>
 </svelte:head>
 
 <TopBar />
