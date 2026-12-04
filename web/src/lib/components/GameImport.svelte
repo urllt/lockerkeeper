@@ -1,15 +1,13 @@
 <script lang="ts">
 	// Game schedule import from handball.net and the rules for all imported games (coach only).
 	import { pb, errorMessage } from '../pb';
-	import { DEFAULT_ANSWERS } from '../format';
+	import { DEFAULT_ANSWERS, WEEKDAYS } from '../format';
 	import { isHandballNetTeam, MSG } from '../validation';
 	import { showToast } from '../toast.svelte';
 	import FormError from './FormError.svelte';
 	import type { DefaultAnswer, GameImport } from '../types';
 
 	let { teamId, onImported }: { teamId: string; onImported: () => void } = $props();
-
-	const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 	let saved = $state<GameImport | null>(null);
 	let loaded = $state(false);

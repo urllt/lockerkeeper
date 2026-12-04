@@ -1,12 +1,14 @@
 <script lang="ts">
 	// Create or edit an event: times (meeting, begin, optional end), deadline, repeat.
 	import { pb, errorMessage } from '../pb';
-	import { kindLabel, todayInput } from '../format';
+	import { kindLabel, todayInput, WEEKDAYS } from '../format';
 	import {
 		followingUpdates,
 		newSeriesId,
 		seriesDates,
 		timesOf,
+		DEADLINE_HOURS,
+		type DeadlineMode,
 		timesProblem,
 		timesOn,
 		type EventTimes,
@@ -32,10 +34,17 @@
 		onDone: () => void;
 	} = $props();
 
-	const DEADLINES = [0, 1, 2, 3, 6, 12, 24, 48, 72];
-
 	const initial = () => {
-		const t: EventTimes = event ? timesOf(event) : { date: todayInput(), meet: '19:45', start: '20:00', end: '21:30', deadlineHours: 24 };
+		const t: EventTimes = event ? timesOf(event) : {
+					date: todayInput(),
+					meet: '19:45',
+					start: '20:00',
+					end: '21:30',
+					deadlineMode: 'hours' as DeadlineMode,
+					deadlineHours: 24,
+					deadlineWeekday: 3,
+					deadlineTime: '20:00'
+				};
 		return {
 			title: event?.title ?? 'Training',
 			kind: (event?.kind ?? 'training') as EventKind,
@@ -51,8 +60,9 @@
 	let form = $state(initial());
 	let busy = $state(false);
 
-	const deadlineOptions = $derived(
-		DEADLINES.includes(form.deadlineHours) ? DEADLINES : [...DEADLINES, form.deadlineHours].sort((a, b) => a - b)
+	// Only round numbers; an old odd value (e.g. more than a week ahead) stays selectable.
+	const hourOptions = $derived(
+		DEADLINE_HOURS.includes(form.deadlineHours) ? DEADLINE_HOURS : [...DEADLINE_HOURS, form.deadlineHours].sort((a, b) => a - b)
 	);
 	/** Changing the begin moves meeting time and end along (same gaps). */
 	const minutes = (t: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : NaN);
@@ -82,6 +92,7 @@
 	const problem = $derived.by(() => {
 		const times = timesProblem(form);
 		if (times) return times;
+		if (form.deadlineMode === 'weekday' && !form.deadlineTime) return { field: 'deadline', message: MSG.DEADLINE_TIME };
 		if (!event && form.repeat !== 'none') {
 			if (!form.until) return { field: 'until', message: MSG.UNTIL_MISSING };
 			if (form.until < form.date) return { field: 'until', message: MSG.UNTIL_BEFORE_DATE };
@@ -107,7 +118,16 @@
 			notes: form.notes.trim(),
 			default_answer: form.default_answer
 		};
-		const times: EventTimes = { date: form.date, meet: form.meet, start: form.start, end: form.end, deadlineHours: form.deadlineHours };
+		const times: EventTimes = {
+			date: form.date,
+			meet: form.meet,
+			start: form.start,
+			end: form.end,
+			deadlineMode: form.deadlineMode,
+			deadlineHours: form.deadlineHours,
+			deadlineWeekday: form.deadlineWeekday,
+			deadlineTime: form.deadlineTime
+		};
 		try {
 			if (event && event.series && form.scope === 'following') {
 				const update = followingUpdates(events, event, fields, times);
@@ -119,7 +139,10 @@
 				// Only what really changed – imported games keep following the schedule in all other fields.
 				const next: Record<string, unknown> = { ...fields, ...timesOn(form.date, times) };
 				const before = timesOf(event);
-				if (before.date === form.date && before.start === form.start && before.deadlineHours === form.deadlineHours) delete next.deadline;
+				const same = (['date', 'start', 'deadlineMode', 'deadlineHours', 'deadlineWeekday', 'deadlineTime'] as const).every(
+					(k) => before[k] === form[k]
+				);
+				if (same) delete next.deadline;
 				const current = event as unknown as Record<string, unknown>;
 				for (const k of Object.keys(next)) if (String(next[k] ?? '').slice(0, 19) === String(current[k] ?? '').slice(0, 19)) delete next[k];
 				if (Object.keys(next).length) await pb.collection('events').update(event.id, next);
@@ -158,12 +181,33 @@
 		<label class="field">Ende (optional) <input type="time" bind:value={form.end} aria-invalid={shown?.field === 'end'} /></label>
 		<label class="field">
 			Antwortfrist
-			<select bind:value={form.deadlineHours}>
-				{#each deadlineOptions as h (h)}
-					<option value={h}>{h === 0 ? 'keine (bis Beginn)' : `${h} Std. vor Beginn`}</option>
-				{/each}
+			<select bind:value={form.deadlineMode}>
+				<option value="none">keine (bis Beginn)</option>
+				<option value="hours">Stunden vorher</option>
+				<option value="weekday">fester Wochentag</option>
 			</select>
 		</label>
+		{#if form.deadlineMode === 'hours'}
+			<label class="field">
+				Stunden vorher
+				<select bind:value={form.deadlineHours}>
+					{#each hourOptions as h (h)}<option value={h}>{h} Std. vor Beginn</option>{/each}
+				</select>
+			</label>
+		{:else if form.deadlineMode === 'weekday'}
+			<label class="field">
+				Wochentag
+				<select bind:value={form.deadlineWeekday}>
+					{#each WEEKDAYS as d, i (d)}<option value={i + 1}>{d}</option>{/each}
+				</select>
+			</label>
+			<label class="field">
+				Uhrzeit <input type="time" bind:value={form.deadlineTime} aria-invalid={shown?.field === 'deadline'} />
+			</label>
+			<p class="muted small" style="grid-column: 1 / -1; margin: 0">
+				Abstimmen bis zum letzten {WEEKDAYS[form.deadlineWeekday - 1]} vor dem Termin, {form.deadlineTime || '…'} Uhr{form.repeat !== 'none' || form.scope === 'following' ? ' – für jeden Termin der Serie' : ''}.
+			</p>
+		{/if}
 		<label class="field" style="grid-column: 1 / -1">
 			Ort / Adresse (optional)
 			<input bind:value={form.location} placeholder="z. B. Rheinauenhalle, Musterstraße 1, 67165 Waldsee" maxlength="300" />

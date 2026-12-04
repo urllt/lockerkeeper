@@ -6,6 +6,8 @@ import {
 	contributionStatus,
 	euro,
 	euroSigned,
+	fineRateLabel,
+	lateFine,
 	openPerMember,
 	openTotals,
 	totals,
@@ -87,4 +89,15 @@ test('euro formatting', () => {
 test('CSV export', () => {
 	const csv = transactionsCsv([tx('x', -12.3, { description: 'Bälle "Größe 2"' })], () => '');
 	assert.equal(csv.split('\r\n')[1], '2026-12-01;Ausgabe;"Bälle ""Größe 2""";"";-12,30;"Coach"');
+});
+
+test('fine per started 5 minutes late', () => {
+	assert.deepEqual(lateFine(7, 5, 5), { blocks: 2, amount: 10 }); // 7 min → 2 started blocks
+	assert.deepEqual(lateFine(5, 5, 5), { blocks: 1, amount: 5 });
+	assert.deepEqual(lateFine(1, 5, 5), { blocks: 1, amount: 5 });
+	assert.deepEqual(lateFine(11, 5, 10), { blocks: 3, amount: 30 }); // match day: double rate
+	assert.deepEqual(lateFine(0, 5, 5), { blocks: 0, amount: 0 });
+	assert.deepEqual(lateFine(3, 5, 0.5), { blocks: 1, amount: 0.5 });
+	assert.equal(fineRateLabel({ amount: 5, per_minutes: 5 }).replace(/\u00a0/g, ' '), '5,00 € pro angefangene 5 Min.');
+	assert.equal(fineRateLabel({ amount: 2 }).replace(/\u00a0/g, ' '), '2,00 €');
 });

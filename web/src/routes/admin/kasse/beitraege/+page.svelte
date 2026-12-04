@@ -6,6 +6,7 @@
 	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
 	import { contributionKey, contributionPayments, contributionStatus, euro } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
+	import { auth } from '#lib/auth.svelte.ts';
 	import type { Contribution, Member, Transaction } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -20,6 +21,7 @@
 	let pending = $state(new Set<string>());
 	let showForm = $state(false);
 	let form = $state({ name: '', amount: '', due: '' });
+
 
 	async function toggle(m: Member, c: Contribution) {
 		const key = contributionKey(c.id, m.id);
@@ -96,10 +98,17 @@
 {#if canManageTreasury()}
 <div class="row between" style="margin-bottom: .75rem">
 	<button class:primary={excludeMode} onclick={() => (excludeMode = !excludeMode)} disabled={!treasury.contributions.length}>
-		{excludeMode ? '✓ Fertig' : 'Mitglieder befreien'}
+		{excludeMode ? '✓ Fertig' : 'Spieler ausschließen'}
 	</button>
 	<button onclick={() => (showForm = !showForm)}>+ Beitrag</button>
 </div>
+{/if}
+
+{#if excludeMode}
+	<p class="notice small">
+		Wer bei einem Beitrag ausgeschlossen ist, bekommt dort kein Kästchen (leeres Feld) und muss ihn nicht zahlen – auch
+		für Beiträge, die schon laufen. Mit „✓ Fertig“ geht es zurück zur Liste.
+	</p>
 {/if}
 
 {#if showForm}
@@ -120,6 +129,7 @@
 {#if treasury.contributions.length}
 	<ContributionMatrix
 		members={data.members}
+		me={auth.user?.member ?? ''}
 		contributions={treasury.contributions}
 		transactions={treasury.transactions}
 		{excludeMode}
@@ -130,7 +140,7 @@
 	/>
 	<p class="muted small" style="margin-top: .75rem">
 		Kästchen anklicken = bezahlt; das bucht den Betrag automatisch in die Kasse. Nochmal klicken storniert die Buchung.
-		Leeres Feld = befreit. Inaktive (blass) zählen nicht mit.
+		Leeres Feld = ausgeschlossen. Inaktive (blass) zählen nicht mit.
 	</p>
 	{#if canManageTreasury()}
 	<details>

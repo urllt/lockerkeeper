@@ -175,8 +175,9 @@ await api("POST", "/api/collections/absences/records", coach, {
 const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10) + " 12:00:00.000Z";
 const book = (body) => create("transactions", body);
 const catalogue = {};
-for (const [name, amount] of [["Zu spät zum Training", 2], ["Training verpasst ohne Abmeldung", 5], ["Handy beim Training", 1], ["Trikot vergessen", 3]]) {
-  catalogue[name] = (await create("penalty_types", { name, amount, kind: "money" })).id;
+// "Zu spät": 5 € per started 5 minutes – the amount is calculated from the minutes.
+for (const [name, amount, per_minutes] of [["Zu spät", 5, 5], ["Training verpasst ohne Abmeldung", 5, 0], ["Handy beim Training", 1, 0], ["Trikot vergessen", 3, 0]]) {
+  catalogue[name] = (await create("penalty_types", { name, amount, kind: "money", per_minutes })).id;
 }
 // Non-monetary fines.
 for (const [name, description] of [
@@ -186,16 +187,17 @@ for (const [name, description] of [
   catalogue[name] = (await create("penalty_types", { name, amount: 0, kind: "other", description })).id;
 }
 const fines = [
-  ["Samu", "Zu spät zum Training", -20, true],
+  ["Samu", "Zu spät", -20, true, 7], // 2 started 5 minutes → 10 €
   ["Julius", "Handy beim Training", -15, false],
   ["Luis", "Training verpasst ohne Abmeldung", -10, false],
   ["Samu", "Trikot vergessen", -6, false],
-  ["Alex", "Zu spät zum Training", -3, true],
+  ["Alex", "Zu spät", -3, true, 3], // 1 started 5 minutes → 5 €
 ];
-for (const [who, what, offset, isPaid] of fines) {
-  const amount = { "Zu spät zum Training": 2, "Training verpasst ohne Abmeldung": 5, "Handy beim Training": 1, "Trikot vergessen": 3 }[what];
-  const p = await create("penalties", { member: memberIds[who], penalty_type: catalogue[what], title: what, amount, date: day(offset) });
-  if (isPaid) await book({ date: day(offset + 2), amount, category: "penalty", description: `Strafe: ${what}`, member: memberIds[who], penalty: p.id });
+for (const [who, what, offset, isPaid, minutes = 0] of fines) {
+  const amount = minutes ? Math.ceil(minutes / 5) * 5 : { "Training verpasst ohne Abmeldung": 5, "Handy beim Training": 1, "Trikot vergessen": 3 }[what];
+  const title = minutes ? `${what} (${minutes} Min.)` : what;
+  const p = await create("penalties", { member: memberIds[who], penalty_type: catalogue[what], title, amount, minutes, date: day(offset) });
+  if (isPaid) await book({ date: day(offset + 2), amount, category: "penalty", description: `Strafe: ${title}`, member: memberIds[who], penalty: p.id });
 }
 await create("penalties", { member: memberIds["Henry"], penalty_type: catalogue["Kuchen fürs Team mitbringen"], title: "Kuchen fürs Team mitbringen", amount: 0, date: day(-4) });
 await create("penalties", { member: memberIds["Obi"], penalty_type: catalogue["Kiste Getränke nach dem Spiel"], title: "Kiste Getränke nach dem Spiel", amount: 0, date: day(-18), done_at: day(-13) });

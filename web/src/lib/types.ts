@@ -141,6 +141,8 @@ export interface PenaltyType extends BaseRecord {
 	amount: number;
 	/** Free text, e.g. what exactly a non-monetary fine means. */
 	description: string;
+	/** > 0: `amount` is per started block of this many minutes late (e.g. 5 € per started 5 min). */
+	per_minutes?: number;
 }
 
 export interface Penalty extends BaseRecord {
@@ -154,6 +156,8 @@ export interface Penalty extends BaseRecord {
 	note: string;
 	/** When a non-monetary fine was done. */
 	done_at: string;
+	/** Minutes late the amount was calculated from (0 = fixed amount). */
+	minutes?: number;
 }
 
 export interface Contribution extends BaseRecord {

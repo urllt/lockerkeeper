@@ -3,7 +3,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { euro, penaltyKindLabel } from '#lib/treasury.ts';
+	import { fineRateLabel, penaltyKindLabel } from '#lib/treasury.ts';
 	import type { PenaltyKind, PenaltyType } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -19,7 +19,9 @@
 
 	const parseAmount = (v: string) => Math.abs(Number(String(v).replace(',', '.'))) || 0;
 
-	let form = $state({ name: '', kind: 'money' as PenaltyKind, amount: '', description: '' });
+	const emptyForm = (kind: PenaltyKind = 'money') => ({ name: '', kind, amount: '', byMinutes: false, perMinutes: 5, description: '' });
+	let form = $state(emptyForm());
+	const parseMinutes = (v: string) => Math.max(0, Math.round(Number(v) || 0));
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
 		const ok = await treasuryAct(() =>
@@ -28,16 +30,17 @@
 				name: form.name.trim(),
 				kind: form.kind,
 				amount: form.kind === 'money' ? parseAmount(form.amount) : 0,
+				per_minutes: form.kind === 'money' && form.byMinutes ? form.perMinutes : 0,
 				description: form.description.trim()
 			})
 		);
-		if (ok) form = { name: '', kind: form.kind, amount: '', description: '' };
+		if (ok) form = emptyForm(form.kind);
 	}
 
 	const update = (t: PenaltyType, patch: Partial<PenaltyType>) => treasuryAct(() => pb.collection('penalty_types').update(t.id, patch));
 
 	function setKind(t: PenaltyType, kind: PenaltyKind) {
-		update(t, kind === 'other' ? { kind, amount: 0 } : { kind });
+		update(t, kind === 'other' ? { kind, amount: 0, per_minutes: 0 } : { kind });
 	}
 
 	function remove(t: PenaltyType) {
@@ -61,7 +64,27 @@
 			</select>
 		</label>
 		{#if form.kind === 'money'}
-			<label class="field">Betrag (€) <input inputmode="decimal" bind:value={form.amount} placeholder="2,00" required /></label>
+			<label class="field">
+				Berechnung
+				<select bind:value={form.byMinutes}>
+					<option value={false}>fester Betrag</option>
+					<option value={true}>nach Minuten zu spät</option>
+				</select>
+			</label>
+			<label class="field">
+				{form.byMinutes ? 'Betrag (€) pro Block' : 'Betrag (€)'}
+				<input inputmode="decimal" bind:value={form.amount} placeholder={form.byMinutes ? '5,00' : '2,00'} required />
+			</label>
+			{#if form.byMinutes}
+				<label class="field">
+					pro angefangene … Minuten
+					<input type="number" min="1" max="240" bind:value={form.perMinutes} required />
+				</label>
+				<p class="muted small" style="grid-column: 1 / -1; margin: 0">
+					Beim Vergeben trägst du nur die Minuten ein, der Betrag wird ausgerechnet – z. B. 7 Min. zu spät = 2 angefangene
+					{form.perMinutes || '…'} Min. = 2 × {form.amount || '…'} €. Für Spieltage mit höherem Satz einfach einen eigenen Eintrag anlegen (z. B. „Zu spät zum Spiel“ mit 10 €).
+				</p>
+			{/if}
 		{/if}
 		<label class="field" style="grid-column: 1 / -1">
 			{form.kind === 'other' ? 'Was genau ist zu tun?' : 'Beschreibung (optional)'}
@@ -98,7 +121,7 @@
 									{#if t.description}<div class="muted small desc">{t.description}</div>{/if}
 								</td>
 								<td>{penaltyKindLabel[kindOf(t)]}</td>
-								{#if g.kind === 'money'}<td class="nowrap">{euro(t.amount)}</td>{/if}
+								{#if g.kind === 'money'}<td class="nowrap">{fineRateLabel(t)}</td>{/if}
 								<td class="muted small">{used.get(t.id) ?? 0}×</td>
 								<td></td>
 							</tr>
@@ -128,6 +151,12 @@
 									<input value={String(t.amount).replace('.', ',')} inputmode="decimal" style="width: 5.5rem; text-align: right"
 										aria-label={`Betrag von ${t.name}`}
 										onchange={(e) => update(t, { amount: parseAmount(e.currentTarget.value) })} /> €
+									<div class="muted small per">
+										pro angefangene
+										<input type="number" min="0" max="240" value={t.per_minutes || ''} placeholder="–" aria-label={`Minuten-Block von ${t.name}`}
+											onchange={(e) => update(t, { per_minutes: parseMinutes(e.currentTarget.value) })} />
+										Min.
+									</div>
 								</td>
 							{/if}
 							<td class="muted small">{used.get(t.id) ?? 0}×</td>
@@ -146,13 +175,24 @@
 <p class="muted small">
 	Strafen werden im Tab „Strafen“ immer aus diesem Katalog vergeben. Änderungen am Betrag gelten für neu vergebene
 	Strafen – bereits vergebene behalten ihren Betrag. Sachstrafen buchen kein Geld, sie werden als „erledigt“ markiert.
-	Die Beschreibung sehen alle bei der vergebenen Strafe.
+	Die Beschreibung sehen alle bei der vergebenen Strafe. Steht bei „pro angefangene … Min.“ eine Zahl, wird der Betrag
+	beim Vergeben aus den Minuten zu spät berechnet; leer = fester Betrag.
 </p>
 
 <style>
 	.desc {
 		margin-top: 0.15rem;
 		white-space: pre-line;
+	}
+	.per {
+		margin-top: 0.3rem;
+		white-space: nowrap;
+	}
+	.per input {
+		width: 3.6rem;
+		padding: 0.15rem 0.3rem;
+		font-size: 0.85rem;
+		text-align: right;
 	}
 	.desc-input {
 		margin-top: 0.35rem;
