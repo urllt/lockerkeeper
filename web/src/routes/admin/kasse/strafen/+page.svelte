@@ -33,20 +33,13 @@
 	});
 
 	// ---- Give a fine (from the catalogue) -----------------------------------------------
-	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '', minutes: '', rate: '' });
+	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '', minutes: '' });
 	let form = $state(emptyForm());
 	const selectedType = $derived(treasury.penaltyTypes.find((t) => t.id === form.type));
 	const byMinutes = $derived(!!selectedType?.per_minutes && selectedType.kind !== 'other');
-	const parseAmount = (v: string) => Math.abs(Number(String(v).replace(',', '.'))) || 0;
-	const amountText = (n: number) => String(n).replace('.', ',');
-	/** Choosing a fine by minutes fills in the catalogue's amount per block (can be changed, e.g. double on match day). */
-	function chooseType(id: string) {
-		form.type = id;
-		const t = treasury.penaltyTypes.find((x) => x.id === id);
-		form.rate = t?.per_minutes ? amountText(t.amount) : '';
-	}
+	// Fine by minutes late: the amount per block is fixed by the catalogue entry.
 	const late = $derived(
-		byMinutes ? lateFine(Math.round(Number(form.minutes) || 0), selectedType!.per_minutes!, parseAmount(form.rate)) : null
+		byMinutes ? lateFine(Math.round(Number(form.minutes) || 0), selectedType!.per_minutes!, selectedType!.amount) : null
 	);
 	const descriptionOf = (p: Penalty) => treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? '';
 
@@ -68,7 +61,7 @@
 				note: form.note.trim()
 			})
 		);
-		if (ok) form = { ...emptyForm(), date: form.date, type: form.type, rate: form.rate };
+		if (ok) form = { ...emptyForm(), date: form.date, type: form.type };
 	}
 
 	function settle(p: Penalty) {
@@ -121,7 +114,7 @@
 			</label>
 			<label class="field" style="grid-column: span 2">
 				Strafe
-				<select value={form.type} onchange={(e) => chooseType(e.currentTarget.value)} required>
+				<select bind:value={form.type} required>
 					<option value="" disabled>– aus dem Katalog wählen –</option>
 					{#each treasury.penaltyTypes as t (t.id)}
 						<option value={t.id}>{t.name} – {t.kind === 'other' ? penaltyKindLabel.other : fineRateLabel(t)}</option>
@@ -136,22 +129,17 @@
 					Minuten zu spät
 					<input type="number" min="1" max="1440" step="1" bind:value={form.minutes} placeholder="z. B. 7" required />
 				</label>
-				<label class="field">
-					€ pro angefangene {selectedType.per_minutes} Min.
-					<input inputmode="decimal" bind:value={form.rate} required />
-				</label>
 				<p class="late small" style="grid-column: 1 / -1; margin: 0">
 					{#if late && late.blocks}
-						{form.minutes} Min. = {late.blocks} angefangene {selectedType.per_minutes} Min. × {euro(parseAmount(form.rate))} =
+						{form.minutes} Min. = {late.blocks} angefangene {selectedType.per_minutes} Min. × {euro(selectedType.amount)} =
 						<strong>{euro(late.amount)}</strong>
-						{#if parseAmount(form.rate) !== selectedType.amount}<span class="muted">(Katalog: {euro(selectedType.amount)})</span>{/if}
 					{:else}
 						<span class="muted">Minuten eintragen – der Betrag wird ausgerechnet.</span>
 					{/if}
 				</p>
 			{/if}
 			<label class="field">Datum <input type="date" bind:value={form.date} required /></label>
-			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} placeholder={byMinutes ? 'z. B. Spieltag – doppelter Satz' : ''} /></label>
+			<label class="field" style="grid-column: 1 / -1">Notiz (optional) <input bind:value={form.note} /></label>
 		</div>
 		<div>
 			<button class="primary" type="submit" disabled={!!late && !late.amount}>
