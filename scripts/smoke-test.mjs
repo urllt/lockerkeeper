@@ -183,6 +183,22 @@ try {
     const otherTeam = await api("GET", `/api/collections/${col}/records`, { token: B });
     check(pubTx.json.totalItems === 0 && otherTeam.json.items.every((x) => x.team === teamB.id), `${col}: not visible to the public or other teams`);
   }
+  // Open contributions and fines on the team link (no login) – only when switched on.
+  const pubFund = (k) => api("GET", `/api/lockerkeeper/public/${k}/fund`);
+  const off = (await pubFund(teamA.public_key)).json;
+  check(off.enabled === false && off.contributions.length === 0 && off.penalties.length === 0, "the team fund is not public by default");
+  check((await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { public_fund: true } })).status === 200, "the coach can show open contributions and fines on the team link");
+  const fund = (await pubFund(teamA.public_key)).json;
+  check(fund.enabled && fund.contributions.some((c) => c.name === "Beitrag Januar" && c.amount === 20), "the team link shows the contributions");
+  check(fund.payments.length === 2 && fund.payments.every((p) => Object.keys(p).sort().join() === "contribution,date,member"), "…who has paid them – and nothing else about the payments");
+  check(fund.penalties.length === 0 && !("balance" in fund), "paid fines and the balance are not shown");
+  const openFine = await mk(A, "penalties", { team: teamA.id, member: ms[1].id, title: "Handy", amount: 1, date: inDays(0) });
+  const fund2 = (await pubFund(teamA.public_key)).json;
+  check(fund2.penalties.length === 1 && fund2.penalties[0].title === "Handy" && fund2.penalties[0].member === ms[1].id, "open fines are shown");
+  await api("DELETE", `/api/collections/penalties/records/${openFine.json.id}`, { token: A });
+  check((await pubFund("wrong-key")).status === 404 && (await pubFund(teamB.public_key)).json.enabled === false, "wrong key or other team: nothing");
+  check((await api("GET", `/api/collections/transactions/records`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "the bookings themselves stay private");
+  await api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token: A, body: { public_fund: false } });
   check((await mk(undefined, "transactions", { team: teamA.id, date: inDays(0), amount: 100, category: "income" })).status >= 400, "public visitors can't book anything");
   check((await mk(B, "transactions", { team: teamB.id, date: inDays(0), amount: 5, category: "penalty", member: ms[0].id })).status >= 400, "coach B can't book for team A's member");
   const storno = await api("DELETE", `/api/collections/transactions/records/${payPen.json.id}`, { token: A });

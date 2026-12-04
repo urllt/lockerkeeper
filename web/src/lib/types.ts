@@ -9,6 +9,8 @@ export interface Team extends BaseRecord {
 	public_key: string;
 	/** Preset of the default answer for new trainings. */
 	default_answer_training?: DefaultAnswer;
+	/** Team link (no login) shows all open contributions and fines. */
+	public_fund?: boolean;
 }
 
 export interface Member extends BaseRecord {

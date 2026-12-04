@@ -2,9 +2,11 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
-	import { formatDateTime, kindLabel, toDate } from '#lib/format.ts';
+	import { formatDate, formatDateTime, kindLabel, toDate } from '#lib/format.ts';
 	import { localTime, mapsUrl } from '#lib/events.ts';
-	import { loadTeamData, type TeamData } from '#lib/team-data.ts';
+	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
+	import { contributionPayments, contributionStatus, euro, isMonetary, openPerMember } from '#lib/treasury.ts';
+	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
 	import { columnStatus, currentRound, indexChecks, rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
@@ -16,7 +18,11 @@
 	let error = $state('');
 	let loading = $state(true);
 	let me = $state('');
-	let tab = $state<'dienste' | 'termine'>(location.hash === '#termine' ? 'termine' : 'dienste');
+	const TABS = ['dienste', 'termine', 'kasse'] as const;
+	let tab = $state<(typeof TABS)[number]>(TABS.find((t) => location.hash === `#${t}`) ?? 'dienste');
+	// Open contributions and fines – only if the coach switched it on in the settings.
+	const noFund: PublicFund = { enabled: false, contributions: [], transactions: [], penalties: [] };
+	let fund = $state<PublicFund>(noFund);
 	let showPast = $state(false);
 
 	$effect(() => {
@@ -29,6 +35,9 @@
 				if (d) {
 					localStorage.setItem('lockerkeeper:last-team', k);
 					me = localStorage.getItem(`lockerkeeper:me:${k}`) ?? '';
+					loadPublicFund(k)
+						.then((f) => (fund = f))
+						.catch(() => (fund = noFund));
 				}
 			})
 			.catch((e) => (error = errorMessage(e)))
@@ -62,6 +71,29 @@
 	const now = Date.now();
 	const upcoming = $derived(data?.events.filter((e) => toDate(e.start).getTime() > now - 3 * 3600 * 1000) ?? []);
 	const past = $derived(data?.events.filter((e) => toDate(e.start).getTime() <= now - 3 * 3600 * 1000).reverse() ?? []);
+
+	const fundPayments = $derived(contributionPayments(fund.transactions));
+	const fundOpen = $derived(
+		data
+			? fund.contributions.map((c) => ({ c, ...contributionStatus(c, data!.members, fundPayments) })).filter((x) => x.open.length)
+			: []
+	);
+	// Per person: open money (fines + contributions) and open non-monetary fines.
+	const openByMember = $derived.by(() => {
+		if (!data) return [];
+		const money = openPerMember(data.members, fund.penalties, fund.contributions, fund.transactions);
+		const name = new Map(data.members.map((m) => [m.id, m.name]));
+		const other = new Map<string, string[]>();
+		for (const p of fund.penalties) if (!isMonetary(p)) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
+		const ids = new Set([...[...money].filter(([, v]) => v.penalties + v.contributions > 0).map(([id]) => id), ...other.keys()]);
+		return [...ids]
+			.map((id) => {
+				const v = money.get(id) ?? { penalties: 0, contributions: 0 };
+				return { id, name: name.get(id) ?? '?', amount: v.penalties + v.contributions, other: other.get(id) ?? [] };
+			})
+			.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'));
+	});
+	const memberName = (id: string) => data?.members.find((m) => m.id === id)?.name ?? '?';
 
 	const calendarUrl = $derived(new URL(`/api/lockerkeeper/ical/${encodeURIComponent(key)}`, location.origin).toString());
 
@@ -112,6 +144,11 @@
 		<button role="tab" aria-selected={tab === 'termine'} class:active={tab === 'termine'} onclick={() => setTab('termine')}>
 			Termine
 		</button>
+		{#if fund.enabled}
+			<button role="tab" aria-selected={tab === 'kasse'} class:active={tab === 'kasse'} onclick={() => setTab('kasse')}>
+				Kasse
+			</button>
+		{/if}
 	</div>
 
 	{#if tab === 'dienste'}
@@ -140,6 +177,74 @@
 				</a>
 			</div>
 		</div>
+	{:else if tab === 'kasse' && fund.enabled}
+		<div class="row between" style="margin-bottom: .75rem">
+			<label class="row small">
+				Ich bin
+				<select value={me} onchange={(ev) => setMe(ev.currentTarget.value)}>
+					<option value="">– Name wählen –</option>
+					{#each rows as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+				</select>
+			</label>
+		</div>
+
+		<h2>Noch offen pro Person</h2>
+		<div class="card">
+			{#if openByMember.length}
+				<table class="open">
+					<tbody>
+						{#each openByMember as o (o.id)}
+							<tr class:me={o.id === me}>
+								<td>{o.name}</td>
+								<td class="amount">{o.amount > 0 ? euro(o.amount) : ''}</td>
+								<td class="muted small">{o.other.join(', ')}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{:else}
+				<p style="margin: 0">Niemand hat etwas offen ✓</p>
+			{/if}
+		</div>
+
+		{#if fund.contributions.length}
+			<h2>Beiträge</h2>
+			{#if fundOpen.length}
+				<div class="fund-open">
+					{#each fundOpen as x (x.c.id)}
+						<div class="card">
+							<h3>{x.c.name} <span class="muted small">({euro(x.c.amount)} pro Person)</span></h3>
+							<div class="muted small">Noch offen ({x.open.length} von {x.total}):</div>
+							<p class="names">{x.open.map((m) => m.name).join(', ')}</p>
+						</div>
+					{/each}
+				</div>
+			{/if}
+			<ContributionMatrix members={data.members} {me} contributions={fund.contributions} transactions={fund.transactions} editable={false} onToggle={() => {}} onToggleExempt={() => {}} />
+			<p class="muted small" style="margin-top: .5rem">✓ = bezahlt. Leeres Feld = muss diesen Beitrag nicht zahlen.</p>
+		{/if}
+
+		<h2>Offene Strafen</h2>
+		<div class="card" style="overflow-x: auto">
+			{#if fund.penalties.length}
+				<table class="fines">
+					<thead><tr><th>Datum</th><th>Name</th><th>Strafe</th><th>Betrag</th></tr></thead>
+					<tbody>
+						{#each fund.penalties as p (p.id)}
+							<tr class:me={p.member === me}>
+								<td class="nowrap">{formatDate(p.date)}</td>
+								<td>{memberName(p.member)}</td>
+								<td>{p.title}</td>
+								<td class:nowrap={isMonetary(p)}>{isMonetary(p) ? euro(p.amount) : p.description || 'Sachstrafe'}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{:else}
+				<p style="margin: 0">Keine offenen Strafen 🎉</p>
+			{/if}
+		</div>
+		<p class="muted small">Bezahlt wird beim Kassenwart, der es hier abhakt.</p>
 	{:else}
 		{#if upcoming.length}
 			{#each upcoming as e (e.id)}{@render eventCard(e)}{/each}
@@ -158,3 +263,43 @@
 		{/if}
 	{/if}
 {/if}
+
+<style>
+	.fund-open {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+	.fund-open .card {
+		margin: 0;
+	}
+	.names {
+		margin: 0.35rem 0 0;
+	}
+	table.open,
+	table.fines {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	table.open td,
+	table.fines td,
+	table.fines th {
+		padding: 0.35rem 0.5rem;
+		border-bottom: 1px solid var(--line);
+		text-align: left;
+	}
+	table.open tr:last-child td,
+	table.fines tr:last-child td {
+		border-bottom: none;
+	}
+	table.open td.amount {
+		text-align: right;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	tr.me td {
+		background: var(--me);
+		font-weight: 600;
+	}
+</style>

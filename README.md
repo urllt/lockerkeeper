@@ -20,6 +20,9 @@ into more team features later (attendance, fines, team cash …).
 - **Fines by minutes late** (Kasse → Strafenkatalog): a fine can be "5 € per started 5 minutes";
   when giving it, enter the minutes and the amount is calculated. The amount per block is fixed by
   the catalogue entry (e.g. a separate entry for match days with a higher rate).
+- **Open contributions and fines on the team link** (setting *Offene Beiträge und Strafen zeigen*):
+  the team link (no login) gets a tab *Kasse* with what everybody still has to pay, the contribution
+  list and the open fines. Balance, bookings and who booked them stay private.
 - **Team fund** ("Kasse", only for coach and treasurer logins): balance, income, expenses and
   open amounts at the top; sub-tabs *Buchungen* (every payment in/out, CSV export), *Strafen*
   (fines from the catalogue, mark as paid / done), *Strafenkatalog* (every fine with its amount,
