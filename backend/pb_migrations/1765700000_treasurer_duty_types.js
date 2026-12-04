@@ -14,18 +14,5 @@ migrate(
     c.updateRule = `${staff} && (@request.body.team:isset = false || @request.body.team = @request.auth.team)`;
     c.deleteRule = staff;
     app.save(c);
-  },
-  (app) => {
-    const OK = `@request.auth.id != "" && @request.auth.collectionName = "users" && @request.auth.status = "approved"`;
-    const IS_COACH = `@request.auth.member.roles ~ "coach"`;
-    const member = `(${OK} && @request.auth.team = team)`;
-    const c = app.findCollectionByNameOrId("duty_types");
-    c.createRule = `${OK} && ${IS_COACH} && @request.body.team = @request.auth.team`;
-    c.updateRule =
-      `(${member} && ${IS_COACH} && (@request.body.team:isset = false || @request.body.team = @request.auth.team)) || ` +
-      `(${member} && @request.auth.member.roles ~ "treasurer" && @request.body.name:isset = false && @request.body.icon:isset = false && ` +
-      `@request.body.sort:isset = false && @request.body.team:isset = false)`;
-    c.deleteRule = `${member} && ${IS_COACH}`;
-    app.save(c);
   }
 );

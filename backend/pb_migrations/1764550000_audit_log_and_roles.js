@@ -81,17 +81,5 @@ migrate(
     const checks = app.findCollectionByNameOrId("duty_checks");
     checks.fields.add(new TextField({ name: "checked_by", max: 200 }));
     app.save(checks);
-  },
-  (app) => {
-    const checks = app.findCollectionByNameOrId("duty_checks");
-    checks.fields.removeByName("checked_by");
-    app.save(checks);
-
-    const members = app.findCollectionByNameOrId("members");
-    members.fields.removeByName("roles");
-    app.save(members);
-
-    app.delete(app.findCollectionByNameOrId("team_roles"));
-    app.delete(app.findCollectionByNameOrId("audit_log"));
-  },
+  }
 );

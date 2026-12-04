@@ -186,11 +186,14 @@ export interface Transaction extends BaseRecord {
 
 export type AbsenceKind = 'away' | 'injured' | 'sick' | 'other';
 
-/** Absence / injury: whole days from–to. Visible to the person, Trainer and Betreuer. */
+/**
+ * Absence / injury: whole days from–to. The whole team sees who is away when; kind and note
+ * only the person, Trainer and Betreuer (for everybody else the server sends kind '').
+ */
 export interface Absence extends BaseRecord {
 	team: string;
 	member: string;
-	kind: AbsenceKind;
+	kind: AbsenceKind | '';
 	from: string;
 	to: string;
 	note: string;

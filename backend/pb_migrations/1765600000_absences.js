@@ -41,8 +41,5 @@ migrate(
       indexes: ["CREATE INDEX idx_absences_member ON absences (member)"],
     });
     app.save(absences);
-  },
-  (app) => {
-    app.delete(app.findCollectionByNameOrId("absences"));
-  },
+  }
 );

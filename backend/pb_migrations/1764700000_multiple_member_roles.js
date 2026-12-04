@@ -26,18 +26,5 @@ migrate(
 
     members.fields.removeByName("role");
     app.save(members);
-  },
-  (app) => {
-    const members = app.findCollectionByNameOrId("members");
-    members.fields.add(new SelectField({ name: "role", values: ["player", "inactive", "staff"], maxSelect: 1 }));
-    app.save(members);
-    for (const m of app.findAllRecords("members")) {
-      const roles = m.getStringSlice("roles");
-      const role = roles.indexOf("inactive") >= 0 ? "inactive" : roles.indexOf("player") >= 0 ? "player" : "staff";
-      m.set("role", role);
-      app.save(m);
-    }
-    members.fields.removeByName("roles");
-    app.save(members);
-  },
+  }
 );

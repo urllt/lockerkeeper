@@ -6,6 +6,7 @@
     "test": "node --test backend/tests/*.test.mjs web/src/lib/*.test.ts",
     "test:e2e": "node scripts/smoke-test.mjs",
     "seed": "node scripts/seed-demo.mjs",
+    "rules": "node scripts/rules-snapshot.mjs",
     "backend": "./scripts/dev-backend.sh",
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",

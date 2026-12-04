@@ -19,9 +19,5 @@ migrate(
     for (const d of defaults) {
       app.save(new Record(dutyTypes, { ...d, team: team.id }));
     }
-  },
-  (app) => {
-    const teams = app.findRecordsByFilter("teams", "name = 'Mein Handballteam'", "", 1, 0);
-    for (const t of teams) app.delete(t);
-  },
+  }
 );

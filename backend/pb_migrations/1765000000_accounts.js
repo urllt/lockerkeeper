@@ -154,17 +154,5 @@ migrate(
     // Behind Cloudflare Tunnel all requests come from the tunnel container – use the visitor's IP.
     settings.trustedProxy.headers = ["CF-Connecting-IP"];
     app.save(settings);
-  },
-  (app) => {
-    const users = app.findCollectionByNameOrId("users");
-    users.fields.removeByName("status");
-    users.fields.removeByName("member");
-    users.indexes = users.indexes.filter((i) => !i.includes("idx_users_member"));
-    users.otp.enabled = false;
-    app.save(users);
-    const teams = app.findCollectionByNameOrId("teams");
-    teams.fields.removeByName("invite_key");
-    app.save(teams);
-    // Access rules are not restored (run the earlier migrations' rules manually if needed).
-  },
+  }
 );

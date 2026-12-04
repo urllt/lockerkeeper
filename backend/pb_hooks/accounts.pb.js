@@ -88,7 +88,8 @@ routerAdd("GET", "/api/lockerkeeper/invite/{key}", (e) => {
   }
   const members = e.app
     .findRecordsByFilter("members", "team = {:t}", "name", 0, 0, { t: team.id })
-    .filter((m) => !linked[m.id])
+    // Names with rights (Trainer, Kassenwart, Betreuer) are linked by a coach, never by self-registration.
+    .filter((m) => !linked[m.id] && !acc.isPrivileged(m))
     .map((m) => ({ id: m.id, name: m.getString("name") }));
   return e.json(200, { team: team.getString("name"), members });
 });
@@ -118,7 +119,7 @@ routerAdd("POST", "/api/lockerkeeper/register", (e) => {
     } catch (_) {
       throw new BadRequestError("Unbekannter Name.");
     }
-    if (m.getString("team") !== team.id) throw new BadRequestError("Unbekannter Name.");
+    if (m.getString("team") !== team.id || acc.isPrivileged(m)) throw new BadRequestError("Unbekannter Name.");
     if (e.app.findRecordsByFilter("users", "member = {:m}", "", 1, 0, { m: memberId }).length > 0) {
       throw new BadRequestError("Dieser Name ist schon mit einem Konto verbunden. Wende dich an deinen Trainer.");
     }

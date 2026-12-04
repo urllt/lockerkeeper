@@ -22,7 +22,8 @@ export async function loadTeamData(opts: { key?: string; teamId?: string }): Pro
 
 	const byTeam = pb.filter('team = {:team}', { team: team.id });
 	const [members, dutyTypes, events, checks] = await Promise.all([
-		pb.collection('members').getFullList<Member>({ ...o, filter: byTeam, sort: 'name' }),
+		// Sorted here: the public link may not sort by the full name (it would reveal it).
+		pb.collection('members').getFullList<Member>({ ...o, filter: byTeam }).then((l) => l.sort((a, b) => a.name.localeCompare(b.name, 'de'))),
 		pb.collection('duty_types').getFullList<DutyType>({ ...o, filter: byTeam, sort: 'sort,name' }),
 		pb.collection('events').getFullList<TeamEvent>({ ...o, filter: byTeam, sort: 'start' }),
 		pb.collection('duty_checks').getFullList<DutyCheck>({ ...o, filter: byTeam })

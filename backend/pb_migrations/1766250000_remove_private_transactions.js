@@ -41,8 +41,5 @@ migrate(
     log.viewRule = strip(log.viewRule, VISIBLE);
     if (log.fields.getByName("private")) log.fields.removeByName("private");
     app.save(log);
-  },
-  () => {
-    // Not restored – the feature is gone.
-  },
+  }
 );

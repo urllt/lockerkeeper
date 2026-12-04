@@ -13,13 +13,5 @@ migrate(
     const penalties = app.findCollectionByNameOrId("penalties");
     penalties.fields.add(new NumberField({ name: "minutes", min: 0, max: 1440, onlyInt: true }));
     app.save(penalties);
-  },
-  (app) => {
-    const types = app.findCollectionByNameOrId("penalty_types");
-    types.fields.removeByName("per_minutes");
-    app.save(types);
-    const penalties = app.findCollectionByNameOrId("penalties");
-    penalties.fields.removeByName("minutes");
-    app.save(penalties);
-  },
+  }
 );

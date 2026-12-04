@@ -241,6 +241,14 @@ try {
   const newEmail = `player-${rand()}@example.com`;
   check((await register({ email: newEmail, name: "Carl", member: ms[2].id })).status === 200, "a player registers with the team link");
   check((await register({ email: `x-${rand()}@example.com`, name: "Fake Carl", member: ms[2].id })).status === 400, "nobody else can claim an already linked name");
+  const coachMember = await api("POST", "/api/collections/members/records", { token: admin, body: { team: teamA.id, name: "Trainer ohne Login", roles: ["coach"] } });
+  // Own rate-limit bucket (the server trusts this header – in production only Cloudflare can reach it).
+  const claim = await api("POST", "/api/lockerkeeper/register", {
+    body: { invite, email: `c-${rand()}@example.com`, name: "Fake Coach", member: coachMember.json.id },
+    headers: { "CF-Connecting-IP": "10.9.9.9" },
+  });
+  check(claim.status === 400, "a self-registration can't claim a name with the Trainer tick");
+  check(!(await api("GET", `/api/lockerkeeper/invite/${invite}`)).json.members.some((m) => m.name === "Trainer ohne Login"), "…and such names aren't offered on the invite page");
   check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
   check((await register({ email: "not-an-email", name: "Bad Mail" })).status === 400, "registration needs a valid e-mail address");
   check((await api("POST", "/api/lockerkeeper/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" } })).status === 404, "a wrong invite link is rejected");
@@ -405,6 +413,16 @@ try {
   check(pubMembers.some((m) => m.name === "Dora B.") && !pubMembers.some((m) => m.name === "Dora Beispiel"), "the public link only shows first name + initial");
   const inApp = (await api("GET", `/api/collections/members/records/${dora.id}`, { token: P })).json;
   check(inApp.name === "Dora Beispiel", "logged-in team members see full names");
+  const pubQuery = (col, q) => api("GET", `/api/collections/${col}/records?${q}`, { headers: { "X-Team-Key": teamA.public_key } });
+  check((await pubQuery("members", `filter=${encodeURIComponent('name~"Beisp"')}`)).status === 400, "the public link can't search for full names…");
+  check((await pubQuery("members", "sort=name")).status === 400, "…or sort by them");
+  check((await pubQuery("duty_checks", `filter=${encodeURIComponent('member.name~"Beisp"')}`)).status === 400, "…not even through a relation");
+  const membersId = (await api("GET", "/api/collections/members", { token: admin })).json.id;
+  check((await pubQuery(membersId, `filter=${encodeURIComponent('name~"Beisp"')}`)).status === 400, "…or with the collection id instead of the name");
+  const expanded = (await pubQuery("duty_checks", `expand=member&filter=${encodeURIComponent(`team="${teamA.id}"`)}`)).json.items;
+  const names = expanded.map((c) => c.expand?.member?.name).filter(Boolean);
+  check(names.length > 0 && names.every((n) => /^\S+( \S\.)?$/.test(n)), "expanded members are shortened too");
+  check((await api("POST", "/api/realtime", { body: { clientId: "x", subscriptions: ["members"] } })).status === 403, "realtime subscriptions are off");
 
   // Absences / injuries: the player and the coach edit; upcoming events in the period get "no".
   const day = (d) => inDays(d).slice(0, 10) + " 00:00:00.000Z";
@@ -422,6 +440,19 @@ try {
   check((await api("PATCH", `/api/collections/absences/records/${abs.json.id}`, { token: T, body: { note: "x" } })).status === 404, "others can't change somebody's absence");
   check((await api("DELETE", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 404, "…or delete it");
   check((await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token: T })).status === 200, "everybody in the team sees all absences");
+  const absAs = async (token) => (await api("GET", `/api/collections/absences/records/${abs.json.id}`, { token })).json;
+  const seenByOther = await absAs(T);
+  check(seenByOther.kind === "" && seenByOther.note === "", "…but others only see \"abwesend\", not Verletzt or the note");
+  const seenBySelf = await absAs(plain.token);
+  check(seenBySelf.kind === "injured" && seenBySelf.note === "Bänderriss", "the person sees all of it");
+  const betreuer = await staff(teamA, ["staff"]);
+  const seenByStaff = await absAs(betreuer.token);
+  check(seenByStaff.kind === "injured" && seenByStaff.note === "Bänderriss", "…and so do the Betreuer");
+  const search = (token, col, f) => api("GET", `/api/collections/${col}/records?filter=${encodeURIComponent(f)}`, { token });
+  check((await search(T, "absences", 'note~"Bänder"')).status === 400 && (await search(T, "absences", 'kind="injured"')).status === 400, "others can't search for the kind or the note");
+  check((await search(T, "members", 'absences_via_member.note~"Bänder"')).status === 400, "…not even through a relation");
+  check((await search(T, "members", 'attendance_reasons_via_member.reason~"Verletzt"')).status === 400, "…or through the reasons for a \"no\"");
+  check((await search(betreuer.token, "absences", 'note~"Bänder"')).json?.totalItems === 1, "the Betreuer can search them");
   check((await api("GET", `/api/collections/absences/records?filter=${encodeURIComponent(`team="${teamA.id}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "…but not via the public link");
   const overlap = await mk(A, "absences", { team: teamA.id, member: pm, kind: "away", from: day(10), to: day(15) });
   check(overlap.status === 400 && /schon abwesend/.test(overlap.text), "overlapping absences of the same person are rejected");

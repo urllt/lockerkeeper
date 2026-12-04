@@ -7,10 +7,30 @@ services:
     image: lockerkeeper:latest
     container_name: lockerkeeper
     restart: unless-stopped
+    # Only reachable from the NAS itself: from outside, the app is reached through the
+    # Cloudflare tunnel, which talks to it over the Docker network. Behind the tunnel the app
+    # trusts the visitor IP Cloudflare sends (CF-Connecting-IP) for its login limits – anyone who
+    # could reach this port directly could fake that header. See README → "Home network access".
     ports:
-      - "8090:8090" # http://<nas-ip>:8090 in your home network
+      - "${BIND_ADDRESS:-127.0.0.1}:8090:8090"
     volumes:
       - ./pb_data:/pb/pb_data # database + uploads – back this folder up!
+    # Hardening: no writes outside pb_data, no extra privileges. The few capabilities are only
+    # for the start script, which hands pb_data to the "pocketbase" user (PocketBase itself
+    # runs as that user without any).
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
       interval: 30s
@@ -18,10 +38,15 @@ services:
       retries: 3
 
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0 # update deliberately: change the version, run the install task
     container_name: lockerkeeper-tunnel
     restart: unless-stopped
     command: tunnel --no-autoupdate run
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
     depends_on:

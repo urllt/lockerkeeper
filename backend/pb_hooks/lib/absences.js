@@ -27,15 +27,6 @@ function plain(rec) {
   return { kind: rec.getString("kind"), from: rec.getString("from"), to: rec.getString("to"), note: rec.getString("note") };
 }
 
-function upsert(app, collection, eventId, memberId, data) {
-  const found = app.findRecordsByFilter(collection, "event = {:e} && member = {:m}", "", 1, 0, { e: eventId, m: memberId });
-  const rec = found.length ? found[0] : new Record(app.findCollectionByNameOrId(collection));
-  for (const k of Object.keys(data)) rec.set(k, data[k]);
-  rec.set("event", eventId);
-  rec.set("member", memberId);
-  app.save(rec);
-}
-
 /**
  * Recompute a member's automatic absence answers for upcoming events: remove the old automatic
  * ones, then set "no" for every upcoming event covered by one of the member's absences.
@@ -60,8 +51,7 @@ function refreshMember(app, teamId, memberId) {
   for (const ev of app.findRecordsByFilter("events", "team = {:t} && start > {:now}", "start", 0, 0, { t: teamId, now })) {
     const hit = absences.find((a) => covers(a, ev.getString("start")));
     if (!hit) continue;
-    upsert(app, "attendance", ev.id, memberId, { team: teamId, status: "no", answered_by: BY });
-    upsert(app, "attendance_reasons", ev.id, memberId, { team: teamId, reason: reasonText(hit) });
+    require("./autoanswer.js").setNo(app, teamId, ev.id, memberId, BY, reasonText(hit));
     n++;
   }
   return n;
@@ -75,8 +65,7 @@ function markNewEvent(app, event) {
     const a = plain(rec);
     if (!covers(a, event.getString("start"))) continue;
     const memberId = rec.getString("member");
-    upsert(app, "attendance", event.id, memberId, { team: teamId, status: "no", answered_by: BY });
-    upsert(app, "attendance_reasons", event.id, memberId, { team: teamId, reason: reasonText(a) });
+    require("./autoanswer.js").setNo(app, teamId, event.id, memberId, BY, reasonText(a));
   }
 }
 

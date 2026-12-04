@@ -21,15 +21,5 @@ migrate(
     penalties.fields.getByName("amount").required = false;
     penalties.fields.add(new DateField({ name: "done_at" }));
     app.save(penalties);
-  },
-  (app) => {
-    const penalties = app.findCollectionByNameOrId("penalties");
-    penalties.fields.removeByName("done_at");
-    penalties.fields.getByName("amount").required = true;
-    app.save(penalties);
-
-    const types = app.findCollectionByNameOrId("penalty_types");
-    types.fields.removeByName("kind");
-    app.save(types);
-  },
+  }
 );

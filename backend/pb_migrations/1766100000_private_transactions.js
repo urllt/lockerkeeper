@@ -28,25 +28,5 @@ migrate(
     log.listRule = `(${log.listRule})${VISIBLE}`;
     log.viewRule = `(${log.viewRule})${VISIBLE}`;
     app.save(log);
-  },
-  (app) => {
-    const strip = (rule, ...parts) => {
-      let r = rule;
-      for (const p of parts) r = r.replace(p, "");
-      return r.replace(/^\(/, "").replace(/\)$/, "");
-    };
-    const tx = app.findCollectionByNameOrId("transactions");
-    tx.fields.removeByName("private");
-    tx.listRule = strip(tx.listRule, VISIBLE);
-    tx.viewRule = strip(tx.viewRule, VISIBLE);
-    tx.createRule = strip(tx.createRule, ONLY_TREASURER_SETS);
-    tx.updateRule = strip(tx.updateRule, ONLY_TREASURER_SETS, VISIBLE);
-    tx.deleteRule = strip(tx.deleteRule, VISIBLE);
-    app.save(tx);
-    const log = app.findCollectionByNameOrId("audit_log");
-    log.fields.removeByName("private");
-    log.listRule = strip(log.listRule, VISIBLE);
-    log.viewRule = strip(log.viewRule, VISIBLE);
-    app.save(log);
-  },
+  }
 );

@@ -79,18 +79,5 @@ migrate(
       ],
     });
     app.save(checks);
-  },
-  (app) => {
-    app.delete(app.findCollectionByNameOrId("duty_checks"));
-
-    const members = app.findCollectionByNameOrId("members");
-    members.fields.removeByName("excluded_duty_types");
-    members.fields.removeByName("sort");
-    app.save(members);
-
-    const dutyTypes = app.findCollectionByNameOrId("duty_types");
-    dutyTypes.fields.removeByName("rounds");
-    app.save(dutyTypes);
-    // The old `duties` collection is not restored (its data is gone).
-  },
+  }
 );

@@ -23,11 +23,8 @@ routerAdd(
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
     const gi = require(`${__hooks}/lib/gameimport.js`);
-    const a = e.auth;
-    if (!a || a.collection().name !== "users" || a.getString("status") !== "approved" || acc.rolesOfAccount(e.app, a).indexOf("coach") < 0) {
-      throw new ForbiddenError("Nur Trainer können den Spielplan importieren.");
-    }
-    const found = e.app.findRecordsByFilter("game_imports", "team = {:t}", "", 1, 0, { t: a.getString("team") });
+    const { teamId } = acc.requireRole(e, "coach", "Nur Trainer können den Spielplan importieren.");
+    const found = e.app.findRecordsByFilter("game_imports", "team = {:t}", "", 1, 0, { t: teamId });
     if (!found.length) throw new BadRequestError("Bitte zuerst den Link zur Mannschaft auf handball.net speichern.");
     const result = gi.runImport(e.app, found[0]);
     if (result.error) throw new BadRequestError(result.error);

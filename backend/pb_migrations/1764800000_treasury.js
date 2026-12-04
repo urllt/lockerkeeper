@@ -117,14 +117,5 @@ migrate(
       ],
     });
     app.save(transactions);
-  },
-  (app) => {
-    app.delete(app.findCollectionByNameOrId("transactions"));
-    const members = app.findCollectionByNameOrId("members");
-    members.fields.removeByName("excluded_contributions");
-    app.save(members);
-    app.delete(app.findCollectionByNameOrId("contributions"));
-    app.delete(app.findCollectionByNameOrId("penalties"));
-    app.delete(app.findCollectionByNameOrId("penalty_types"));
-  },
+  }
 );
