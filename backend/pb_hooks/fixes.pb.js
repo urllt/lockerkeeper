@@ -3,7 +3,6 @@
 /**
  * - events: the end must be after the begin, the meeting time not after the begin
  * - inactive members: automatic "no" for upcoming events (see lib/inactive.js)
- * - public team link: only first name + initial of the last name
  */
 
 // ---- Event times -----------------------------------------------------------------------------
@@ -53,13 +52,3 @@ onRecordUpdateRequest((e) => {
     });
   }
 }, "members");
-
-// ---- Public team link: short names --------------------------------------------------------------
-onRecordsListRequest((e) => {
-  require(`${__hooks}/lib/fixes.js`).shorten(e, e.records);
-  e.next();
-}, "members", "duty_checks");
-onRecordViewRequest((e) => {
-  require(`${__hooks}/lib/fixes.js`).shorten(e, [e.record]);
-  e.next();
-}, "members", "duty_checks");

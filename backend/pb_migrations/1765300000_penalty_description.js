@@ -6,10 +6,5 @@ migrate(
     const types = app.findCollectionByNameOrId("penalty_types");
     types.fields.add(new TextField({ name: "description", max: 500 }));
     app.save(types);
-  },
-  (app) => {
-    const types = app.findCollectionByNameOrId("penalty_types");
-    types.fields.removeByName("description");
-    app.save(types);
-  },
+  }
 );

@@ -9,18 +9,8 @@ const BY = "automatisch (inaktiv)";
 
 const nowPb = () => new Date().toISOString().replace("T", " ");
 
-function upsert(app, collection, eventId, memberId, data) {
-  const found = app.findRecordsByFilter(collection, "event = {:e} && member = {:m}", "", 1, 0, { e: eventId, m: memberId });
-  const rec = found.length ? found[0] : new Record(app.findCollectionByNameOrId(collection));
-  for (const k of Object.keys(data)) rec.set(k, data[k]);
-  rec.set("event", eventId);
-  rec.set("member", memberId);
-  app.save(rec);
-}
-
 function absent(app, teamId, eventId, memberId) {
-  upsert(app, "attendance", eventId, memberId, { team: teamId, status: "no", answered_by: BY });
-  upsert(app, "attendance_reasons", eventId, memberId, { team: teamId, reason: REASON });
+  require("./autoanswer.js").setNo(app, teamId, eventId, memberId, BY, REASON);
 }
 
 /** Member became inactive: "no" for all upcoming events of the team. Returns the number of events. */
@@ -49,7 +39,7 @@ function clearUpcoming(app, member) {
 function markNewEvent(app, event) {
   if (new Date(event.getString("start").replace(" ", "T")).getTime() <= Date.now()) return;
   const teamId = event.getString("team");
-  for (const m of app.findRecordsByFilter("members", "team = {:t} && roles ~ 'inactive'", "", 0, 0, { t: teamId })) {
+  for (const m of app.findRecordsByFilter("members", `team = {:t} && roles ~ '"inactive"'`, "", 0, 0, { t: teamId })) {
     absent(app, teamId, event.id, m.id);
   }
 }

@@ -21,13 +21,5 @@ migrate(
     absences.listRule = `${OK} && @request.auth.team = team`;
     absences.viewRule = `${OK} && @request.auth.team = team`;
     app.save(absences);
-  },
-  (app) => {
-    const events = app.findCollectionByNameOrId("events");
-    events.fields.removeByName("default_answer");
-    app.save(events);
-    const teams = app.findCollectionByNameOrId("teams");
-    teams.fields.removeByName("default_answer_training");
-    app.save(teams);
   }
 );

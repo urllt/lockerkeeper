@@ -7,6 +7,12 @@
 // Creates the login  coach@example.com / coach-demo-123  (change via env).
 
 const BASE = process.env.PB_URL || "http://127.0.0.1:8090";
+// The demo login's password is public (README) – never create it on a real server.
+const host = new URL(BASE).hostname;
+if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(host) && process.env.SEED_ANYWHERE !== "1") {
+  console.error(`Refusing to seed ${BASE}: demo data and the demo login are only for a local test instance.`);
+  process.exit(1);
+}
 const { PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD } = process.env;
 const COACH_EMAIL = process.env.COACH_EMAIL || "coach@example.com";
 const COACH_PASSWORD = process.env.COACH_PASSWORD || "coach-demo-123";

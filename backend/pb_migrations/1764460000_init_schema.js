@@ -146,15 +146,5 @@ migrate(
       ],
     });
     app.save(duties);
-  },
-  (app) => {
-    for (const name of ["duties", "events", "duty_types", "members"]) {
-      app.delete(app.findCollectionByNameOrId(name));
-    }
-    const users = app.findCollectionByNameOrId("users");
-    users.fields.removeByName("role");
-    users.fields.removeByName("team");
-    app.save(users);
-    app.delete(app.findCollectionByNameOrId("teams"));
-  },
+  }
 );

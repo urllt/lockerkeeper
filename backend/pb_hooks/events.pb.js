@@ -16,12 +16,8 @@ routerAdd(
   (e) => {
     const { checkAnswer, STATUS_LABEL } = require(`${__hooks}/lib/attendance.js`);
     const acc = require(`${__hooks}/lib/accounts.js`);
-    const auth = e.auth;
-    if (!auth || auth.collection().name !== "users" || auth.getString("status") !== "approved") {
-      throw new ForbiddenError("Bitte melde dich an.");
-    }
+    const { auth, teamId, roles } = acc.requireRole(e);
     const body = e.requestInfo().body || {};
-    const teamId = auth.getString("team");
 
     let event;
     try {
@@ -42,7 +38,7 @@ routerAdd(
     }
     if (member.getString("team") !== teamId) throw new NotFoundError("Mitglied nicht gefunden.");
 
-    const isCoach = acc.rolesOfAccount(e.app, auth).indexOf("coach") >= 0;
+    const isCoach = roles.indexOf("coach") >= 0;
     const status = String(body.status || "");
     const reason = String(body.reason || "").trim();
     const error = checkAnswer({
@@ -110,13 +106,9 @@ routerAdd(
   "/api/lockerkeeper/events/bulk",
   (e) => {
     const acc = require(`${__hooks}/lib/accounts.js`);
-    const auth = e.auth;
-    const roles = auth ? acc.rolesOfAccount(e.app, auth) : [];
-    if (!auth || auth.getString("status") !== "approved" || roles.indexOf("coach") < 0) {
-      throw new ForbiddenError("Nur Trainer können Termine bearbeiten.");
-    }
-    const teamId = auth.getString("team");
+    const { auth, teamId } = acc.requireRole(e, "coach", "Nur Trainer können Termine bearbeiten.");
     const body = e.requestInfo().body || {};
+    const label = String(body.label || "Termine").slice(0, 100);
     const create = Array.isArray(body.create) ? body.create : [];
     const update = Array.isArray(body.update) ? body.update : [];
     const remove = Array.isArray(body.delete) ? body.delete : [];
@@ -158,7 +150,7 @@ routerAdd(
       actor_name: auth.getString("name") || auth.getString("email"),
       action: remove.length && !create.length && !update.length ? "delete" : create.length && !update.length ? "create" : "update",
       collection: "events",
-      summary: `${String(body.label || "Termine")}: ${parts.join(", ")}`,
+      summary: `${label}: ${parts.join(", ")}`,
     });
     return e.json(200, { created: create.length, updated: update.length, deleted: remove.length });
   },

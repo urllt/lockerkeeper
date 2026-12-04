@@ -33,14 +33,4 @@ function checkAbsence(app, record) {
   }
 }
 
-/** Public team link (not logged in): only first name + initial of the last name. */
-function shorten(e, records) {
-  if (e.auth) return;
-  const { shortName } = require(`${__hooks}/lib/names.js`);
-  for (const r of records) {
-    if (r.collection().name === "members") r.set("name", shortName(r.getString("name")));
-    if (r.collection().name === "duty_checks" && r.getString("checked_by")) r.set("checked_by", shortName(r.getString("checked_by")));
-  }
-}
-
-module.exports = { checkTimes, checkAbsence, shorten };
+module.exports = { checkTimes, checkAbsence };

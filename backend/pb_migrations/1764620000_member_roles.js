@@ -43,17 +43,5 @@ migrate(
     } catch (_) {
       // already gone
     }
-  },
-  (app) => {
-    const members = app.findCollectionByNameOrId("members");
-    members.fields.add(new BoolField({ name: "active" }));
-    members.fields.add(new NumberField({ name: "sort", onlyInt: true }));
-    app.save(members);
-    for (const m of app.findAllRecords("members")) {
-      m.set("active", m.getString("role") !== "inactive");
-      app.save(m);
-    }
-    members.fields.removeByName("role");
-    app.save(members);
-  },
+  }
 );

@@ -10,10 +10,5 @@ migrate(
     const col = app.findCollectionByNameOrId("teams");
     col.fields.add(new BoolField({ name: "public_fund" }));
     app.save(col);
-  },
-  (app) => {
-    const col = app.findCollectionByNameOrId("teams");
-    col.fields.removeByName("public_fund");
-    app.save(col);
-  },
+  }
 );

@@ -48,12 +48,5 @@ migrate(
     events.fields.add(new BoolField({ name: "import_gone" }));
     events.addIndex("idx_events_import_uid", false, "team, import_uid", "");
     app.save(events);
-  },
-  (app) => {
-    app.delete(app.findCollectionByNameOrId("game_imports"));
-    const events = app.findCollectionByNameOrId("events");
-    events.removeIndex("idx_events_import_uid");
-    for (const f of ["import_uid", "import_data", "import_gone"]) events.fields.removeByName(f);
-    app.save(events);
-  },
+  }
 );

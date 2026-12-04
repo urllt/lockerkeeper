@@ -14,14 +14,5 @@ migrate(
       if (rule.label === "POST /api/team-duty/register") rule.label = "POST /api/lockerkeeper/register";
     }
     app.save(settings);
-  },
-  (app) => {
-    const settings = app.settings();
-    if (settings.meta.appName === "Kabinenwart") settings.meta.appName = "Team-Dienste";
-    if (settings.meta.senderName === "Kabinenwart") settings.meta.senderName = "Team-Dienste";
-    for (const rule of settings.rateLimits.rules) {
-      if (rule.label === "POST /api/lockerkeeper/register") rule.label = "POST /api/team-duty/register";
-    }
-    app.save(settings);
-  },
+  }
 );

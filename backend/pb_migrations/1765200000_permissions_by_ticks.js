@@ -141,11 +141,5 @@ migrate(
     const users = app.findCollectionByNameOrId("users");
     users.fields.removeByName("role");
     app.save(users);
-  },
-  (app) => {
-    const users = app.findCollectionByNameOrId("users");
-    users.fields.add(new SelectField({ name: "role", values: ["player", "treasurer", "coach"], maxSelect: 1 }));
-    app.save(users);
-    // Rules are not restored.
-  },
+  }
 );

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Absences / injuries of the whole team. Members enter their own, the coach for anybody;
-	// only the person and the coach can change them. Upcoming events in the period get an
+	// only the person and the coach can change them. Kind (Verletzt/Krank) and note of other
+	// people's absences only reach the Trainer and Betreuer – everybody else gets kind ''. Upcoming events in the period get an
 	// automatic "no" (done by the server).
 	import { pb, errorMessage } from '../pb';
 	import { showToast } from '../toast.svelte';
@@ -59,7 +60,7 @@
 	}
 	function startEdit(a: Absence) {
 		editing = a;
-		form = { member: a.member, kind: a.kind, from: a.from.slice(0, 10), to: a.to.slice(0, 10), note: a.note };
+		form = { member: a.member, kind: a.kind || 'other', from: a.from.slice(0, 10), to: a.to.slice(0, 10), note: a.note };
 		serverError = '';
 		showForm = true;
 		scrollTo({ top: 0, behavior: 'smooth' });
@@ -147,7 +148,7 @@
 	{#snippet line(a: Absence)}
 		<div class="row between line" class:mine={a.member === me}>
 			<span>
-				<strong>{nameOf(a.member)}</strong> · {KIND[a.kind]}
+				<strong>{nameOf(a.member)}</strong> · {a.kind ? KIND[a.kind] : 'Abwesend'}
 				<span class="muted small">· {formatDate(a.from)} – {formatDate(a.to)}</span>
 				{#if a.note}<div class="muted small">{a.note}</div>{/if}
 			</span>

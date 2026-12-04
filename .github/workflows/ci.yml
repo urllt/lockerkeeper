@@ -37,6 +37,9 @@ jobs:
           ./scripts/dev-backend.sh --hooksWatch=false &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/health && break; sleep 1; done
 
+      - name: Access rules overview (backend/RULES.md) is up to date
+        run: npm run rules -- --check || (git diff backend/RULES.md; exit 1)
+
       - name: End-to-end access rule checks
         run: npm run test:e2e
 

@@ -33,6 +33,5 @@ migrate(
         set("attendance_reasons", ev.id, m.id, { team: teamId, reason: "Inaktiv" });
       }
     }
-  },
-  () => {},
+  }
 );

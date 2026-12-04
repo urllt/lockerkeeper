@@ -72,8 +72,5 @@ migrate(
         app.save(u);
       } catch (_) {}
     }
-  },
-  () => {
-    // Rules are not restored; run the previous migration's rules manually if needed.
-  },
+  }
 );

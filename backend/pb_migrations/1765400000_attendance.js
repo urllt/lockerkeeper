@@ -71,13 +71,5 @@ migrate(
       indexes: ["CREATE UNIQUE INDEX idx_attendance_reasons_event_member ON attendance_reasons (event, member)"],
     });
     app.save(reasons);
-  },
-  (app) => {
-    app.delete(app.findCollectionByNameOrId("attendance_reasons"));
-    app.delete(app.findCollectionByNameOrId("attendance"));
-    const events = app.findCollectionByNameOrId("events");
-    for (const f of ["meet", "end", "deadline", "series", "notes"]) events.fields.removeByName(f);
-    events.indexes = events.indexes.filter((i) => !i.includes("idx_events_series"));
-    app.save(events);
-  },
+  }
 );
