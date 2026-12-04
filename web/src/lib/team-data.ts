@@ -42,6 +42,8 @@ export interface PublicFund {
 	transactions: Transaction[];
 	/** Open fines only. */
 	penalties: (Penalty & { description: string })[];
+	/** TEMPORARY: balance and all bookings, if the coach switched it on – null otherwise. */
+	ledger: Transaction[] | null;
 }
 
 /**
@@ -54,6 +56,7 @@ export async function loadPublicFund(key: string): Promise<PublicFund> {
 		contributions: { id: string; name: string; amount: number; due: string }[];
 		payments: { contribution: string; member: string; date: string }[];
 		penalties: { member: string; title: string; amount: number; date: string; description: string }[];
+		ledger?: { id: string; date: string; amount: number; category: Transaction['category']; description: string; member: string }[] | null;
 	}>(`/api/lockerkeeper/public/${encodeURIComponent(key)}/fund`, {});
 	const base = { created: '', updated: '', team: '' };
 	return {
@@ -71,6 +74,7 @@ export async function loadPublicFund(key: string): Promise<PublicFund> {
 			contribution: p.contribution,
 			booked_by: ''
 		})),
-		penalties: res.penalties.map((p, i) => ({ ...base, ...p, id: `p${i}`, penalty_type: '', note: '', done_at: '' }))
+		penalties: res.penalties.map((p, i) => ({ ...base, ...p, id: `p${i}`, penalty_type: '', note: '', done_at: '' })),
+		ledger: res.ledger ? res.ledger.map((t) => ({ ...base, ...t, penalty: '', contribution: '', booked_by: '' })) : null
 	};
 }

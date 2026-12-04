@@ -93,9 +93,21 @@
 		/>
 		<span>
 			Offene Beiträge und Strafen zeigen
-			<span class="muted small">(Kassenstand und Buchungen bleiben privat)</span>
 		</span>
 	</label>
+	{#if data.team.public_fund}
+		<label class="check">
+			<input
+				type="checkbox"
+				checked={!!data.team.public_ledger}
+				onchange={(e) => act(() => pb.collection('teams').update(data.team.id, { public_ledger: e.currentTarget.checked }))}
+			/>
+			<span>
+				Auch Kassenstand und alle Buchungen zeigen
+				<span class="muted small">(vorübergehend – ausschalten, sobald sich alle anmelden können)</span>
+			</span>
+		</label>
+	{/if}
 	<div class="row">
 		<input class="grow" readonly value={shareUrl} onfocus={(e) => e.currentTarget.select()} aria-label="Team-Link" />
 		<button onclick={copy}>{copied ? 'Kopiert ✓' : 'Kopieren'}</button>
