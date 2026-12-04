@@ -203,7 +203,7 @@
 					<td>{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. 🎉'}</td></tr>
+				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. Alles bezahlt.'}</td></tr>
 			{/each}
 		</tbody>
 	</table>
@@ -225,7 +225,7 @@
 	}
 	.late {
 		padding: 0.45rem 0.7rem;
-		border-radius: 8px;
+		border-radius: var(--radius-small);
 		background: var(--accent-soft);
 	}
 	td.what {

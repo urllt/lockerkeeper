@@ -33,7 +33,7 @@
 					<div class="label">
 						<span class="badge" class:current={i === 0}>Runde {r.round}</span>
 						{#if r.open.length}
-							<span class="muted small">noch offen: {r.open.length} von {r.total}</span>
+							<span class="muted small count">{r.open.length} / {r.total} offen</span>
 						{/if}
 					</div>
 					{#if r.open.length}
@@ -41,7 +41,7 @@
 							{#each r.open as m, j (m.id)}<span class:me={m.id === me}>{m.name}</span>{j < r.open.length - 1 ? ', ' : ''}{/each}
 						</p>
 					{:else}
-						<p class="ok">Alle erledigt ✓</p>
+						<p class="ok">Alle erledigt</p>
 					{/if}
 				</div>
 			{/each}
@@ -58,6 +58,10 @@
 	}
 	.next .card {
 		margin: 0;
+		border-top: 3px solid var(--accent-fill);
+	}
+	.count {
+		font-variant-numeric: tabular-nums;
 	}
 	.round + .round {
 		margin-top: 0.6rem;
@@ -69,17 +73,25 @@
 		align-items: center;
 		gap: 0.5rem;
 	}
+	.badge {
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		font-size: 0.68rem;
+	}
 	.badge.current {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: #fff;
 	}
 	.names {
 		margin: 0.3rem 0 0;
 		line-height: 1.6;
+		font-size: 1.05rem;
+		font-weight: 500;
 	}
 	/* Later rounds: smaller and greyed out – current round first. */
 	.later .names {
 		font-size: 0.875rem;
+		font-weight: 400;
 		color: var(--muted);
 	}
 	.names .me {

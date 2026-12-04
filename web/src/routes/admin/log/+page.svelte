@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Change log: every tick and every change of members, events and settings – with who did it.
+	import { CircleAlert } from '@lucide/svelte';
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { roleLabel } from '#lib/auth.svelte.ts';
@@ -94,7 +95,7 @@
 	<input class="grow" type="search" placeholder="Suchen, z. B. Alex oder Trikots" bind:value={search} aria-label="Suchen" />
 </div>
 
-{#if error}<p class="error">⚠️ {error}</p>{/if}
+{#if error}<p class="error"><CircleAlert size={16} /> {error}</p>{/if}
 
 <div class="card log">
 	{#each entries as e (e.id)}
@@ -135,10 +136,7 @@
 	<button onclick={() => load(false)} disabled={loading}>Ältere Einträge laden</button>
 {/if}
 
-<p class="muted small">
-	Das Protokoll wird vom Server geschrieben und kann von niemandem geändert oder gelöscht werden. Es enthält auch alle
-	Buchungen, Strafen und Beiträge der Kasse.
-</p>
+<p class="muted small">Das Protokoll kann niemand ändern oder löschen.</p>
 
 <style>
 	.log {

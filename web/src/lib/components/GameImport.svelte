@@ -122,10 +122,7 @@
 
 <div class="card stack">
 	<strong>Spielplan-Import von handball.net</strong>
-	<p class="muted small" style="margin: 0">
-		Auf handball.net eure Mannschaft öffnen und den Link aus der Adresszeile hier einfügen. Die kommenden Spiele werden
-		als Termine angelegt und alle 6 Stunden aktualisiert – auch verlegte Spiele und geänderte Hallen.
-	</p>
+	<p class="muted small" style="margin: 0">Link eurer Mannschaft auf handball.net einfügen. Die Spiele werden alle 6 Stunden aktualisiert.</p>
 
 	{#if loaded}
 		<form class="stack" onsubmit={save}>
@@ -185,10 +182,7 @@
 					</select>
 				</label>
 			</div>
-			<p class="muted small" style="margin: 0">
-				Auswärtsspiele bekommen keinen Treffpunkt, aber immer die Halle mit Adresse. Die Regeln gelten für alle kommenden
-				importierten Spiele; was du bei einem Spiel von Hand änderst, überschreibt der Import nicht.
-			</p>
+			<p class="muted small" style="margin: 0">Was du bei einem Spiel von Hand änderst, überschreibt der Import nicht.</p>
 
 			<FormError problem={problem ?? (serverError ? { message: serverError } : null)} />
 

@@ -1,12 +1,14 @@
 <script lang="ts">
+	import { CircleAlert, Info, X } from '@lucide/svelte';
 	import { hideToast, toast } from '../toast.svelte';
 </script>
 
 {#if toast.message}
 	{#key toast.id}
 		<div class="toast {toast.kind}" role="alert">
-			<span>{toast.kind === 'error' ? '⚠️' : 'ℹ️'} {toast.message}</span>
-			<button onclick={hideToast} aria-label="Schließen">✕</button>
+			{#if toast.kind === 'error'}<CircleAlert size={18} class="icon" />{:else}<Info size={18} class="icon" />{/if}
+			<span>{toast.message}</span>
+			<button onclick={hideToast} aria-label="Schließen"><X size={16} /></button>
 		</div>
 	{/key}
 {/if}
@@ -32,6 +34,14 @@
 	}
 	.toast.info {
 		border-color: var(--accent);
+	}
+	.toast :global(.icon) {
+		flex: none;
+		margin-top: 0.1rem;
+		color: var(--danger);
+	}
+	.toast.info :global(.icon) {
+		color: var(--accent);
 	}
 	button {
 		border: none;

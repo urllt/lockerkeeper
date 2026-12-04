@@ -13,8 +13,7 @@
 	}
 </script>
 
-<h1>🤾 Kabinenwart</h1>
-<p class="muted">Deine Team Management App</p>
+<h1>Kabinenwart</h1>
 
 {#if last}
 	<div class="card">
@@ -24,7 +23,7 @@
 
 <form class="card stack" onsubmit={open}>
 	<h3>Team öffnen</h3>
-	<p class="muted small">Den Link bzw. Team-Code bekommst du von deinem Trainer (z.&nbsp;B. in der WhatsApp-Gruppe).</p>
+	<p class="muted small">Den Link bekommst du vom Trainer.</p>
 	<div class="row">
 		<input class="grow" placeholder="Team-Code oder Link" bind:value={code} aria-label="Team-Code" />
 		<button class="primary" type="submit">Öffnen</button>

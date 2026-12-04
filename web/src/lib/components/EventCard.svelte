@@ -1,5 +1,6 @@
 <script lang="ts">
 	// One event: times, deadline countdown, answers (yes / maybe / no) and who is coming.
+	import { MapPin, Timer, Users } from '@lucide/svelte';
 	import { pb, errorMessage } from '../pb';
 	import { kindLabel } from '../format';
 	import { showToast } from '../toast.svelte';
@@ -95,8 +96,8 @@
 <article class="event card kind-{event.kind}" class:past>
 	<header class="head">
 		<div class="date">
-			<strong>{weekday}</strong>
-			<span>{dayMonth}</span>
+			<span class="wd">{weekday}</span>
+			<strong class="dm">{dayMonth}</strong>
 		</div>
 		<div class="grow">
 			<h3>{event.title}</h3>
@@ -129,7 +130,7 @@
 
 	{#if event.location}
 		<p class="address small">
-			📍 <a href={mapsUrl(event)} target="_blank" rel="noopener">{event.location}</a>
+			<MapPin size={15} class="pin" /> <a href={mapsUrl(event)} target="_blank" rel="noopener">{event.location}</a>
 		</p>
 	{/if}
 
@@ -151,7 +152,7 @@
 
 	{#if !past}
 		<p class="deadline small" class:over={!left}>
-			⏱
+			<Timer size={15} class="timer" />
 			{#if left}
 				{left} zum Antworten{#if event.deadline}{' '}<span class="muted">(bis {fromPb(event.deadline).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr)</span>{/if}
 			{:else}
@@ -174,7 +175,7 @@
 			</button>
 		{/each}
 		<button class="vote" class:active-list={showList} onclick={() => (showList = !showList)} title="Wer kommt?" aria-expanded={showList}>
-			👥 <span class="small">{summary.open.length ? `${summary.open.length} offen` : 'alle'}</span>
+			<Users size={17} /> <span class="small">{summary.open.length ? `${summary.open.length} offen` : 'alle'}</span>
 		</button>
 	</div>
 
@@ -262,9 +263,18 @@
 		border-right: 1px solid var(--line);
 		line-height: 1.2;
 	}
-	.date span {
-		font-size: 0.8rem;
-		color: var(--muted);
+	.date .wd {
+		font-size: 0.72rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--accent);
+	}
+	.date .dm {
+		font-family: var(--font-head);
+		font-size: 1.35rem;
+		font-weight: 700;
+		line-height: 1.05;
 	}
 	.head h3 {
 		margin: 0;
@@ -293,6 +303,9 @@
 		padding: 0.5rem 1rem;
 		color: var(--accent);
 		border-bottom: 1px solid var(--line);
+	}
+	.deadline :global(.timer) {
+		vertical-align: -0.15em;
 	}
 	.deadline.over {
 		color: var(--danger);
@@ -418,6 +431,9 @@
 		color: var(--danger);
 	}
 	.address {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
 		margin: 0;
 		padding: 0.5rem 1rem;
 		border-bottom: 1px solid var(--line);

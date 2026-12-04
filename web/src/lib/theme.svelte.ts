@@ -28,5 +28,4 @@ export function setTheme(value: Theme) {
 
 const ORDER: Theme[] = ['auto', 'light', 'dark'];
 export const nextTheme = (t: Theme): Theme => ORDER[(ORDER.indexOf(t) + 1) % ORDER.length];
-export const themeIcon: Record<Theme, string> = { auto: '🌓', light: '☀️', dark: '🌙' };
 export const themeLabel: Record<Theme, string> = { auto: 'Automatisch (wie Gerät)', light: 'Hell', dark: 'Dunkel' };

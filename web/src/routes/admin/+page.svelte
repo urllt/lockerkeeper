@@ -91,21 +91,14 @@
 	{/if}
 
 	{#if excludeMode}
-		<p class="notice small">
-			Wer bei einem Dienst ausgeschlossen ist, bekommt dort kein Kästchen (leeres Feld) und zählt nicht für die Runde.
-		</p>
+		<p class="notice small">Wer ausgeschlossen ist, bekommt kein Kästchen und zählt nicht für die Runde.</p>
 	{/if}
 
 	<DutyMatrix {data} me={auth.user?.member ?? ''} editable={isStaff()} {excludeMode} {pending} onToggle={toggle} onToggleExclude={toggleExclude} />
 
-	<p class="muted small" style="margin-top: .75rem">
-		{#if isStaff()}
-			Kästchen anklicken = gewaschen (mit heutigem Datum) – beliebig viele nacheinander. Nochmal klicken entfernt den
-			Haken. Inaktive (blass) zählen nicht mit. Rollen verteilt der Trainer im Tab „Mitglieder“.
-		{:else}
-			Deine Zeile ist hervorgehoben. Abhaken können nur Trainer und Kassenwart. Inaktive (blass) zählen nicht mit.
-		{/if}
-	</p>
+	{#if !isStaff()}
+		<p class="muted small" style="margin-top: .75rem">Abhaken können nur Trainer und Kassenwart.</p>
+	{/if}
 {/if}
 
 {#if isStaff()}

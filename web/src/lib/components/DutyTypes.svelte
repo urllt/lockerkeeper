@@ -38,7 +38,6 @@
 
 <h2>Dienste bearbeiten</h2>
 <div class="card stack">
-	<p class="muted small">Spalten der Dienstliste – Symbol und Name ändern, sortieren, löschen oder neue hinzufügen.</p>
 	{#each dutyTypes as t, i (t.id)}
 		<div class="row">
 			<input value={t.icon} style="width: 3.5rem; text-align: center" aria-label="Symbol"

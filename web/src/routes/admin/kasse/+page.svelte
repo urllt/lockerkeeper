@@ -77,7 +77,7 @@
 		</label>
 	</div>
 	<div><button class="primary" type="submit">Buchen</button></div>
-	<p class="muted small">Strafen und Beiträge werden automatisch gebucht, wenn du sie in den Tabs „Strafen“ und „Beiträge“ als bezahlt markierst.</p>
+	<p class="muted small">Bezahlte Strafen und Beiträge werden automatisch gebucht.</p>
 </form>
 {/if}
 

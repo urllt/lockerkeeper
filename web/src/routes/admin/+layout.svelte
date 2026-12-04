@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CircleAlert } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
@@ -122,14 +123,13 @@
 		{#if loginError}<p class="error">{loginError}</p>{/if}
 		<p class="muted small">
 			{#if mode === 'code'}
-				Du bleibst danach auf diesem Gerät angemeldet. ·
 				<button class="link" type="button" onclick={() => switchMode('password')}>Mit Passwort anmelden</button>
 			{:else}
 				<button class="link" type="button" onclick={() => switchMode('code')}>Stattdessen Code per E-Mail</button>
 			{/if}
 		</p>
 	</div>
-	<p class="muted small">Noch kein Konto? Frag deinen Trainer nach dem Einladungslink für dein Team.</p>
+	<p class="muted small">Noch kein Konto? Den Einladungslink bekommst du vom Trainer.</p>
 	<a href={resolve('/')}>← Zur Startseite</a>
 {:else}
 	<h1>{admin.data?.team.name ?? 'Mein Team'}</h1>
@@ -141,7 +141,7 @@
 		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>
 
-	{#if admin.error}<p class="error">⚠️ {admin.error}</p>{/if}
+	{#if admin.error}<p class="error"><CircleAlert size={16} /> {admin.error}</p>{/if}
 
 	{#if forbidden}
 		<p class="notice">Dieser Bereich ist nur für Trainer{page.url.pathname.startsWith('/admin/log') ? ' und Kassenwarte' : ''}.</p>

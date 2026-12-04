@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Open account requests and the team invite link (coach only).
+	import { CircleAlert } from '@lucide/svelte';
 	import { accounts, deleteAccount, renewInvite, updateAccount } from '../accounts-store.svelte';
 	import { rowsOf } from '../checklist';
 	import { formatDate } from '../format';
@@ -28,7 +29,7 @@
 	}
 </script>
 
-{#if accounts.error}<p class="error">⚠️ {accounts.error}</p>{/if}
+{#if accounts.error}<p class="error"><CircleAlert size={16} /> {accounts.error}</p>{/if}
 
 {#if pending.length}
 	<h2>Anfragen <span class="badge">{pending.length}</span></h2>
@@ -57,15 +58,12 @@
 				{/each}
 			</tbody>
 		</table>
-		<p class="muted small">Prüfe, ob du die Person kennst, und verknüpfe sie mit ihrem Namen in der Liste.</p>
 	</div>
 {/if}
 
 <h2>Einladungslink</h2>
 <div class="card stack">
-	<p class="muted small" style="margin: 0">
-		Mit diesem Link kann sich jeder aus dem Team selbst ein Konto erstellen. Neue Konten musst du hier freigeben.
-	</p>
+	<p class="muted small" style="margin: 0">Neue Konten über diesen Link musst du hier freigeben.</p>
 	<div class="row">
 		<input class="grow" readonly value={inviteUrl} onfocus={(e) => e.currentTarget.select()} aria-label="Einladungslink" />
 		<button onclick={copy} disabled={!inviteUrl}>{copied ? 'Kopiert ✓' : 'Kopieren'}</button>

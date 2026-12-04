@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CircleAlert } from '@lucide/svelte';
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -62,7 +63,7 @@
 <h2>Mein Profil</h2>
 
 {#if message}<p class="notice">{message}</p>{/if}
-{#if error}<p class="error">⚠️ {error}</p>{/if}
+{#if error}<p class="error"><CircleAlert size={16} /> {error}</p>{/if}
 
 <div class="card row" style="gap: 1rem; align-items: flex-start">
 	<Avatar src={avatarUrl(user, '200x200')} size={88} alt="Profilbild" />
@@ -97,7 +98,6 @@
 	<div><button type="submit">Passwort ändern</button></div>
 </form>
 
-<p class="muted small">Was du darfst, hängt nur an den Rollen-Häkchen bei deinem Namen im Tab „Mitglieder“ – die setzt der Trainer.</p>
 
 <h3>Konto löschen</h3>
 <div class="card stack">

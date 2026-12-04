@@ -174,16 +174,14 @@
 		{/if}
 	{/if}
 
-	<p class="muted small" style="margin: 0">
-		Alle im Team sehen die Abwesenheiten. Ändern oder löschen können sie nur die Person selbst und der Trainer.
-	</p>
+	<p class="muted small" style="margin: 0">Alle im Team sehen die Abwesenheiten.</p>
 </div>
 
 <style>
 	.entry {
 		padding: 0.75rem;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--radius);
 	}
 	.line {
 		padding: 0.45rem 0;
