@@ -71,7 +71,7 @@
 				<strong class="what">{isMonetary(p) ? euro(p.amount) : description || penaltyKindLabel.other}</strong>
 			</div>
 		{:else}
-			<p class="muted" style="margin: 0">Keine offenen Strafen. 🎉</p>
+			<p class="muted" style="margin: 0">Keine offenen Strafen. Alles bezahlt.</p>
 		{/each}
 	</div>
 
@@ -105,9 +105,6 @@
 		{/each}
 	</div>
 
-	{#if myPenalties.length > openFines.length}
-		<p class="muted small">Erledigte und bezahlte Strafen findest du im Tab „Strafen“ (Häkchen „auch bezahlte / erledigte“).</p>
-	{/if}
 {/if}
 
 <style>

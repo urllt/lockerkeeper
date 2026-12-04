@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Team fund: balance on top, sub-tabs for transactions, fines and contributions.
+	import { CircleAlert } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { admin } from '#lib/admin-store.svelte.ts';
@@ -58,7 +59,7 @@
 		{/each}
 	</div>
 
-	{#if treasury.error}<p class="error">⚠️ {treasury.error}</p>{/if}
+	{#if treasury.error}<p class="error"><CircleAlert size={16} /> {treasury.error}</p>{/if}
 
 	{#if treasury.loaded}
 		{@render children()}
@@ -96,12 +97,12 @@
 	.segmented a {
 		white-space: nowrap;
 		padding: 0.45rem 1.1rem;
-		border-radius: 7px;
+		border-radius: 5px;
 		color: var(--muted);
 		text-decoration: none;
 	}
 	.segmented a.active {
-		background: var(--accent);
-		color: #fff;
+		background: var(--text);
+		color: var(--card);
 	}
 </style>

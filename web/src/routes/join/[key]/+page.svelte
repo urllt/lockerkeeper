@@ -62,10 +62,10 @@
 	<p class="error">{loadError}</p>
 	<p class="muted">Frag deinen Trainer nach dem aktuellen Einladungslink.</p>
 {:else if done}
-	<h1>Fast geschafft! 🎉</h1>
+	<h1>Fast fertig</h1>
 	<div class="card stack">
 		<p>Deine Anfrage für <strong>{team}</strong> ist beim Trainer angekommen.</p>
-		<p>Sobald er dich freigegeben hat, meldest du dich mit deiner E-Mail-Adresse an – du bekommst dann jedes Mal einen Code per E-Mail und bleibst auf deinem Gerät angemeldet.</p>
+		<p>Sobald er dich freigeschaltet hat, meldest du dich mit deiner E-Mail-Adresse an.</p>
 		<div><a class="button primary" href={resolve('/admin')}>Zur Anmeldung</a></div>
 	</div>
 {:else}
@@ -85,6 +85,6 @@
 		<label class="field">E-Mail <input type="email" autocomplete="email" bind:value={form.email} required /></label>
 		{#if error}<p class="error">{error}</p>{/if}
 		<div><button class="primary" type="submit" disabled={busy}>Anfrage senden</button></div>
-		<p class="muted small">Dein Trainer muss die Anfrage bestätigen. Ein Passwort brauchst du nicht – du meldest dich mit einem Code per E-Mail an.</p>
+		<p class="muted small">Kein Passwort nötig. Du bekommst einen Code per E-Mail.</p>
 	</form>
 {/if}

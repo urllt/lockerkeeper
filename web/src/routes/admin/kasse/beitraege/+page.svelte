@@ -105,10 +105,7 @@
 {/if}
 
 {#if excludeMode}
-	<p class="notice small">
-		Wer bei einem Beitrag ausgeschlossen ist, bekommt dort kein Kästchen (leeres Feld) und muss ihn nicht zahlen – auch
-		für Beiträge, die schon laufen. Mit „✓ Fertig“ geht es zurück zur Liste.
-	</p>
+	<p class="notice small">Wer ausgeschlossen ist, bekommt kein Kästchen und muss den Beitrag nicht zahlen.</p>
 {/if}
 
 {#if showForm}
@@ -138,10 +135,7 @@
 		onToggle={toggle}
 		onToggleExempt={toggleExempt}
 	/>
-	<p class="muted small" style="margin-top: .75rem">
-		Kästchen anklicken = bezahlt; das bucht den Betrag automatisch in die Kasse. Nochmal klicken storniert die Buchung.
-		Leeres Feld = ausgeschlossen. Inaktive (blass) zählen nicht mit.
-	</p>
+	<p class="muted small" style="margin-top: .75rem">Abhaken bucht den Betrag in die Kasse, nochmal klicken storniert.</p>
 	{#if canManageTreasury()}
 	<details>
 		<summary>Beiträge verwalten</summary>
@@ -156,7 +150,7 @@
 	</details>
 	{/if}
 {:else}
-	<p class="muted">Noch keine Beiträge. Lege mit „+ Beitrag“ den ersten an, z. B. „Saisonbeitrag 2026/27“ mit 30 €.</p>
+	<p class="muted">Noch keine Beiträge.</p>
 {/if}
 
 <style>

@@ -7,8 +7,12 @@
 	import { admin } from '../admin-store.svelte';
 	import { formatDate } from '../format';
 	import Avatar from './Avatar.svelte';
-	import ball from '../assets/favicon.svg';
-	import { nextTheme, setTheme, theme, themeIcon, themeLabel } from '../theme.svelte';
+	import { club } from '../club';
+	import { nextTheme, setTheme, theme, themeLabel, type Theme } from '../theme.svelte';
+	import { Moon, Sun, SunMoon } from '@lucide/svelte';
+
+	const themeIcon: Record<Theme, typeof Sun> = { auto: SunMoon, light: Sun, dark: Moon };
+	const ThemeIcon = $derived(themeIcon[theme.value]);
 
 	let open = $state(false);
 	let menu = $state<HTMLElement>();
@@ -33,7 +37,13 @@
 
 <header class="topbar">
 	<div class="inner">
-		<a class="brand" href={resolve('/')}><img src={ball} alt="" width="26" height="26" /> Kabinenwart</a>
+		<a class="brand" href={resolve('/')}>
+			<span class="crest" aria-hidden="true">{club.short}</span>
+			<span class="names">
+				<span class="app">Kabinenwart</span>
+				<span class="club">{club.name}<span class="dept"> · {club.department}</span></span>
+			</span>
+		</a>
 
 		<div class="right">
 		<button
@@ -42,7 +52,7 @@
 			title={`Darstellung: ${themeLabel[theme.value]} – klicken für ${themeLabel[nextTheme(theme.value)]}`}
 			aria-label={`Darstellung: ${themeLabel[theme.value]}`}
 		>
-			{themeIcon[theme.value]}
+			<ThemeIcon size={18} />
 		</button>
 		{#if user}
 			<div class="menu" bind:this={menu}>
@@ -102,6 +112,7 @@
 		top: 0;
 		z-index: 20;
 		background: var(--card);
+		border-top: 3px solid var(--accent-fill);
 		border-bottom: 1px solid var(--line);
 	}
 	.inner {
@@ -116,10 +127,45 @@
 	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.45rem;
-		font-weight: 700;
+		gap: 0.55rem;
 		text-decoration: none;
 		color: var(--text);
+		min-width: 0;
+	}
+	.crest {
+		flex: none;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		background: var(--accent-fill);
+		color: #fff;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-family: var(--font-head);
+		font-weight: 700;
+		font-size: 0.9rem;
+		letter-spacing: 0.02em;
+	}
+	.names {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.05;
+		min-width: 0;
+	}
+	.app {
+		font-family: var(--font-head);
+		font-weight: 700;
+		font-size: 1.25rem;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
+	.club {
+		font-size: 0.72rem;
+		color: var(--muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.menu {
 		position: relative;
@@ -189,5 +235,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
+	}
+	@media (max-width: 420px) {
+		.dept {
+			display: none;
+		}
 	}
 </style>

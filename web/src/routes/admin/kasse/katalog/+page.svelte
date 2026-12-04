@@ -81,8 +81,7 @@
 					<input type="number" min="1" max="240" bind:value={form.perMinutes} required />
 				</label>
 				<p class="muted small" style="grid-column: 1 / -1; margin: 0">
-					Beim Vergeben trägst du nur die Minuten ein, der Betrag wird ausgerechnet – z. B. 7 Min. zu spät = 2 angefangene
-					{form.perMinutes || '…'} Min. = 2 × {form.amount || '…'} €. Für Spieltage mit höherem Satz einfach einen eigenen Eintrag anlegen (z. B. „Zu spät zum Spiel“ mit 10 €).
+					Beispiel: 7 Min. zu spät = 2 angefangene {form.perMinutes || '…'} Min. = 2 × {form.amount || '…'} €.
 				</p>
 			{/if}
 		{/if}
@@ -172,12 +171,7 @@
 	</div>
 {/each}
 
-<p class="muted small">
-	Strafen werden im Tab „Strafen“ immer aus diesem Katalog vergeben. Änderungen am Betrag gelten für neu vergebene
-	Strafen – bereits vergebene behalten ihren Betrag. Sachstrafen buchen kein Geld, sie werden als „erledigt“ markiert.
-	Die Beschreibung sehen alle bei der vergebenen Strafe. Steht bei „pro angefangene … Min.“ eine Zahl, wird der Betrag
-	beim Vergeben aus den Minuten zu spät berechnet; leer = fester Betrag.
-</p>
+<p class="muted small">Ein geänderter Betrag gilt nur für neu vergebene Strafen. Die Beschreibung sehen alle.</p>
 
 <style>
 	.desc {

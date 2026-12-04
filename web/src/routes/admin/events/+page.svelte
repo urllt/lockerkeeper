@@ -119,7 +119,7 @@
 			<EventCard event={selected} {...cardProps} />
 		</div>
 	{:else}
-		<p class="muted small">Tippe auf einen Termin, um ihn zu öffnen und zu antworten.</p>
+		<p class="muted small">Tippe auf einen Termin, um zu antworten.</p>
 	{/if}
 {:else}
 	{#each upcoming.slice(0, limit) as e (e.id)}
@@ -144,10 +144,7 @@
 {#if view !== 'absences'}
 	<div class="card stack small" style="margin-top: 1.25rem">
 		<strong>Termine im eigenen Kalender</strong>
-		<p class="muted" style="margin: 0">
-			Einmal abonnieren – neue und geänderte Termine erscheinen dann automatisch im Handy- oder Computer-Kalender
-			(der Kalender fragt alle paar Stunden nach).
-		</p>
+		<p class="muted" style="margin: 0">Neue und geänderte Termine erscheinen automatisch im Kalender.</p>
 		<div class="row">
 			<a class="button small primary" href={calendarUrl.replace(/^https?:/, 'webcal:')}>Kalender abonnieren (iPhone, Mac, Outlook)</a>
 			<button class="small" onclick={() => navigator.clipboard.writeText(calendarUrl).then(() => showToast('Kalender-Link kopiert', 'info'))}>

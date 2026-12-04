@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MapPin } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { errorMessage } from '#lib/pb.ts';
@@ -121,7 +122,7 @@
 		<div class="small">
 			{#if e.meet}Treffen <strong>{localTime(e.meet)}</strong> · {/if}Beginn <strong>{localTime(e.start)}</strong>{#if e.end} · Ende <strong>{localTime(e.end)}</strong>{/if}
 		</div>
-		{#if e.location}<div class="small">📍 <a href={mapsUrl(e)} target="_blank" rel="noopener">{e.location}</a></div>{/if}
+		{#if e.location}<div class="small pin-line"><MapPin size={14} /> <a href={mapsUrl(e)} target="_blank" rel="noopener">{e.location}</a></div>{/if}
 		{#if e.notes}<div class="muted small" style="white-space: pre-line">{e.notes}</div>{/if}
 	</div>
 {/snippet}
@@ -167,10 +168,7 @@
 		<DutyMatrix {data} {me} />
 
 		<div class="stack" style="margin-top: 1rem">
-			<p class="muted small">
-				Leeres Feld = macht bei diesem Dienst nicht mit. Blasse Namen sind gerade inaktiv. „Ich bin“ wird nur auf diesem
-				Gerät gespeichert. Abhaken können nur Trainer und Kassenwart.
-			</p>
+			<p class="muted small">Leeres Feld = macht bei diesem Dienst nicht mit. Abhaken können nur Trainer und Kassenwart.</p>
 			<div>
 				<a class="button small" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}>
 					Per WhatsApp teilen
@@ -203,7 +201,7 @@
 					</tbody>
 				</table>
 			{:else}
-				<p style="margin: 0">Niemand hat etwas offen ✓</p>
+				<p style="margin: 0">Niemand hat etwas offen.</p>
 			{/if}
 		</div>
 
@@ -221,7 +219,7 @@
 				</div>
 			{/if}
 			<ContributionMatrix members={data.members} {me} contributions={fund.contributions} transactions={fund.transactions} editable={false} onToggle={() => {}} onToggleExempt={() => {}} />
-			<p class="muted small" style="margin-top: .5rem">✓ = bezahlt. Leeres Feld = muss diesen Beitrag nicht zahlen.</p>
+			<p class="muted small" style="margin-top: .5rem">Leeres Feld = muss diesen Beitrag nicht zahlen.</p>
 		{/if}
 
 		<h2>Offene Strafen</h2>
@@ -241,10 +239,10 @@
 					</tbody>
 				</table>
 			{:else}
-				<p style="margin: 0">Keine offenen Strafen 🎉</p>
+				<p style="margin: 0">Keine offenen Strafen. Alles bezahlt.</p>
 			{/if}
 		</div>
-		<p class="muted small">Bezahlt wird beim Kassenwart, der es hier abhakt.</p>
+		<p class="muted small">Bezahlt wird beim Kassenwart.</p>
 	{:else}
 		{#if upcoming.length}
 			{#each upcoming as e (e.id)}{@render eventCard(e)}{/each}
@@ -265,6 +263,11 @@
 {/if}
 
 <style>
+	.pin-line {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
 	.fund-open {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

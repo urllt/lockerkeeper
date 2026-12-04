@@ -101,7 +101,7 @@
 		{/each}
 	</div>
 	<div><button class="primary" type="submit" disabled={!names.trim()}>Hinzufügen</button></div>
-	<p class="muted small">Datenschutz: Die Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
+	<p class="muted small">Namen sind für alle mit dem Team-Link sichtbar. Vorname oder Spitzname reicht.</p>
 </form>
 {/if}
 
@@ -178,11 +178,9 @@
 {/if}
 
 <p class="muted small">
-	Jede Person kann beliebig viele Rollen haben{isCoach() ? '' : ' – ändern kann sie nur der Trainer'}. <strong>Inaktiv</strong> =
-	verletzt/pausiert: Name blass, zählt bei den offenen Diensten nicht mit. Ohne Rolle zählt jemand als Spieler.
-	<br />Die Häkchen allein bestimmen, was jemand in der App darf: <strong>Trainer</strong> verwaltet alles,
-	<strong>Kassenwart</strong> bearbeitet Dienste (inkl. Dienst-Spalten) und Kasse, alle anderen können alles sehen, aber nichts ändern.
-	{#if isCoach()}Ein heller Haken hinter dem Namen = mit einem Login (E-Mail) verknüpft; antippen, um den Login zu löschen.{/if}
+	<strong>Inaktiv</strong> = verletzt oder pausiert, zählt bei den Diensten nicht mit.
+	<strong>Trainer</strong> darf alles, <strong>Kassenwart</strong> Dienste und Kasse, alle anderen nur ansehen.
+	{#if isCoach()}<br />Heller Haken hinter dem Namen = hat einen Login. Antippen löscht den Login.{/if}
 </p>
 
 <style>

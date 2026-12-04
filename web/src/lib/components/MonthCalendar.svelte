@@ -92,7 +92,7 @@
 		background: transparent;
 	}
 	.day.today .num {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: #fff;
 		border-radius: 999px;
 		padding: 0 0.35rem;

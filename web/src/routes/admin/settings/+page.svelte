@@ -51,20 +51,14 @@
 			{#each DEFAULT_ANSWERS as [value, label] (value)}<option {value}>{label}</option>{/each}
 		</select>
 	</label>
-	<p class="muted small" style="margin: 0">
-		Gilt für Trainings, die ab jetzt angelegt werden. Bei jedem einzelnen Termin (auch Spielen) lässt sich die
-		Standard-Antwort beim Bearbeiten ändern – für eine bestehende Trainingsserie über „diesen und alle folgenden“.
-	</p>
+	<p class="muted small" style="margin: 0">Gilt für neu angelegte Trainings. Einzelne Termine lassen sich beim Bearbeiten ändern.</p>
 </div>
 
 <GameImport teamId={data.team.id} onImported={reload} />
 
 <h2>Link für das Team</h2>
 <div class="card stack">
-	<p class="muted small">
-		Diesen Link in die WhatsApp-Gruppe schicken. Jeder mit dem Link sieht die Dienste und Termine – ohne Login.
-		Suchmaschinen finden die Seite nicht.
-	</p>
+	<p class="muted small">Jeder mit diesem Link sieht Dienste und Termine, ohne Login.</p>
 	<label class="check">
 		<input
 			type="checkbox"
@@ -73,10 +67,7 @@
 		/>
 		<span>
 			Offene Beiträge und Strafen zeigen
-			<span class="muted small">
-				– Reiter „Kasse“: wer noch was zahlen muss, die Beitragsliste und offene Strafen. Kassenstand und Buchungen bleiben
-				privat.
-			</span>
+			<span class="muted small">(Kassenstand und Buchungen bleiben privat)</span>
 		</span>
 	</label>
 	<div class="row">
@@ -85,8 +76,7 @@
 	</div>
 	<div>
 		<button class="small danger" onclick={newKey}>Neuen Link erzeugen</button>
-		<span class="muted small">– falls der Link in falsche Hände geraten ist.</span>
+		<span class="muted small">Der alte Link funktioniert dann nicht mehr.</span>
 	</div>
 </div>
 
-<p class="muted small">Rollen, Konten und den Einladungslink verwaltet der Trainer im Tab „Mitglieder“. Die Dienst-Spalten bearbeiten Trainer und Kassenwart unten im Tab „Dienste“.</p>
