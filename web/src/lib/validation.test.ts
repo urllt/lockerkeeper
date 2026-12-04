@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absenceProblem, MSG } from './validation.ts';
+import { absenceProblem, codeDigits, MSG } from './validation.ts';
 
 const existing = [{ id: 'a1', member: 'ben', from: '2026-12-10 00:00:00.000Z', to: '2026-12-20 00:00:00.000Z' }];
 
@@ -27,4 +27,13 @@ test('handball.net team links', async () => {
 	assert.equal(isHandballNetTeam('74734'), true);
 	assert.equal(isHandballNetTeam('https://www.handball.net/club/1rz94gz'), false);
 	assert.equal(isHandballNetTeam('https://example.com/team/1'), false);
+});
+
+test('login code: only the digits count', () => {
+	assert.equal(codeDigits('033145'), '033145');
+	assert.equal(codeDigits('033145 '), '033145');
+	assert.equal(codeDigits(' 033 145\n'), '033145');
+	assert.equal(codeDigits('​033145'), '033145');
+	assert.equal(codeDigits('0331'), '0331');
+	assert.equal(codeDigits('0331459'), '033145');
 });

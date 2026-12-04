@@ -40,3 +40,10 @@ export function absenceProblem(
 	if (clash) return { field: 'from', message: MSG.absenceOverlap(name) };
 	return null;
 }
+
+/**
+ * Login code as typed, pasted or filled in from the mail app: only the digits, at most 6.
+ * Pasted codes often bring invisible extras (a space, "033 145", a line break) that a strict
+ * input pattern would reject although the code looks right.
+ */
+export const codeDigits = (value: string) => value.replace(/\D/g, '').slice(0, 6);
