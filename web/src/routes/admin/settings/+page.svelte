@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { pb } from '#lib/pb.ts';
+	import { errorMessage, pb } from '#lib/pb.ts';
 	import { admin, act, reload } from '#lib/admin-store.svelte.ts';
 	import GameImport from '#lib/components/GameImport.svelte';
 	import { DEFAULT_ANSWERS } from '#lib/format.ts';
-	import { errorMessage } from '#lib/pb.ts';
 	import { teamCodeOf, teamCodeProblem } from '#lib/validation.ts';
 	import FormError from '#lib/components/FormError.svelte';
+	import { lastTeam, setLastTeam } from '#lib/storage.ts';
 
 	const data = $derived(admin.data!);
 	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
@@ -42,8 +42,8 @@
 			return;
 		}
 		// "Zu meinem Team" on the start page follows the new code.
-		if (localStorage.getItem('lockerkeeper:last-team') === old) localStorage.setItem('lockerkeeper:last-team', code);
-		await act(async () => {});
+		if (lastTeam() === old) setLastTeam(code);
+		await reload();
 	}
 
 	function randomCode() {

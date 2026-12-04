@@ -3,7 +3,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { fineRateLabel, penaltyKindLabel } from '#lib/treasury.ts';
+	import { fineRateLabel, parseEuro, penaltyKindLabel } from '#lib/treasury.ts';
 	import type { PenaltyKind, PenaltyType } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -17,8 +17,6 @@
 		return counts;
 	});
 
-	const parseAmount = (v: string) => Math.abs(Number(String(v).replace(',', '.'))) || 0;
-
 	const emptyForm = (kind: PenaltyKind = 'money') => ({ name: '', kind, amount: '', byMinutes: false, perMinutes: 5, description: '' });
 	let form = $state(emptyForm());
 	const parseMinutes = (v: string) => Math.max(0, Math.round(Number(v) || 0));
@@ -29,7 +27,7 @@
 				team: data.team.id,
 				name: form.name.trim(),
 				kind: form.kind,
-				amount: form.kind === 'money' ? parseAmount(form.amount) : 0,
+				amount: form.kind === 'money' ? parseEuro(form.amount) : 0,
 				per_minutes: form.kind === 'money' && form.byMinutes ? form.perMinutes : 0,
 				description: form.description.trim()
 			})
@@ -149,7 +147,7 @@
 								<td class="nowrap">
 									<input value={String(t.amount).replace('.', ',')} inputmode="decimal" style="width: 5.5rem; text-align: right"
 										aria-label={`Betrag von ${t.name}`}
-										onchange={(e) => update(t, { amount: parseAmount(e.currentTarget.value) })} /> €
+										onchange={(e) => update(t, { amount: parseEuro(e.currentTarget.value) })} /> €
 									<div class="muted small per">
 										pro angefangene
 										<input type="number" min="0" max="240" value={t.per_minutes || ''} placeholder="–" aria-label={`Minuten-Block von ${t.name}`}

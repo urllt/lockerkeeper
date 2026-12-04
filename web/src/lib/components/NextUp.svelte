@@ -3,7 +3,7 @@
 	// and greyed out, so it is easy to see who is next and who comes after that.
 	// A Merkliste (e.g. "Bier offen") only shows who is on it; staff add and cross off names here.
 	import { columnStatus, currentRound, indexChecks, isList, listEntries, roundCount, rowsOf } from '../checklist';
-	import { formatDate } from '../format';
+	import { formatDate, formatDayMonth } from '../format';
 	import type { DutyCheck, DutyType, Member } from '../types';
 	import type { TeamData } from '../team-data';
 
@@ -23,8 +23,7 @@
 
 	const rows = $derived(rowsOf(data.members));
 	/** "04.12." – when somebody was put on a Merkliste. */
-	const since = (c: DutyCheck) =>
-		new Date((c.done_at || c.created).replace(' ', 'T')).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+	const since = (c: DutyCheck) => formatDayMonth(c.done_at || c.created);
 	const index = $derived(indexChecks(data.checks));
 	const summary = $derived(
 		[...data.dutyTypes]

@@ -1,4 +1,4 @@
-/** Helpers for the account endpoints (see accounts.pb.js). */
+/** Helpers for the custom endpoints: who is asking, team lookups, change log entries. */
 
 function teamByInvite(app, key) {
   if (!key || key.length < 16) throw new NotFoundError("Dieser Einladungslink ist ungültig oder abgelaufen.");
@@ -8,6 +8,31 @@ function teamByInvite(app, key) {
     throw new NotFoundError("Dieser Einladungslink ist ungültig oder abgelaufen.");
   }
 }
+
+/** Team of a public team link (team code) – otherwise 404. */
+function teamByPublicKey(app, key) {
+  if (!key) throw new NotFoundError("Unbekanntes Team.");
+  try {
+    return app.findFirstRecordByData("teams", "public_key", key);
+  } catch (_) {
+    throw new NotFoundError("Unbekanntes Team.");
+  }
+}
+
+/** A record of the given team – otherwise 404 with `message` (also for other teams' records). */
+function findInTeam(app, collection, id, teamId, message) {
+  let rec;
+  try {
+    rec = app.findRecordById(collection, String(id || ""));
+  } catch (_) {
+    throw new NotFoundError(message);
+  }
+  if (rec.getString("team") !== teamId) throw new NotFoundError(message);
+  return rec;
+}
+
+/** Name of a login for the change log: the profile name, else the e-mail address. */
+const accountName = (user) => user.getString("name") || user.getString("email");
 
 /** Role ticks of the member linked to a login ([] if not linked). */
 function rolesOfAccount(app, user) {
@@ -42,6 +67,7 @@ function requireCoachTeam(e) {
 const PRIVILEGED_ROLES = ["coach", "treasurer", "staff"];
 const isPrivileged = (member) => member.getStringSlice("roles").some((r) => PRIVILEGED_ROLES.indexOf(r) >= 0);
 
+/** Writes a change log entry – never fails the request because of the log. */
 function logEntry(app, data) {
   try {
     const col = app.findCollectionByNameOrId("audit_log");
@@ -61,4 +87,4 @@ function guardSelf(e, user, newRoles) {
   }
 }
 
-module.exports = { teamByInvite, requireRole, requireCoachTeam, isPrivileged, logEntry, rolesOfAccount, guardSelf };
+module.exports = { teamByInvite, teamByPublicKey, findInTeam, accountName, requireRole, requireCoachTeam, isPrivileged, logEntry, rolesOfAccount, guardSelf };

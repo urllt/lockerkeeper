@@ -9,6 +9,9 @@ export const formatDate = (value: string) =>
 export const formatTime = (value: string) =>
 	toDate(value).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
+/** "04.12." */
+export const formatDayMonth = (value: string) => toDate(value).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+
 export const formatDateTime = (value: string) => `${formatDate(value)}, ${formatTime(value)} Uhr`;
 
 /** Value for <input type="date"> / <input type="time"> in local time. */
@@ -21,17 +24,7 @@ export function toInputParts(value: string) {
 	};
 }
 
-/** Local date + time from form inputs → UTC string for PocketBase. */
-export const fromInputParts = (date: string, time: string) =>
-	new Date(`${date}T${time || '00:00'}`).toISOString().replace('T', ' ');
-
 export const todayInput = () => toInputParts(new Date().toISOString()).date;
-
-export const addDaysInput = (date: string, days: number) => {
-	const d = new Date(`${date}T12:00`);
-	d.setDate(d.getDate() + days);
-	return toInputParts(d.toISOString()).date;
-};
 
 export const kindLabel: Record<EventKind, string> = {
 	game: 'Spiel',

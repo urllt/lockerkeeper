@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Month overview: every event as a small chip; click opens it below.
-	import { fromPb, localTime, monthGrid } from '../events';
+	import { localTime, monthGrid } from '../events';
+	import { toDate } from '../format';
 	import type { TeamEvent } from '../types';
 
 	let {
@@ -18,7 +19,7 @@
 	const byDay = $derived.by(() => {
 		const map = new Map<string, TeamEvent[]>();
 		for (const e of events) {
-			const d = fromPb(e.start);
+			const d = toDate(e.start);
 			const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 			map.set(key, [...(map.get(key) ?? []), e]);
 		}

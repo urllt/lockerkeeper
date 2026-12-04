@@ -47,7 +47,7 @@ export interface PublicFund {
 	/** TEMPORARY: balance and all bookings, if the coach switched it on – null otherwise. */
 	ledger: Transaction[] | null;
 	/** TEMPORARY (with the bookings): paid / done fines with the date – null otherwise. */
-	settled: (Penalty & { settled_at: string })[] | null;
+	settled: (Penalty & { description: string })[] | null;
 }
 
 /**
@@ -84,7 +84,7 @@ export async function loadPublicFund(key: string): Promise<PublicFund> {
 		penaltyTypes: (res.penaltyTypes ?? []).map((t) => ({ ...base, ...t })),
 		ledger: res.ledger ? res.ledger.map((t) => ({ ...base, ...t, penalty: '', contribution: '', booked_by: '' })) : null,
 		settled: res.settled
-			? res.settled.map((p, i) => ({ ...base, ...p, id: `s${i}`, penalty_type: '', note: '', done_at: p.settled_at }))
+			? res.settled.map((p, i) => ({ ...base, ...p, id: `s${i}`, penalty_type: '', note: '', description: '', done_at: p.settled_at }))
 			: null
 	};
 }

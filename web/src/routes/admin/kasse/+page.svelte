@@ -3,7 +3,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, dateInputToPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { categoryLabel, euroSigned, transactionsCsv } from '#lib/treasury.ts';
+	import { categoryLabel, euroSigned, parseEuro, transactionsCsv } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
 	import type { Transaction, TransactionCategory } from '#lib/types.ts';
@@ -20,7 +20,7 @@
 
 	async function book(e: SubmitEvent) {
 		e.preventDefault();
-		const amount = Math.abs(Number(String(form.amount).replace(',', '.')));
+		const amount = parseEuro(form.amount);
 		if (!amount) return;
 		const ok = await treasuryAct(() =>
 			pb.collection('transactions').create({

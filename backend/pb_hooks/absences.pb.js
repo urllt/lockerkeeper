@@ -9,7 +9,7 @@ onRecordCreate((e) => {
 
 // Who entered it (the auth info is only available in the request hook).
 onRecordCreateRequest((e) => {
-  if (e.auth) e.record.set("created_by", e.auth.getString("name") || e.auth.getString("email"));
+  if (e.auth) e.record.set("created_by", require(`${__hooks}/lib/accounts.js`).accountName(e.auth));
   e.next();
 }, "absences");
 

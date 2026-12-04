@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { lastTeam } from '#lib/storage.ts';
 	import { teamCodeOf } from '#lib/validation.ts';
 
-	const LAST_KEY = 'lockerkeeper:last-team';
 	let code = $state('');
-	const last = typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_KEY) : null;
+	const last = lastTeam();
 
 	function open(e: SubmitEvent) {
 		e.preventDefault();

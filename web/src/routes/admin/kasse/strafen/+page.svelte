@@ -5,7 +5,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { euro, fineRateLabel, isMonetary, lateFine, openPerMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
+	import { euro, fineRateLabel, isMonetary, lateFine, openFinesByMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
 	import type { Penalty } from '#lib/types.ts';
@@ -19,18 +19,7 @@
 	let showSettled = $state(false);
 	const list = $derived(showSettled ? treasury.penalties : treasury.penalties.filter((p) => !isSettled(p)));
 
-	// Open money per person + open non-monetary fines per person.
-	const openByMember = $derived.by(() => {
-		const money = openPerMember(data.members, treasury.penalties, [], treasury.transactions);
-		const other = new Map<string, string[]>();
-		for (const p of treasury.penalties) {
-			if (!isMonetary(p) && !p.done_at) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
-		}
-		const ids = new Set([...[...money.entries()].filter(([, v]) => v.penalties > 0).map(([id]) => id), ...other.keys()]);
-		return [...ids]
-			.map((id) => ({ name: memberName.get(id) ?? '?', amount: money.get(id)?.penalties ?? 0, other: other.get(id) ?? [] }))
-			.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'));
-	});
+	const openByMember = $derived(openFinesByMember(data.members, treasury.penalties, treasury.transactions));
 
 	// ---- Give a fine (from the catalogue) -----------------------------------------------
 	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '', minutes: '' });
@@ -159,7 +148,7 @@
 	<h2>Offen pro Person</h2>
 	<div class="card">
 		<p class="names">
-			{#each openByMember as o, i (o.name)}<span class="nowrap"><strong>{o.name}</strong>
+			{#each openByMember as o, i (o.id)}<span class="nowrap"><strong>{o.name}</strong>
 				{[o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ')}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
 		</p>
 	</div>

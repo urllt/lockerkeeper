@@ -179,7 +179,7 @@ routerAdd(
     acc.logEntry(e.app, {
       team: team.id,
       actor: e.auth.id,
-      actor_name: e.auth.getString("name") || e.auth.getString("email"),
+      actor_name: acc.accountName(e.auth),
       action: "update",
       collection: "invite", // shown under "Mitglieder" in the change log
       record_id: team.id,

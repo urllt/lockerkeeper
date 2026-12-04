@@ -4,7 +4,8 @@
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { auth, isCoach } from '#lib/auth.svelte.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
-	import { followingIds, fromPb } from '#lib/events.ts';
+	import { followingIds } from '#lib/events.ts';
+	import { toDate } from '#lib/format.ts';
 	import EventCard from '#lib/components/EventCard.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import MonthCalendar from '#lib/components/MonthCalendar.svelte';
@@ -46,9 +47,9 @@
 		return () => clearInterval(t);
 	});
 
-	const sorted = $derived([...data.events].sort((a, b) => fromPb(a.start).getTime() - fromPb(b.start).getTime()));
-	const upcoming = $derived(sorted.filter((e) => fromPb(e.end || e.start).getTime() >= now - 3 * 3600 * 1000));
-	const past = $derived(sorted.filter((e) => fromPb(e.end || e.start).getTime() < now - 3 * 3600 * 1000).reverse());
+	const sorted = $derived([...data.events].sort((a, b) => toDate(a.start).getTime() - toDate(b.start).getTime()));
+	const upcoming = $derived(sorted.filter((e) => toDate(e.end || e.start).getTime() >= now - 3 * 3600 * 1000));
+	const past = $derived(sorted.filter((e) => toDate(e.end || e.start).getTime() < now - 3 * 3600 * 1000).reverse());
 
 	async function refresh() {
 		await Promise.all([reload(), loadAnswers()]);
