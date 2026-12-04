@@ -1,12 +1,13 @@
 <script lang="ts">
 	// Contribution list like the duty list: rows = members, columns = contributions, tick = paid.
-	import { GROUPS, groupOf, rowsOf } from '../checklist';
+	import { GROUPS, groupOf, roleLabels, rowsOf } from '../checklist';
 	import { contributionKey, contributionPayments, contributionStatus, euro, isExempt } from '../treasury';
 	import { formatDate } from '../format';
 	import type { Contribution, Member, Transaction } from '../types';
 
 	let {
 		members,
+		me = '',
 		contributions,
 		transactions,
 		excludeMode = false,
@@ -16,6 +17,7 @@
 		onToggleExempt
 	}: {
 		members: Member[];
+		me?: string;
 		contributions: Contribution[];
 		transactions: Transaction[];
 		excludeMode?: boolean;
@@ -50,8 +52,11 @@
 				{#if startsGroup(i)}
 					<tr class="group"><td class="name" colspan="99">{GROUPS.find((g) => g.id === groupOf(m))?.label}</td></tr>
 				{/if}
-				<tr class:inactive={groupOf(m) === 'inactive'}>
-					<td class="name">{m.name}</td>
+				{@const extra = roleLabels(m, ['player', 'inactive'])}
+				<tr class:me={m.id === me} class:inactive={groupOf(m) === 'inactive'}>
+					<td class="name" title={groupOf(m) === 'inactive' ? 'inaktiv' : undefined}>
+						{m.name}{#if extra}<span class="roles">{extra}</span>{/if}
+					</td>
 					{#each contributions as c (c.id)}
 						{@const paid = payments.get(contributionKey(c.id, m.id))}
 						{@const exempt = isExempt(m, c.id)}
@@ -148,6 +153,16 @@
 		color: var(--muted);
 		background: var(--bg);
 		padding-top: 0.5rem;
+	}
+	.roles {
+		display: block;
+		font-size: 0.7rem;
+		font-weight: 400;
+		color: var(--muted);
+	}
+	tr.me td {
+		background: var(--me);
+		font-weight: 600;
 	}
 	tr.inactive td.name {
 		color: var(--muted);
