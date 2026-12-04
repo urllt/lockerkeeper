@@ -6,7 +6,7 @@
 	import { formatDate, formatDateTime, kindLabel, toDate } from '#lib/format.ts';
 	import { localTime, mapsUrl, tasksOf } from '#lib/events.ts';
 	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
-	import { contributionPayments, contributionStatus, euro, isMonetary, openPerMember } from '#lib/treasury.ts';
+	import { categoryLabel, contributionPayments, contributionStatus, euro, euroSigned, isMonetary, openPerMember, totals } from '#lib/treasury.ts';
 	import ContributionMatrix from '#lib/components/ContributionMatrix.svelte';
 	import { rowsOf } from '#lib/checklist.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
@@ -22,7 +22,7 @@
 	const TABS = ['dienste', 'termine', 'kasse'] as const;
 	let tab = $state<(typeof TABS)[number]>(TABS.find((t) => location.hash === `#${t}`) ?? 'dienste');
 	// Open contributions and fines – only if the coach switched it on in the settings.
-	const noFund: PublicFund = { enabled: false, contributions: [], transactions: [], penalties: [] };
+	const noFund: PublicFund = { enabled: false, contributions: [], transactions: [], penalties: [], ledger: null };
 	let fund = $state<PublicFund>(noFund);
 	let showPast = $state(false);
 
@@ -62,6 +62,9 @@
 	const past = $derived(data?.events.filter((e) => toDate(e.start).getTime() <= now - 3 * 3600 * 1000).reverse() ?? []);
 
 	const fundPayments = $derived(contributionPayments(fund.transactions));
+	// TEMPORARY (until everybody can log in): balance and bookings, if switched on.
+	const ledgerSum = $derived(fund.ledger ? totals(fund.ledger) : null);
+	let ledgerLimit = $state(30);
 	const fundOpen = $derived(
 		data
 			? fund.contributions.map((c) => ({ c, ...contributionStatus(c, data!.members, fundPayments) })).filter((x) => x.open.length)
@@ -163,6 +166,14 @@
 			</label>
 		</div>
 
+		{#if fund.ledger && ledgerSum}
+			<div class="ledger-sum">
+				<div class="card"><div class="muted small">Kassenstand</div><div class="big" class:neg={ledgerSum.balance < 0}>{euro(ledgerSum.balance)}</div></div>
+				<div class="card"><div class="muted small">Einnahmen</div><div class="mid pos">{euro(ledgerSum.income)}</div></div>
+				<div class="card"><div class="muted small">Ausgaben</div><div class="mid neg">{euro(ledgerSum.expenses)}</div></div>
+			</div>
+		{/if}
+
 		<h2>Noch offen pro Person</h2>
 		<div class="card">
 			{#if openByMember.length}
@@ -218,6 +229,31 @@
 				<p style="margin: 0">Keine offenen Strafen. Alles bezahlt.</p>
 			{/if}
 		</div>
+
+		{#if fund.ledger}
+			<h2>Buchungen</h2>
+			<div class="card" style="overflow-x: auto">
+				<table class="fines ledger">
+					<thead><tr><th>Datum</th><th>Beschreibung</th><th>Name</th><th>Art</th><th>Betrag</th></tr></thead>
+					<tbody>
+						{#each fund.ledger.slice(0, ledgerLimit) as t (t.id)}
+							<tr class:me={!!me && t.member === me}>
+								<td class="nowrap">{formatDate(t.date)}</td>
+								<td>{t.description || '–'}</td>
+								<td>{t.member ? memberName(t.member) : ''}</td>
+								<td><span class="badge">{categoryLabel[t.category]}</span></td>
+								<td class="nowrap amount" class:neg={t.amount < 0}>{euroSigned(t.amount)}</td>
+							</tr>
+						{:else}
+							<tr><td colspan="5" class="muted">Noch keine Buchungen.</td></tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			{#if fund.ledger.length > ledgerLimit}
+				<button onclick={() => (ledgerLimit += 50)}>Ältere Buchungen anzeigen ({fund.ledger.length - ledgerLimit})</button>
+			{/if}
+		{/if}
 	{:else}
 		{#if upcoming.length}
 			{#each upcoming as e (e.id)}{@render eventCard(e)}{/each}
@@ -238,6 +274,33 @@
 {/if}
 
 <style>
+	.ledger-sum {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		gap: 0.75rem;
+		margin-bottom: 0.5rem;
+	}
+	.ledger-sum .card {
+		margin: 0;
+	}
+	.ledger-sum .big {
+		font-family: var(--font-head);
+		font-size: 2rem;
+		font-weight: 700;
+	}
+	.ledger-sum .mid {
+		font-size: 1.25rem;
+		font-weight: 600;
+	}
+	.pos {
+		color: var(--ok);
+	}
+	.neg {
+		color: var(--danger);
+	}
+	table.ledger td.amount {
+		text-align: right;
+	}
 	.tasks {
 		list-style: none;
 		margin: 0.4rem 0 0;

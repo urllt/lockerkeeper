@@ -6,7 +6,9 @@
  * "Offene Beiträge und Strafen zeigen" (teams.public_fund):
  *   - all contributions and who has paid them (member + date)
  *   - all open fines (unpaid money fines, non-monetary fines not done yet)
- * Nothing else of the team fund: no balance, no other bookings, no names of who booked.
+ * Nothing else of the team fund: no balance, no other bookings, no names of who booked –
+ * except, TEMPORARILY, with "Kassenstand und Buchungen zeigen" (teams.public_ledger):
+ *   - ledger: all bookings (date, amount, category, description, member), still without who booked
  */
 routerAdd("GET", "/api/lockerkeeper/public/{key}/fund", (e) => {
   const key = e.request.pathValue("key");
@@ -50,5 +52,16 @@ routerAdd("GET", "/api/lockerkeeper/public/{key}/fund", (e) => {
       description: amount > 0 ? "" : descriptions[p.getString("penalty_type")] || "",
     });
   }
-  return e.json(200, { enabled: true, contributions, payments, penalties });
+  // TEMPORARY (until everybody can log in): balance and bookings, see migration 1766900000.
+  const ledger = team.getBool("public_ledger")
+    ? $app.findRecordsByFilter("transactions", "team = {:team}", "-date,-created", 0, 0, byTeam).map((t) => ({
+        id: t.id,
+        date: t.getString("date"),
+        amount: t.getFloat("amount"),
+        category: t.getString("category"),
+        description: t.getString("description"),
+        member: t.getString("member"),
+      }))
+    : null;
+  return e.json(200, { enabled: true, contributions, payments, penalties, ledger });
 });

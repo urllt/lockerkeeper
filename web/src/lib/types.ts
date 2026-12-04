@@ -11,6 +11,8 @@ export interface Team extends BaseRecord {
 	default_answer_training?: DefaultAnswer;
 	/** Team link (no login) shows all open contributions and fines. */
 	public_fund?: boolean;
+	/** TEMPORARY: team link also shows the balance and all bookings (until everybody can log in). */
+	public_ledger?: boolean;
 }
 
 export interface Member extends BaseRecord {

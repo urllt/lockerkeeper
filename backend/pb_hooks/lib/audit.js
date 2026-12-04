@@ -38,6 +38,8 @@ const FIELD_LABEL = {
   location: "Ort",
   home: "Heimspiel",
   public_key: "Team-Code",
+  public_fund: "Team-Link: offene Beiträge und Strafen",
+  public_ledger: "Team-Link: Kassenstand und Buchungen",
   note: "Notiz",
   round: "Runde",
   member: "Mitglied",
