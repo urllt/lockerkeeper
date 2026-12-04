@@ -15,14 +15,14 @@ into more team features later (attendance, fines, team cash …).
   "I am …" highlighting, upcoming events, calendar subscription, WhatsApp sharing.
 - **Coach & treasurer** log in (button top right, profile menu with their details) to tick boxes,
   start new rounds; the coach also manages events, members, roles and settings.
+- **Fines by minutes late** (Kasse → Strafenkatalog): a fine can be "5 € per started 5 minutes";
+  when giving it, enter the minutes and the amount is calculated. The amount per block is prefilled
+  and can be changed (e.g. double on match days).
 - **Team fund** ("Kasse", only for coach and treasurer logins): balance, income, expenses and
   open amounts at the top; sub-tabs *Buchungen* (every payment in/out, CSV export), *Strafen*
   (fines from the catalogue, mark as paid / done), *Strafenkatalog* (every fine with its amount,
   plus non-monetary fines like "Kuchen mitbringen") and *Beiträge* (contribution list like the
   duty list – tick = paid). Paying a fine or contribution books it automatically.
-  Fines can be calculated from the *minutes late* ("5 € per started 5 minutes"): enter the
-  minutes when giving the fine; the amount per block is prefilled and can be changed (e.g. double
-  on match days).
 - **Accounts**: everybody can register via the team invite link; a coach approves new accounts
   and sets permissions (player / treasurer / coach). Login with a 6-digit code by e-mail (or a
   password); sessions last 90 days and renew on every visit, so regular users stay logged in.

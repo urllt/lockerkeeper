@@ -28,19 +28,6 @@ export function totals(transactions: Transaction[]) {
 	return { balance: cents(income - expenses), income: cents(income), expenses: cents(expenses) };
 }
 
-/**
- * Fine by minutes late: every started block costs `rate`.
- * 7 minutes, 5 € per started 5 minutes → 2 blocks → 10 €.
- */
-export function lateFine(minutes: number, perMinutes: number, rate: number) {
-	const blocks = minutes > 0 && perMinutes > 0 ? Math.ceil(minutes / perMinutes) : 0;
-	return { blocks, amount: cents(blocks * rate) };
-}
-
-/** "5,00 € pro angefangene 5 Min." or "2,00 €" */
-export const fineRateLabel = (t: { amount: number; per_minutes?: number }) =>
-	t.per_minutes ? `${euro(t.amount)} pro angefangene ${t.per_minutes} Min.` : euro(t.amount);
-
 /** Non-monetary fines (e.g. "Kuchen mitbringen") have no amount and are marked done instead of paid. */
 export const isMonetary = (p: { amount: number }) => (p.amount || 0) > 0;
 
@@ -126,3 +113,16 @@ export function transactionsCsv(transactions: Transaction[], memberName: (id: st
 	}
 	return lines.join('\r\n');
 }
+
+/**
+ * Fine by minutes late: every started block costs `rate`.
+ * 7 minutes, 5 € per started 5 minutes → 2 blocks → 10 €.
+ */
+export function lateFine(minutes: number, perMinutes: number, rate: number) {
+	const blocks = minutes > 0 && perMinutes > 0 ? Math.ceil(minutes / perMinutes) : 0;
+	return { blocks, amount: cents(blocks * rate) };
+}
+
+/** "5,00 € pro angefangene 5 Min." or "2,00 €" */
+export const fineRateLabel = (t: { amount: number; per_minutes?: number }) =>
+	t.per_minutes ? `${euro(t.amount)} pro angefangene ${t.per_minutes} Min.` : euro(t.amount);
