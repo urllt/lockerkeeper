@@ -24,8 +24,41 @@ export interface EventTimes {
 	start: string;
 	/** "HH:MM" – end, optional */
 	end: string;
-	/** hours before begin; 0 = no deadline */
+	/** none = answers until the begin, hours = hours before the begin, weekday = last weekday + time before */
+	deadlineMode: DeadlineMode;
+	/** hours before the begin (mode "hours") */
 	deadlineHours: number;
+	/** 1 = Monday … 7 = Sunday (mode "weekday") */
+	deadlineWeekday: number;
+	/** "HH:MM" (mode "weekday") */
+	deadlineTime: string;
+}
+
+export type DeadlineMode = 'none' | 'hours' | 'weekday';
+
+/** Hours to choose from for "hours before the begin". */
+export const DEADLINE_HOURS = [1, 2, 3, 6, 12, 24, 48, 72];
+
+/** Weekday 1 = Monday … 7 = Sunday of a date (local time). */
+const isoWeekday = (d: Date) => d.getDay() || 7;
+
+/** Last given weekday + time before the begin, e.g. "Wednesday 20:00" for a game on Saturday. */
+export function weekdayDeadline(start: Date, weekday: number, time: string): Date | null {
+	for (let back = 0; back <= 7; back++) {
+		const day = new Date(start);
+		day.setDate(day.getDate() - back);
+		if (isoWeekday(day) !== weekday) continue;
+		const candidate = at(localDate(day), time);
+		if (candidate < start) return candidate;
+	}
+	return null;
+}
+
+/** Deadline of an event starting at `start` (null = answers until the begin). */
+export function deadlineOf(start: Date, t: Pick<EventTimes, 'deadlineMode' | 'deadlineHours' | 'deadlineWeekday' | 'deadlineTime'>) {
+	if (t.deadlineMode === 'hours' && t.deadlineHours > 0) return new Date(start.getTime() - t.deadlineHours * 3600 * 1000);
+	if (t.deadlineMode === 'weekday' && t.deadlineTime) return weekdayDeadline(start, t.deadlineWeekday, t.deadlineTime);
+	return null;
 }
 
 /** Problem with the entered times (German), or null. The end must be after the begin. */
@@ -42,7 +75,7 @@ export function timesOn(date: string, t: EventTimes) {
 	const start = at(date, t.start);
 	const meet = t.meet ? at(date, t.meet) : null;
 	const end = t.end ? at(date, t.end) : null;
-	const deadline = t.deadlineHours > 0 ? new Date(start.getTime() - t.deadlineHours * 3600 * 1000) : null;
+	const deadline = deadlineOf(start, t);
 	return {
 		start: toPb(start),
 		meet: meet ? toPb(meet) : '',
@@ -80,13 +113,17 @@ export function localTime(value: string) {
 /** Times of an existing event as form values. */
 export function timesOf(ev: TeamEvent): EventTimes {
 	const start = fromPb(ev.start);
-	return {
-		date: localDate(start),
-		meet: localTime(ev.meet),
-		start: localTime(ev.start),
-		end: localTime(ev.end),
-		deadlineHours: ev.deadline ? Math.round((start.getTime() - fromPb(ev.deadline).getTime()) / 3600000) : 0
-	};
+	const base = { date: localDate(start), meet: localTime(ev.meet), start: localTime(ev.start), end: localTime(ev.end) };
+	const none = { deadlineMode: 'none' as DeadlineMode, deadlineHours: 24, deadlineWeekday: 3, deadlineTime: '20:00' };
+	if (!ev.deadline) return { ...base, ...none };
+	const deadline = fromPb(ev.deadline);
+	const hours = (start.getTime() - deadline.getTime()) / 3600000;
+	// Imported games and deadlines that aren't a round number of hours: "weekday + time".
+	const asWeekday = { deadlineWeekday: isoWeekday(deadline), deadlineTime: localTime(ev.deadline) };
+	const exact = weekdayDeadline(start, asWeekday.deadlineWeekday, asWeekday.deadlineTime);
+	const weekdayFits = !!exact && exact.getTime() === deadline.getTime();
+	if (weekdayFits && (ev.import_uid || !DEADLINE_HOURS.includes(hours))) return { ...base, ...none, deadlineMode: 'weekday', ...asWeekday };
+	return { ...base, ...none, deadlineMode: 'hours', deadlineHours: Math.round(hours * 100) / 100 };
 }
 
 /**
