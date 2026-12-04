@@ -130,8 +130,6 @@ export interface AuditEntry {
 	changes: AuditChange[] | null;
 }
 
-export type Permission = 'player' | 'treasurer' | 'coach';
-
 /** Login account. What it may do depends only on the role ticks of the linked member. */
 export interface StaffUser extends BaseRecord {
 	email: string;

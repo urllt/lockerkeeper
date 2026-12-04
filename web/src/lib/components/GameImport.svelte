@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Game schedule import from handball.net and the rules for all imported games (coach only).
 	import { pb, errorMessage } from '../pb';
-	import { DEFAULT_ANSWERS, WEEKDAYS } from '../format';
+	import { DEFAULT_ANSWERS, toDate, WEEKDAYS } from '../format';
 	import { isHandballNetTeam, MSG } from '../validation';
 	import { showToast } from '../toast.svelte';
 	import FormError from './FormError.svelte';
@@ -115,7 +115,7 @@
 
 	const lastRun = $derived(
 		saved?.last_run
-			? new Date(saved.last_run.replace(' ', 'T')).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+			? toDate(saved.last_run).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 			: ''
 	);
 </script>

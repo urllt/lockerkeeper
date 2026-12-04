@@ -121,13 +121,7 @@ function utf8Length(ch) {
  * last 30 days and everything in the future.
  */
 function serveCalendar(e, app) {
-  const key = e.request.pathValue("key");
-  let team;
-  try {
-    team = app.findFirstRecordByData("teams", "public_key", key);
-  } catch (_) {
-    throw new NotFoundError("Unbekanntes Team.");
-  }
+  const team = require(`${__hooks}/lib/accounts.js`).teamByPublicKey(app, e.request.pathValue("key"));
 
   // Last 30 days and everything in the future.
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().replace("T", " ");

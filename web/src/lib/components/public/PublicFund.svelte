@@ -6,21 +6,20 @@
 	import { rowsOf } from '../../checklist';
 	import {
 		categoryLabel,
-		contributionKey,
 		contributionPayments,
 		contributionStatus,
 		euro,
 		euroSigned,
 		fineRateLabel,
-		isExempt,
 		isMonetary,
-		openPerMember,
+		memberOverview,
+		openFinesByMember,
+		openTotals,
 		penaltyKindLabel,
 		totals
 	} from '../../treasury';
 	import ContributionMatrix from '../ContributionMatrix.svelte';
-	import type { PublicFund } from '../../team-data';
-	import type { TeamData } from '../../team-data';
+	import type { PublicFund, TeamData } from '../../team-data';
 
 	let {
 		data,
@@ -52,26 +51,11 @@
 	const rows = $derived(rowsOf(data.members));
 	const payments = $derived(contributionPayments(fund.transactions));
 	const sum = $derived(fund.ledger ? totals(fund.ledger) : null);
-	const openMoney = $derived.by(() => {
-		let total = 0;
-		for (const v of openPerMember(data.members, fund.penalties, fund.contributions, fund.transactions).values()) total += v.penalties + v.contributions;
-		return Math.round(total * 100) / 100;
-	});
-	const descriptionOf = (p: object) => ('description' in p && typeof p.description === 'string' ? p.description : '');
+	const open = $derived(openTotals(data.members, fund.penalties, fund.contributions, fund.transactions));
 
 	// ---- Meine Übersicht ----
 	const person = $derived(data.members.find((m) => m.id === me));
-	const myOpenFines = $derived(fund.penalties.filter((p) => p.member === me));
-	const myContributions = $derived(
-		person
-			? fund.contributions.map((c) => ({ c, exempt: isExempt(person, c.id), paid: payments.get(contributionKey(c.id, person.id)) }))
-			: []
-	);
-	const myPayments = $derived(fund.ledger ? fund.ledger.filter((t) => t.member === me) : []);
-	const myOpenMoney = $derived(
-		myOpenFines.filter(isMonetary).reduce((s, p) => s + p.amount, 0) +
-			myContributions.filter((x) => !x.exempt && !x.paid).reduce((s, x) => s + x.c.amount, 0)
-	);
+	const overview = $derived(person ? memberOverview(person, fund, fund.ledger ?? []) : null);
 
 	// ---- Buchungen ----
 	let ledgerLimit = $state(30);
@@ -83,16 +67,7 @@
 			? [...fund.penalties, ...fund.settled].sort((a, b) => b.date.localeCompare(a.date))
 			: fund.penalties
 	);
-	const settledAt = (p: { done_at: string }) => p.done_at;
-	const openByMember = $derived.by(() => {
-		const money = openPerMember(data.members, fund.penalties, [], fund.transactions);
-		const other = new Map<string, string[]>();
-		for (const p of fund.penalties) if (!isMonetary(p)) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
-		const ids = new Set([...[...money].filter(([, v]) => v.penalties > 0).map(([id]) => id), ...other.keys()]);
-		return [...ids]
-			.map((id) => ({ id, name: memberName(id), amount: money.get(id)?.penalties ?? 0, other: other.get(id) ?? [] }))
-			.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'));
-	});
+	const openByMember = $derived(openFinesByMember(data.members, fund.penalties, fund.transactions));
 
 	// ---- Strafenkatalog ----
 	const catalogue = $derived(
@@ -124,7 +99,7 @@
 	{/if}
 	<div class="card">
 		<div class="muted small">Noch offen</div>
-		<div class="mid">{euro(openMoney)}</div>
+		<div class="mid">{euro(open.penalties + open.contributions)}</div>
 	</div>
 </div>
 
@@ -143,34 +118,34 @@
 		</select>
 	</label>
 
-	{#if person}
+	{#if overview}
 		<div class="card compact">
 			<div class="totals">
-				<div class:due={myOpenMoney > 0}>
+				<div class:due={overview.openMoney > 0}>
 					<div class="muted small">Muss noch zahlen</div>
-					<div class="big">{euro(myOpenMoney)}</div>
+					<div class="big">{euro(overview.openMoney)}</div>
 				</div>
 				{#if fund.ledger}
 					<div>
 						<div class="muted small">Bisher eingezahlt</div>
-						<div class="big">{euro(myPayments.reduce((s, t) => s + t.amount, 0))}</div>
+						<div class="big">{euro(overview.paidTotal)}</div>
 					</div>
 				{/if}
 			</div>
 
 			<h3>Offene Strafen</h3>
-			{#each myOpenFines as p (p.id)}
+			{#each overview.openFines as p (p.id)}
 				<div class="line">
 					<span>{p.title} <span class="muted small">· {formatDate(p.date)}</span></span>
-					<strong class="what">{isMonetary(p) ? euro(p.amount) : descriptionOf(p) || penaltyKindLabel.other}</strong>
+					<strong class="what">{isMonetary(p) ? euro(p.amount) : p.description || penaltyKindLabel.other}</strong>
 				</div>
 			{:else}
 				<p class="muted line">Keine</p>
 			{/each}
 
-			{#if myContributions.length}
+			{#if overview.contributions.length}
 				<h3>Beiträge</h3>
-				{#each myContributions as x (x.c.id)}
+				{#each overview.contributions as x (x.c.id)}
 					<div class="line">
 						<span>{x.c.name} <span class="muted small">· {euro(x.c.amount)}{x.c.due ? ` · fällig bis ${formatDate(x.c.due)}` : ''}</span></span>
 						{#if x.paid}
@@ -186,7 +161,7 @@
 
 			{#if fund.ledger}
 				<h3>Zahlungen</h3>
-				{#each myPayments as t (t.id)}
+				{#each overview.payments as t (t.id)}
 					<div class="line">
 						<span>{t.description || categoryLabel[t.category]} <span class="muted small">· {formatDate(t.date)}</span></span>
 						<strong>{euroSigned(t.amount)}</strong>
@@ -246,12 +221,12 @@
 						<td>{memberName(p.member)}</td>
 						<td>{p.title}</td>
 						<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)}>
-							{isMonetary(p) ? euro(p.amount) : descriptionOf(p) || penaltyKindLabel.other}
+							{isMonetary(p) ? euro(p.amount) : p.description || penaltyKindLabel.other}
 						</td>
 						{#if showSettled}
 							<td class="nowrap">
-								{#if settledAt(p)}
-									<span class="badge ok">{isMonetary(p) ? 'bezahlt' : 'erledigt'} {formatDate(settledAt(p))}</span>
+								{#if p.done_at}
+									<span class="badge ok">{isMonetary(p) ? 'bezahlt' : 'erledigt'} {formatDate(p.done_at)}</span>
 								{:else}
 									<span class="badge">offen</span>
 								{/if}

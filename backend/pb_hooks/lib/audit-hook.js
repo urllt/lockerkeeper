@@ -4,6 +4,7 @@
  */
 
 const { describe } = require("./audit.js");
+const { accountName, logEntry, rolesOfAccount } = require("./accounts.js");
 
 /** Plain object with the record's field values. */
 function snapshot(record) {
@@ -35,11 +36,10 @@ function actorInfo(e) {
   if (auth.collection().name === "_superusers") {
     return { id: "", name: `Administrator (${auth.getString("email")})`, role: "admin" };
   }
-  const { rolesOfAccount } = require("./accounts.js");
   const roles = rolesOfAccount(e.app, auth);
   return {
     id: auth.id,
-    name: auth.getString("name") || auth.getString("email"),
+    name: accountName(auth),
     role: roles.indexOf("coach") >= 0 ? "coach" : roles.indexOf("treasurer") >= 0 ? "treasurer" : "player",
   };
 }
@@ -82,24 +82,17 @@ function prepare(e, action, before, after) {
 
 function save(e, prepared) {
   if (!prepared) return;
-  try {
-    const col = e.app.findCollectionByNameOrId("audit_log");
-    const entry = new Record(col, {
-      team: prepared.team,
-      actor: prepared.actor.id,
-      actor_name: prepared.actor.name,
-      actor_role: prepared.actor.role,
-      action: prepared.action,
-      collection: prepared.collection,
-      record_id: prepared.recordId,
-      summary: prepared.result.summary,
-      changes: prepared.result.changes,
-    });
-    e.app.save(entry);
-  } catch (err) {
-    // Never fail the user's request because of the log.
-    console.error("audit log failed:", err);
-  }
+  logEntry(e.app, {
+    team: prepared.team,
+    actor: prepared.actor.id,
+    actor_name: prepared.actor.name,
+    actor_role: prepared.actor.role,
+    action: prepared.action,
+    collection: prepared.collection,
+    record_id: prepared.recordId,
+    summary: prepared.result.summary,
+    changes: prepared.result.changes,
+  });
 }
 
 function write(e, action, before, after) {

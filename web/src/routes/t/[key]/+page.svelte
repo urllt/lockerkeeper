@@ -6,6 +6,7 @@
 	import { errorMessage } from '#lib/pb.ts';
 	import { loadPublicFund, loadTeamData, type PublicFund, type TeamData } from '#lib/team-data.ts';
 	import { rowsOf } from '#lib/checklist.ts';
+	import { chosenMember, setChosenMember, setLastTeam } from '#lib/storage.ts';
 	import DutyMatrix from '#lib/components/DutyMatrix.svelte';
 	import NextUp from '#lib/components/NextUp.svelte';
 	import PublicEvents from '#lib/components/public/PublicEvents.svelte';
@@ -34,8 +35,8 @@
 			.then((d) => {
 				data = d;
 				if (d) {
-					localStorage.setItem('lockerkeeper:last-team', k);
-					me = localStorage.getItem(`lockerkeeper:me:${k}`) ?? '';
+					setLastTeam(k);
+					me = chosenMember(k);
 					loadPublicFund(k)
 						.then((f) => (fund = f))
 						.catch(() => (fund = noFund));
@@ -47,8 +48,7 @@
 
 	function setMe(id: string) {
 		me = id;
-		if (id) localStorage.setItem(`lockerkeeper:me:${key}`, id);
-		else localStorage.removeItem(`lockerkeeper:me:${key}`);
+		setChosenMember(key, id);
 	}
 
 	const rows = $derived(data ? rowsOf(data.members) : []);

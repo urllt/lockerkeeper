@@ -19,24 +19,12 @@ routerAdd(
     const { auth, teamId, roles } = acc.requireRole(e);
     const body = e.requestInfo().body || {};
 
-    let event;
-    try {
-      event = e.app.findRecordById("events", String(body.event || ""));
-    } catch (_) {
-      throw new NotFoundError("Termin nicht gefunden.");
-    }
-    if (event.getString("team") !== teamId) throw new NotFoundError("Termin nicht gefunden.");
+    const event = acc.findInTeam(e.app, "events", body.event, teamId, "Termin nicht gefunden.");
 
     const ownMember = auth.getString("member");
     const memberId = String(body.member || ownMember || "");
     if (!memberId) throw new BadRequestError("Dein Login ist noch mit keinem Namen in der Mitgliederliste verknüpft.");
-    let member;
-    try {
-      member = e.app.findRecordById("members", memberId);
-    } catch (_) {
-      throw new NotFoundError("Mitglied nicht gefunden.");
-    }
-    if (member.getString("team") !== teamId) throw new NotFoundError("Mitglied nicht gefunden.");
+    const member = acc.findInTeam(e.app, "members", memberId, teamId, "Mitglied nicht gefunden.");
 
     const isCoach = roles.indexOf("coach") >= 0;
     const status = String(body.status || "");
@@ -52,7 +40,7 @@ routerAdd(
     });
     if (error) throw new BadRequestError(error);
 
-    const actorName = auth.getString("name") || auth.getString("email");
+    const actorName = acc.accountName(auth);
     e.app.runInTransaction((tx) => {
       const filter = "event = {:e} && member = {:m}";
       const params = { e: event.id, m: memberId };
@@ -118,11 +106,7 @@ routerAdd(
     const apply = (rec, data) => {
       for (const f of FIELDS) if (data[f] !== undefined) rec.set(f, data[f]);
     };
-    const own = (tx, id) => {
-      const rec = tx.findRecordById("events", String(id));
-      if (rec.getString("team") !== teamId) throw new NotFoundError("Termin nicht gefunden.");
-      return rec;
-    };
+    const own = (tx, id) => acc.findInTeam(tx, "events", id, teamId, "Termin nicht gefunden.");
 
     e.app.runInTransaction((tx) => {
       const col = tx.findCollectionByNameOrId("events");
@@ -147,7 +131,7 @@ routerAdd(
     acc.logEntry(e.app, {
       team: teamId,
       actor: auth.id,
-      actor_name: auth.getString("name") || auth.getString("email"),
+      actor_name: acc.accountName(auth),
       action: remove.length && !create.length && !update.length ? "delete" : create.length && !update.length ? "create" : "update",
       collection: "events",
       summary: `${label}: ${parts.join(", ")}`,

@@ -56,7 +56,7 @@ onRecordUpdateRequest((e) => {
     acc.logEntry(e.app, {
       team: e.record.getString("team"),
       actor: e.auth && e.auth.collection().name === "users" ? e.auth.id : "",
-      actor_name: e.auth ? e.auth.getString("name") || e.auth.getString("email") : "System",
+      actor_name: e.auth ? acc.accountName(e.auth) : "System",
       action: "update",
       collection: "attendance",
       record_id: e.record.id,

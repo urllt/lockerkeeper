@@ -10,7 +10,7 @@ services:
     # Only reachable from the NAS itself: from outside, the app is reached through the
     # Cloudflare tunnel, which talks to it over the Docker network. Behind the tunnel the app
     # trusts the visitor IP Cloudflare sends (CF-Connecting-IP) for its login limits – anyone who
-    # could reach this port directly could fake that header. See README → "Home network access".
+    # could reach this port directly could fake that header. See README → "Internet access: Cloudflare Tunnel".
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:8090:8090"
     volumes:

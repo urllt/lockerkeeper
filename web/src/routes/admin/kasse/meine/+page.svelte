@@ -3,64 +3,34 @@
 	import { auth } from '#lib/auth.svelte.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { treasury } from '#lib/treasury-store.svelte.ts';
-	import {
-		categoryLabel,
-		contributionKey,
-		contributionPayments,
-		euro,
-		euroSigned,
-		isExempt,
-		isMonetary,
-		penaltyKindLabel,
-		penaltyPayments
-	} from '#lib/treasury.ts';
+	import { categoryLabel, euro, euroSigned, isMonetary, memberOverview, penaltyKindLabel } from '#lib/treasury.ts';
 	import { formatDate } from '#lib/format.ts';
 
 	const data = $derived(admin.data!);
 	const me = $derived(data.members.find((m) => m.id === auth.user?.member));
-	const paidPenalties = $derived(penaltyPayments(treasury.transactions));
-	const paidContributions = $derived(contributionPayments(treasury.transactions));
-
-	const myPenalties = $derived(me ? treasury.penalties.filter((p) => p.member === me.id) : []);
-	const openFines = $derived(myPenalties.filter((p) => (isMonetary(p) ? !paidPenalties.has(p.id) : !p.done_at)));
-	const myContributions = $derived(
-		me
-			? treasury.contributions.map((c) => ({
-					c,
-					exempt: isExempt(me, c.id),
-					paid: paidContributions.get(contributionKey(c.id, me.id))
-				}))
-			: []
-	);
-	const myPayments = $derived(me ? treasury.transactions.filter((t) => t.member === me.id) : []);
-
-	const openMoney = $derived(
-		openFines.filter(isMonetary).reduce((s, p) => s + p.amount, 0) +
-			myContributions.filter((x) => !x.exempt && !x.paid).reduce((s, x) => s + x.c.amount, 0)
-	);
-	const paidTotal = $derived(myPayments.reduce((s, t) => s + t.amount, 0));
+	const overview = $derived(me ? memberOverview(me, treasury, treasury.transactions) : null);
 </script>
 
-{#if !me}
+{#if !overview}
 	<p class="notice">
 		Dein Konto ist noch mit keinem Namen in der Mitgliederliste verknüpft. Der Trainer kann das im Tab „Mitglieder“
 		erledigen – danach siehst du hier deine Strafen und Beiträge.
 	</p>
 {:else}
 	<div class="balance-grid">
-		<div class="card" class:due={openMoney > 0}>
+		<div class="card" class:due={overview.openMoney > 0}>
 			<div class="muted small">Ich muss noch zahlen</div>
-			<div class="big">{euro(openMoney)}</div>
+			<div class="big">{euro(overview.openMoney)}</div>
 		</div>
 		<div class="card">
 			<div class="muted small">Bisher eingezahlt</div>
-			<div class="big">{euro(paidTotal)}</div>
+			<div class="big">{euro(overview.paidTotal)}</div>
 		</div>
 	</div>
 
 	<h2>Meine offenen Strafen</h2>
 	<div class="card">
-		{#each openFines as p (p.id)}
+		{#each overview.openFines as p (p.id)}
 			{@const description = treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? ''}
 			<div class="row between line">
 				<span>
@@ -77,7 +47,7 @@
 
 	<h2>Meine Beiträge</h2>
 	<div class="card">
-		{#each myContributions as x (x.c.id)}
+		{#each overview.contributions as x (x.c.id)}
 			<div class="row between line">
 				<span>{x.c.name} <span class="muted small">· {euro(x.c.amount)}{x.c.due ? ` · fällig bis ${formatDate(x.c.due)}` : ''}</span></span>
 				{#if x.paid}
@@ -95,7 +65,7 @@
 
 	<h2>Meine Zahlungen</h2>
 	<div class="card">
-		{#each myPayments as t (t.id)}
+		{#each overview.payments as t (t.id)}
 			<div class="row between line">
 				<span>{t.description || categoryLabel[t.category]} <span class="muted small">· {formatDate(t.date)}</span></span>
 				<strong>{euroSigned(t.amount)}</strong>

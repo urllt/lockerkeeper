@@ -15,6 +15,9 @@ export const euro = (n: number) => euroFormat.format(n || 0);
 /** 12.5 → "+12,50 €", -3 → "−3,00 €" */
 export const euroSigned = (n: number) => (n < 0 ? '−' : '+') + euroFormat.format(Math.abs(n || 0));
 
+/** Typed amount "12,50" → 12.5 – always positive, 0 if it isn't a number. */
+export const parseEuro = (value: string | number) => Math.abs(Number(String(value).replace(',', '.'))) || 0;
+
 /** Rounds to cents to avoid floating point noise. */
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -82,6 +85,57 @@ export function openPerMember(
 		for (const m of contributionStatus(c, members, paidContributions).open) add(m.id, 'contributions', c.amount);
 	}
 	return result;
+}
+
+/** Fine still open: money not paid yet, or a non-monetary fine not done yet. */
+const isOpenFine = (p: Penalty, paid: Map<string, Transaction>) => (isMonetary(p) ? !paid.has(p.id) : !p.done_at);
+
+/**
+ * Open fines per person: money (sum) and non-monetary fines (titles) – people with the most
+ * money first, then by name.
+ */
+export function openFinesByMember(members: Member[], penalties: Penalty[], transactions: Transaction[]) {
+	const money = openPerMember(members, penalties, [], transactions);
+	const paid = penaltyPayments(transactions);
+	const other = new Map<string, string[]>();
+	for (const p of penalties) {
+		if (!isMonetary(p) && isOpenFine(p, paid)) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
+	}
+	const name = new Map(members.map((m) => [m.id, m.name]));
+	const ids = new Set([...[...money].filter(([, v]) => v.penalties > 0).map(([id]) => id), ...other.keys()]);
+	return [...ids]
+		.map((id) => ({ id, name: name.get(id) ?? '?', amount: money.get(id)?.penalties ?? 0, other: other.get(id) ?? [] }))
+		.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'de'));
+}
+
+/**
+ * "Meine Übersicht" of one person: open fines, every contribution with its state, payments,
+ * what is still to pay and what was paid so far. `payments` are the bookings to list (all
+ * bookings in the login area, the public ones on the team link).
+ */
+export function memberOverview<P extends Penalty>(
+	member: Member,
+	fund: { penalties: P[]; contributions: Contribution[]; transactions: Transaction[] },
+	payments: Transaction[]
+) {
+	const paidFines = penaltyPayments(fund.transactions);
+	const paidContributions = contributionPayments(fund.transactions);
+	const openFines = fund.penalties.filter((p) => p.member === member.id && isOpenFine(p, paidFines));
+	const contributions = fund.contributions.map((c) => ({
+		c,
+		exempt: isExempt(member, c.id),
+		paid: paidContributions.get(contributionKey(c.id, member.id))
+	}));
+	const myPayments = payments.filter((t) => t.member === member.id);
+	return {
+		openFines,
+		contributions,
+		payments: myPayments,
+		openMoney:
+			openFines.filter(isMonetary).reduce((s, p) => s + p.amount, 0) +
+			contributions.filter((x) => !x.exempt && !x.paid).reduce((s, x) => s + x.c.amount, 0),
+		paidTotal: myPayments.reduce((s, t) => s + t.amount, 0)
+	};
 }
 
 /** Sum of all open fines and contributions. */

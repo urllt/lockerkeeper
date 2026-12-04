@@ -1,12 +1,11 @@
 // Pure logic for events: series, deadlines, answers, month grid. Unit tested (events.test.ts).
 import { counts, groupOf, rowsOf } from './checklist.ts';
+import { toDate } from './format.ts';
 import { MSG, type Problem } from './validation.ts';
 import type { Attendance, AttendanceStatus, DefaultAnswer, EventTask, Member, TeamEvent } from './types.ts';
 
 /** PocketBase date string from a JS date. */
 export const toPb = (d: Date) => d.toISOString().replace('T', ' ');
-/** JS date from a PocketBase date string. */
-export const fromPb = (value: string) => new Date(value.replace(' ', 'T'));
 
 /** Local date + "HH:MM" → Date (in the browser's time zone). */
 function at(date: string, time: string) {
@@ -106,17 +105,17 @@ export function localDate(d: Date) {
 /** "HH:MM" in local time ('' for empty). */
 export function localTime(value: string) {
 	if (!value) return '';
-	const d = fromPb(value);
+	const d = toDate(value);
 	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** Times of an existing event as form values. */
 export function timesOf(ev: TeamEvent): EventTimes {
-	const start = fromPb(ev.start);
+	const start = toDate(ev.start);
 	const base = { date: localDate(start), meet: localTime(ev.meet), start: localTime(ev.start), end: localTime(ev.end) };
 	const none = { deadlineMode: 'none' as DeadlineMode, deadlineHours: 24, deadlineWeekday: 3, deadlineTime: '20:00' };
 	if (!ev.deadline) return { ...base, ...none };
-	const deadline = fromPb(ev.deadline);
+	const deadline = toDate(ev.deadline);
 	const hours = (start.getTime() - deadline.getTime()) / 3600000;
 	// Imported games and deadlines that aren't a round number of hours: "weekday + time".
 	const asWeekday = { deadlineWeekday: isoWeekday(deadline), deadlineTime: localTime(ev.deadline) };
@@ -136,11 +135,11 @@ export function followingUpdates(
 	fields: Pick<TeamEvent, 'title' | 'kind' | 'location' | 'notes' | 'default_answer'>,
 	times: EventTimes
 ) {
-	const from = fromPb(edited.start).getTime();
+	const from = toDate(edited.start).getTime();
 	return events
-		.filter((e) => e.series && e.series === edited.series && fromPb(e.start).getTime() >= from)
+		.filter((e) => e.series && e.series === edited.series && toDate(e.start).getTime() >= from)
 		.map((e) => {
-			const day = e.id === edited.id ? times.date : localDate(fromPb(e.start));
+			const day = e.id === edited.id ? times.date : localDate(toDate(e.start));
 			return { id: e.id, ...fields, ...timesOn(day, times) };
 		});
 }
@@ -152,11 +151,11 @@ export const mapsUrl = (ev: Pick<TeamEvent, 'location'>) =>
 /** Later events of the same series (incl. the given one). */
 export const followingIds = (events: TeamEvent[], ev: TeamEvent) =>
 	events
-		.filter((e) => e.series && e.series === ev.series && fromPb(e.start).getTime() >= fromPb(ev.start).getTime())
+		.filter((e) => e.series && e.series === ev.series && toDate(e.start).getTime() >= toDate(ev.start).getTime())
 		.map((e) => e.id);
 
 /** Until when members can answer: the deadline, or – without one – the begin. */
-export const answerLimit = (ev: TeamEvent) => fromPb(ev.deadline || ev.start).getTime();
+export const answerLimit = (ev: TeamEvent) => toDate(ev.deadline || ev.start).getTime();
 
 /** "noch 2 Tage 3 Std." / "noch 10 Std. 40 Min." / "noch 5 Min." – null when over. */
 export function countdown(until: number, now: number): string | null {

@@ -8,7 +8,10 @@ import {
 	euroSigned,
 	fineRateLabel,
 	lateFine,
+	memberOverview,
+	openFinesByMember,
 	openPerMember,
+	parseEuro,
 	openTotals,
 	totals,
 	transactionsCsv
@@ -100,4 +103,29 @@ test('fine per started 5 minutes late', () => {
 	assert.deepEqual(lateFine(3, 5, 0.5), { blocks: 1, amount: 0.5 });
 	assert.equal(fineRateLabel({ amount: 5, per_minutes: 5 }).replace(/\u00a0/g, ' '), '5,00 € pro angefangene 5 Min.');
 	assert.equal(fineRateLabel({ amount: 2 }).replace(/\u00a0/g, ' '), '2,00 €');
+});
+
+test('typed amounts', () => {
+	assert.equal(parseEuro('12,50'), 12.5);
+	assert.equal(parseEuro('-3'), 3);
+	assert.equal(parseEuro('abc'), 0);
+	assert.equal(parseEuro(''), 0);
+});
+
+test('open fines per person and one person\'s overview', () => {
+	const fine = (id: string, m: string, amount: number, extra: Partial<Penalty> = {}): Penalty => ({
+		...base, id, member: m, penalty_type: '', title: id, amount, date: '2026-12-01 10:00:00.000Z', note: '', done_at: '', ...extra
+	});
+	const members = [member('Bo'), member('Al'), member('Cy')];
+	const penalties = [fine('late', 'Bo', 5), fine('phone', 'Al', 5), fine('paid', 'Al', 2), fine('cake', 'Cy', 0), fine('done', 'Bo', 0, { done_at: 'x' })];
+	const transactions = [tx('t1', 2, { member: 'Al', penalty: 'paid', category: 'penalty' })];
+	assert.deepEqual(openFinesByMember(members, penalties, transactions), [
+		{ id: 'Al', name: 'Al', amount: 5, other: [] },
+		{ id: 'Bo', name: 'Bo', amount: 5, other: [] },
+		{ id: 'Cy', name: 'Cy', amount: 0, other: ['cake'] }
+	]);
+	const c: Contribution = { ...base, id: 'c1', name: 'Saison', amount: 30, due: '' };
+	const o = memberOverview(members[1], { penalties, contributions: [c], transactions }, transactions);
+	assert.deepEqual(o.openFines.map((p) => p.id), ['phone']);
+	assert.deepEqual([o.openMoney, o.paidTotal, o.payments.length, o.contributions[0].paid], [35, 2, 1, undefined]);
 });
