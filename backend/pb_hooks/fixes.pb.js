@@ -2,6 +2,7 @@
 
 /**
  * - events: the end must be after the begin, the meeting time not after the begin
+ * - team code: format and uniqueness with readable messages
  * - inactive members: automatic "no" for upcoming events (see lib/inactive.js)
  */
 
@@ -14,6 +15,19 @@ onRecordUpdate((e) => {
   require(`${__hooks}/lib/fixes.js`).checkTimes(e.record);
   e.next();
 }, "events");
+
+// ---- Team code (chosen by the coach) -----------------------------------------------------------------
+onRecordUpdateRequest((e) => {
+  const body = e.requestInfo().body || {};
+  if (body.public_key !== undefined && body.public_key !== e.record.original().getString("public_key")) {
+    const msg = require(`${__hooks}/lib/messages.js`);
+    const problem = require(`${__hooks}/lib/teamcode.js`).teamCodeProblem(body.public_key);
+    if (problem) throw new BadRequestError(problem);
+    const taken = e.app.findRecordsByFilter("teams", "public_key = {:k} && id != {:id}", "", 1, 0, { k: body.public_key, id: e.record.id });
+    if (taken.length) throw new BadRequestError(msg.TEAM_CODE_TAKEN);
+  }
+  e.next();
+}, "teams");
 
 // ---- Inactive members --------------------------------------------------------------------------
 onRecordAfterCreateSuccess((e) => {

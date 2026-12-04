@@ -12,7 +12,10 @@ export const MSG = {
 	IMPORT_BAD_URL: 'Bitte den Link zu eurer Mannschaft auf handball.net einfügen (z. B. https://www.handball.net/team/12345).',
 	DEADLINE_TIME: 'Bitte eine Uhrzeit für die Antwortfrist angeben.',
 	IMPORT_DEADLINE_TIME: 'Bitte eine Uhrzeit für die Antwortfrist angeben.',
-	IMPORT_DEADLINE_HOURS: 'Bitte angeben, wie viele Stunden vor Beginn die Antwortfrist endet.'
+	IMPORT_DEADLINE_HOURS: 'Bitte angeben, wie viele Stunden vor Beginn die Antwortfrist endet.',
+	TEAM_CODE_LENGTH: 'Der Team-Code muss 8 bis 40 Zeichen lang sein.',
+	TEAM_CODE_FORMAT: 'Der Team-Code darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten (z. B. waldsee-herren1).',
+	TEAM_CODE_TAKEN: 'Dieser Team-Code ist schon vergeben.'
 };
 
 /** Link to a team on handball.net (team page, calendar link or team number) – same check as the server. */
@@ -47,3 +50,26 @@ export function absenceProblem(
  * input pattern would reject although the code looks right.
  */
 export const codeDigits = (value: string) => value.replace(/\D/g, '').slice(0, 6);
+
+/**
+ * Team code as typed: lower case, umlauts spelled out, spaces/underscores → "-", anything else
+ * dropped. "Waldsee Männer_1" → "waldsee-maenner-1". Also used for codes typed on the start page.
+ */
+export function teamCodeOf(value: string): string {
+	return value
+		.trim()
+		.toLowerCase()
+		.replace(/ä/g, 'ae')
+		.replace(/ö/g, 'oe')
+		.replace(/ü/g, 'ue')
+		.replace(/ß/g, 'ss')
+		.replace(/[\s_]+/g, '-')
+		.replace(/[^a-z0-9-]/g, '');
+}
+
+/** null if the team code is fine (same rules as the server, backend/pb_hooks/lib/teamcode.js). */
+export function teamCodeProblem(code: string): string | null {
+	if (code.length < 8 || code.length > 40) return MSG.TEAM_CODE_LENGTH;
+	if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(code)) return MSG.TEAM_CODE_FORMAT;
+	return null;
+}

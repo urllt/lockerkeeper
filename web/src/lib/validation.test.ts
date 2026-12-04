@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absenceProblem, codeDigits, MSG } from './validation.ts';
+import { absenceProblem, codeDigits, MSG, teamCodeOf, teamCodeProblem } from './validation.ts';
 
 const existing = [{ id: 'a1', member: 'ben', from: '2026-12-10 00:00:00.000Z', to: '2026-12-20 00:00:00.000Z' }];
 
@@ -36,4 +36,20 @@ test('login code: only the digits count', () => {
 	assert.equal(codeDigits('​033145'), '033145');
 	assert.equal(codeDigits('0331'), '0331');
 	assert.equal(codeDigits('0331459'), '033145');
+});
+
+test('team code: typed text becomes a valid code', () => {
+	assert.equal(teamCodeOf(' Waldsee Männer_1 '), 'waldsee-maenner-1');
+	assert.equal(teamCodeOf('TG-Waldsee!'), 'tg-waldsee');
+	assert.equal(teamCodeOf('3vsk3scpfjx2n863'), '3vsk3scpfjx2n863');
+});
+
+test('team code: length and format', () => {
+	assert.equal(teamCodeProblem('waldsee-herren1'), null);
+	assert.equal(teamCodeProblem('3vsk3scpfjx2n863'), null);
+	assert.equal(teamCodeProblem('kurz'), MSG.TEAM_CODE_LENGTH);
+	assert.equal(teamCodeProblem('x'.repeat(41)), MSG.TEAM_CODE_LENGTH);
+	assert.equal(teamCodeProblem('-waldsee-h1'), MSG.TEAM_CODE_FORMAT);
+	assert.equal(teamCodeProblem('waldsee--h1'), MSG.TEAM_CODE_FORMAT);
+	assert.equal(teamCodeProblem('waldsee-h1-'), MSG.TEAM_CODE_FORMAT);
 });

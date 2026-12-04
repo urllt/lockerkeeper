@@ -504,6 +504,22 @@ try {
   const renewed = await api("POST", "/api/lockerkeeper/invite-key/renew", { token: A });
   check(renewed.status === 200 && renewed.json.key !== invite && (await api("GET", `/api/lockerkeeper/invite/${invite}`)).status === 404, "a new invite link invalidates the old one");
 
+  // Team code: the coach chooses it.
+  const setCode = (token, public_key) => api("PATCH", `/api/collections/teams/records/${teamA.id}`, { token, body: { public_key } });
+  const lookUp = async (key) => (await api("GET", `/api/collections/teams/records?filter=${encodeURIComponent(`public_key="${key}"`)}`, { headers: { "X-Team-Key": key } })).json.totalItems;
+  const oldCode = teamA.public_key;
+  const newCode = `smoke-a-${rand()}`;
+  const tooShort = await setCode(A, "kurz");
+  check(tooShort.status === 400 && /8 bis 40/.test(tooShort.text), "team code: too short is rejected with a clear message");
+  const badFormat = await setCode(A, "Waldsee_Herren1");
+  check(badFormat.status === 400 && /Kleinbuchstaben/.test(badFormat.text), "…so are capitals and other characters");
+  const taken = await setCode(A, teamB.public_key);
+  check(taken.status === 400 && /vergeben/.test(taken.text), "…and a code another team already has");
+  check((await setCode(T, newCode)).status >= 400, "the treasurer can't change the team code");
+  check((await setCode(A, newCode)).status === 200, "the coach sets their own team code");
+  check((await lookUp(newCode)) === 1 && (await lookUp(oldCode)) === 0, "the team link works with the new code, the old one doesn't");
+  teamA.public_key = newCode;
+
   // E-mail code login (only against a throw-away dev instance: it changes the mail settings).
   if (process.env.SMOKE_OTP === "1") {
     const { codes, close } = await startSmtpSink(2525);

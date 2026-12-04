@@ -36,7 +36,7 @@ const FIELD_LABEL = {
   start: "Beginn",
   location: "Ort",
   home: "Heimspiel",
-  public_key: "Team-Link",
+  public_key: "Team-Code",
   note: "Notiz",
   round: "Runde",
   member: "Mitglied",
@@ -136,8 +136,8 @@ function describe(input) {
     if (field === "public_key") {
       // Never write the secret key itself into the log.
       if (action !== "update" || before[field] === after[field]) continue;
-      from = "alter Link";
-      to = "neuer Link";
+      from = "alter Code";
+      to = "neuer Code";
     }
     if (from === to) continue;
     if (action !== "update" && from === "" && to === "") continue;
@@ -171,7 +171,7 @@ function describe(input) {
     if (collection === "events" && current.start) label += ` (${String(current.start).slice(0, 10)})`;
     summary = `${noun} ${VERB[action]}${label ? ": " + label : ""}`;
     if (action === "update" && collection === "teams" && changes.length === 1 && changes[0].field === "public_key") {
-      summary = "Neuer Team-Link erzeugt (alter Link ungültig)";
+      summary = "Team-Code geändert (alter Link ungültig)";
     }
   }
   return { summary, changes };

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { teamCodeOf } from '#lib/validation.ts';
 
 	const LAST_KEY = 'lockerkeeper:last-team';
 	let code = $state('');
@@ -8,7 +9,8 @@
 
 	function open(e: SubmitEvent) {
 		e.preventDefault();
-		const key = code.trim().split('/').pop();
+		// A pasted link or the code itself; "Waldsee-H1" works like "waldsee-h1".
+		const key = teamCodeOf(code.trim().replace(/\/+$/, '').split('/').pop() ?? '');
 		if (key) goto(resolve('/t/[key]', { key }));
 	}
 </script>

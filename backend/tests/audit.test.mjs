@@ -33,7 +33,7 @@ test("updates without visible change are not logged", () => {
 
 test("new team link is described without revealing the key", () => {
   const r = describe({ collection: "teams", action: "update", before: { name: "T", public_key: "old" }, after: { name: "T", public_key: "new" }, nameOf });
-  assert.equal(r.summary, "Neuer Team-Link erzeugt (alter Link ungültig)");
+  assert.equal(r.summary, "Team-Code geändert (alter Link ungültig)");
   assert.equal(JSON.stringify(r).includes("new"), false);
 });
 
