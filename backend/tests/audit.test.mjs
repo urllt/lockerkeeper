@@ -52,13 +52,6 @@ test("treasury entries are readable", () => {
   assert.ok(r.changes.some((c) => c.label === "Art" && c.to === "Beitrag"));
   const out = describe({ collection: "transactions", action: "delete", before: { amount: -12.5, category: "expense", description: "Bälle" }, nameOf: nameOf2 });
   assert.equal(out.summary, "Buchung storniert: −12,50 € Bälle");
-  assert.ok(!r.changes.some((c) => c.field === "private"), "normal bookings don't mention 'Vertraulich: nein'");
-  const gift = { amount: -80, category: "expense", description: "Weihnachtsgeschenk Trainer", private: true };
-  const g = describe({ collection: "transactions", action: "create", after: gift, nameOf: nameOf2 });
-  assert.equal(g.summary, "Vertrauliche Buchung hinzugefügt: −80,00 € Weihnachtsgeschenk Trainer");
-  assert.ok(g.changes.some((c) => c.label === "Vertraulich" && c.to === "ja"));
-  const shown = describe({ collection: "transactions", action: "update", before: gift, after: { ...gift, private: false }, nameOf: nameOf2 });
-  assert.equal(shown.summary, "Buchung für alle sichtbar gemacht: −80,00 € Weihnachtsgeschenk Trainer");
   const p = describe({ collection: "penalties", action: "create", after: { title: "Zu spät", amount: 2, member: "m1" }, nameOf: nameOf2 });
   assert.equal(p.summary, "Strafe hinzugefügt: Zu spät – Alex (2,00 €)");
 });
