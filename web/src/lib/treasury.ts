@@ -28,12 +28,6 @@ export function totals(transactions: Transaction[]) {
 	return { balance: cents(income - expenses), income: cents(income), expenses: cents(expenses) };
 }
 
-/** Sum and count of the confidential bookings (only treasurers get them from the server). */
-export function privateTotals(transactions: Transaction[]) {
-	const hidden = transactions.filter((t) => t.private);
-	return { count: hidden.length, sum: cents(hidden.reduce((s, t) => s + t.amount, 0)) };
-}
-
 /** Non-monetary fines (e.g. "Kuchen mitbringen") have no amount and are marked done instead of paid. */
 export const isMonetary = (p: { amount: number }) => (p.amount || 0) > 0;
 
@@ -104,7 +98,7 @@ export function openTotals(members: Member[], penalties: Penalty[], contribution
 /** CSV export of transactions (semicolon separated, as Excel in Germany expects). */
 export function transactionsCsv(transactions: Transaction[], memberName: (id: string) => string) {
 	const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-	const lines = [['Datum', 'Art', 'Beschreibung', 'Mitglied', 'Betrag', 'Gebucht von', 'Vertraulich'].join(';')];
+	const lines = [['Datum', 'Art', 'Beschreibung', 'Mitglied', 'Betrag', 'Gebucht von'].join(';')];
 	for (const t of transactions) {
 		lines.push(
 			[
@@ -113,8 +107,7 @@ export function transactionsCsv(transactions: Transaction[], memberName: (id: st
 				esc(t.description),
 				esc(t.member ? memberName(t.member) : ''),
 				t.amount.toFixed(2).replace('.', ','),
-				esc(t.booked_by),
-				t.private ? 'ja' : ''
+				esc(t.booked_by)
 			].join(';')
 		);
 	}

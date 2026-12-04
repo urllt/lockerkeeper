@@ -3,8 +3,8 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { admin } from '#lib/admin-store.svelte.ts';
-	import { canViewTreasury, isTreasurer, reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
-	import { euro, openTotals, privateTotals, totals } from '#lib/treasury.ts';
+	import { canViewTreasury, reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
+	import { euro, openTotals, totals } from '#lib/treasury.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -14,7 +14,6 @@
 	});
 
 	const sum = $derived(totals(treasury.transactions));
-	const hidden = $derived(privateTotals(treasury.transactions));
 	const open = $derived(
 		openTotals(admin.data?.members ?? [], treasury.penalties, treasury.contributions, treasury.transactions)
 	);
@@ -35,12 +34,6 @@
 		<div class="card balance">
 			<div class="muted small">Kassenstand</div>
 			<div class="big" class:negative={sum.balance < 0}>{euro(sum.balance)}</div>
-			{#if isTreasurer() && hidden.count}
-				<div class="muted small">
-					inkl. {hidden.count} vertrauliche Buchung{hidden.count === 1 ? '' : 'en'} – alle anderen sehen
-					{euro(sum.balance - hidden.sum)}
-				</div>
-			{/if}
 		</div>
 		<div class="card">
 			<div class="muted small">Einnahmen</div>

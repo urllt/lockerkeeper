@@ -16,8 +16,6 @@ export const treasury = $state<{
 /** Everybody in the team sees the whole team fund; only coach and treasurer change it. */
 export const canViewTreasury = () => !!auth.user;
 export const canManageTreasury = () => !!auth.user && (auth.roles.includes('coach') || auth.roles.includes('treasurer'));
-/** Only the Kassenwart tick allows confidential bookings – coaches without it don't see them. */
-export const isTreasurer = () => !!auth.user && auth.roles.includes('treasurer');
 
 export async function reloadTreasury() {
 	if (!auth.user) return;

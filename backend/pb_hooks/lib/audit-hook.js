@@ -70,9 +70,7 @@ function prepare(e, action, before, after) {
   const values = after || before || {};
   const team = collection === "teams" ? e.record.id : values.team;
   if (!team) return null;
-  // Confidential bookings: the log entry is only visible to treasurers, too.
-  const isPrivate = !!((before && before.private) || (after && after.private));
-  return { collection, action, team, recordId: e.record.id, actor: actorInfo(e), result, isPrivate };
+  return { collection, action, team, recordId: e.record.id, actor: actorInfo(e), result };
 }
 
 function save(e, prepared) {
@@ -89,7 +87,6 @@ function save(e, prepared) {
       record_id: prepared.recordId,
       summary: prepared.result.summary,
       changes: prepared.result.changes,
-      private: !!prepared.isPrivate,
     });
     e.app.save(entry);
   } catch (err) {
