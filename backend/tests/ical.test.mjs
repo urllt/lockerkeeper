@@ -74,3 +74,16 @@ test("no map link without a place", () => {
   const ics = buildCalendar({ team: { id: "t", name: "T" }, events: [{ id: "e1", title: "Training", kind: "training", start: "2026-12-03 19:00:00.000Z" }] });
   assert.doesNotMatch(ics, /URL:|LOCATION:|Karte/);
 });
+
+test("tasks of an event appear in the description", () => {
+  const ics = buildCalendar({
+    team: { id: "t", name: "T" },
+    events: [
+      {
+        id: "e1", title: "Heimspiel", start: "2026-01-10 18:00:00.000Z", kind: "game",
+        tasks: [{ name: "Thekendienst", who: "Marc O." }, { name: "Kasse", who: "" }],
+      },
+    ],
+  });
+  assert.match(ics.replace(/\r\n /g, ""), /Aufgaben:\\nThekendienst: Marc O\.\\nKasse: noch offen/);
+});

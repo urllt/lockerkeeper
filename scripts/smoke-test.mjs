@@ -380,6 +380,39 @@ try {
   const ics2 = (await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`)).text;
   check(/BEGIN:VEVENT/.test(ics2) && !/Krank/.test(ics2), "calendar feed has the events, but never reasons");
 
+  // Tasks at events (Thekendienst …): the coach adds and assigns, players take open ones for themselves.
+  const taskEv = (await mk(A, "events", { team: teamA.id, title: "Heimspiel", kind: "game", start: inDays(4) })).json;
+  const task = (await mk(A, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Thekendienst", member: "" })).json;
+  const task2 = (await mk(A, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Thekendienst", member: ms[0].id })).json;
+  check(task.id && task2.member === ms[0].id, "the coach adds tasks to an event, open or already assigned");
+  check((await mk(P, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Nope" })).status >= 400, "players can't add tasks");
+  check((await mk(T, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Nope" })).status >= 400, "the treasurer can't add tasks");
+  check((await mk(B, "event_tasks", { team: teamB.id, event: taskEv.id, name: "Fremd" })).status >= 400, "coach B can't add tasks to team A's events");
+  const patchTask = (token, id, body) => api("PATCH", `/api/collections/event_tasks/records/${id}`, { token, body });
+  check((await patchTask(P, task.id, { member: ms[0].id })).status === 404, "players can't put somebody else on a task");
+  check((await patchTask(P, task.id, { member: ms[2].id, name: "Umbenannt" })).status === 404, "players can't rename a task while taking it");
+  check((await patchTask(P, task.id, { member: ms[2].id })).status === 200, "a player takes an open task");
+  check((await patchTask(P, task2.id, { member: ms[2].id })).status === 404, "…but not one somebody else already has");
+  check((await patchTask(P, task2.id, { member: "" })).status === 404, "…and can't give back somebody else's task");
+  const taskLog = (await api("GET", `/api/collections/audit_log/records?perPage=50&filter=${encodeURIComponent('collection = "event_tasks"')}`, { token: A })).json;
+  check(taskLog.items.some((x) => x.summary.startsWith("Aufgabe übernommen: Thekendienst bei „Heimspiel“")), "taking a task appears in the change log");
+  const icsTasks = (await api("GET", `/api/lockerkeeper/ical/${teamA.public_key}`)).text.replace(/\r\n /g, "");
+  check(/Aufgaben:\\nThekendienst: /.test(icsTasks), "the calendar feed lists the tasks of an event");
+  check((await patchTask(P, task.id, { member: "" })).status === 200, "the player gives their own task back");
+  check((await patchTask(A, task.id, { member: ms[1].id })).status === 200, "the coach assigns anybody");
+  const memberB = (await mk(B, "members", { team: teamB.id, name: "Fremd Spieler" })).json;
+  check(memberB.id && (await patchTask(A, task.id, { member: memberB.id })).status >= 400, "…but nobody from another team");
+  const pubTasks = (await api("GET", `/api/collections/event_tasks/records?filter=${encodeURIComponent(`event="${taskEv.id}"`)}`, { headers: { "X-Team-Key": teamA.public_key } })).json;
+  check(pubTasks.totalItems === 2, "the public team link shows the tasks");
+  check((await api("GET", "/api/collections/event_tasks/records", { token: B })).json.totalItems === 0, "coach B doesn't see team A's tasks");
+  check((await api("DELETE", `/api/collections/event_tasks/records/${task.id}`, { token: P })).status === 404, "players can't delete tasks");
+  const pastEv = (await mk(A, "events", { team: teamA.id, title: "Vorbei", kind: "game", start: inDays(-2) })).json;
+  const pastTask = (await mk(A, "event_tasks", { team: teamA.id, event: pastEv.id, name: "Kasse" })).json;
+  check((await patchTask(P, pastTask.id, { member: ms[2].id })).status === 404, "players can't take tasks of past events");
+  check((await api("DELETE", `/api/collections/events/records/${pastEv.id}`, { token: A })).status === 204 &&
+    (await api("GET", `/api/collections/event_tasks/records/${pastTask.id}`, { token: A })).status === 404, "deleting an event deletes its tasks");
+  check((await api("DELETE", `/api/collections/event_tasks/records/${task2.id}`, { token: A })).status === 204, "the coach deletes tasks");
+
   // Fixes: coach-only events, times, coach answers without reason, inactive members, public names
   check((await mk(T, "events", { team: teamA.id, title: "Kasse", kind: "other", start: inDays(3) })).status >= 400, "the treasurer can't create events");
   check((await api("PATCH", `/api/collections/events/records/${open.id}`, { token: T, body: { title: "x" } })).status === 404, "the treasurer can't change events");

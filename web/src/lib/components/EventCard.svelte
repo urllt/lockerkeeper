@@ -1,22 +1,24 @@
 <script lang="ts">
-	// One event: times, deadline countdown, answers (yes / maybe / no) and who is coming.
-	import { MapPin, Timer, Users } from '@lucide/svelte';
+	// One event: times, tasks (Thekendienst …), deadline countdown, answers (yes / maybe / no) and who is coming.
+	import { ClipboardList, MapPin, Timer, Users, X } from '@lucide/svelte';
 	import { pb, errorMessage } from '../pb';
 	import { kindLabel } from '../format';
 	import { showToast } from '../toast.svelte';
-	import { answerLimit, countdown, fromPb, localTime, mapsUrl, summarize } from '../events';
-	import type { Attendance, AttendanceReason, AttendanceStatus, Member, TeamEvent } from '../types';
+	import { answerLimit, assignable, countdown, fromPb, localTime, mapsUrl, summarize, TASK_NAME_MAX, taskNames, tasksOf } from '../events';
+	import type { Attendance, AttendanceReason, AttendanceStatus, EventTask, Member, TeamEvent } from '../types';
 
 	let {
 		event,
 		members,
 		attendance,
 		reasons,
+		tasks = [],
 		me,
 		isCoach,
 		canManage,
 		now,
 		onChanged,
+		onTasksChanged,
 		onEdit,
 		onDelete
 	}: {
@@ -24,11 +26,14 @@
 		members: Member[];
 		attendance: Attendance[];
 		reasons: AttendanceReason[];
+		/** All tasks of the team (the ones of this event are picked here). */
+		tasks?: EventTask[];
 		me: string;
 		isCoach: boolean;
 		canManage: boolean;
 		now: number;
 		onChanged: () => void;
+		onTasksChanged?: () => void;
 		onEdit?: (e: TeamEvent) => void;
 		onDelete?: (e: TeamEvent, scope: 'one' | 'following') => void;
 	} = $props();
@@ -82,6 +87,50 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	// ---- Tasks ----
+	const myTasks = $derived(tasksOf(event.id, tasks));
+	const taken = $derived(myTasks.filter((t) => t.member).length);
+	const suggestions = $derived(taskNames(tasks));
+	const people = $derived(assignable(members));
+	let addingTask = $state(false);
+	let taskName = $state('');
+	let taskCount = $state(1);
+
+	async function taskAction(fn: () => Promise<unknown>) {
+		busy = true;
+		try {
+			await fn();
+		} catch (err) {
+			showToast(errorMessage(err));
+		} finally {
+			busy = false;
+			onTasksChanged?.();
+		}
+	}
+
+	function addTask(e: SubmitEvent) {
+		e.preventDefault();
+		const name = taskName.trim().replace(/\s+/g, ' ');
+		if (!name) return showToast('Bitte gib einen Namen für die Aufgabe ein, z. B. Thekendienst.');
+		const sort = Math.max(0, ...myTasks.map((t) => t.sort || 0)) + 1;
+		taskAction(async () => {
+			for (let i = 0; i < taskCount; i++) {
+				await pb.collection('event_tasks').create({ team: event.team, event: event.id, name, member: '', sort: sort + i });
+			}
+			taskName = '';
+			taskCount = 1;
+			addingTask = false;
+		});
+	}
+
+	const setTaskMember = (t: EventTask, member: string) => taskAction(() => pb.collection('event_tasks').update(t.id, { member }));
+
+	function removeTask(t: EventTask) {
+		const who = nameOf(t.member);
+		if (!confirm(`Aufgabe „${t.name}“${who ? ` (${who})` : ''} entfernen?`)) return;
+		taskAction(() => pb.collection('event_tasks').delete(t.id));
 	}
 
 	const weekday = $derived(start.toLocaleDateString('de-DE', { weekday: 'short' }));
@@ -142,6 +191,77 @@
 		<p class="notes small">
 			{#each linkParts(event.notes) as part, i (i)}{#if part.url}<a href={part.url} target="_blank" rel="noopener">{part.text}</a>{:else}{part.text}{/if}{/each}
 		</p>
+	{/if}
+
+	{#if myTasks.length || canManage}
+		<section class="tasks" aria-label="Aufgaben">
+			<div class="tasks-head">
+				<strong><ClipboardList size={15} class="icon" /> Aufgaben</strong>
+				{#if myTasks.length}<span class="muted small">{taken}/{myTasks.length} vergeben</span>{/if}
+				{#if canManage && !addingTask}
+					<button class="small add-task" onclick={() => (addingTask = true)}>+ Aufgabe</button>
+				{/if}
+			</div>
+			{#each myTasks as t (t.id)}
+				<div class="task" class:open={!t.member} class:mine={!!me && t.member === me}>
+					<span class="task-name">{t.name}</span>
+					{#if canManage}
+						<span class="task-actions">
+							<select
+								class="small"
+								value={t.member}
+								disabled={busy}
+								aria-label={`${t.name}: wer übernimmt?`}
+								onchange={(ev) => setTaskMember(t, ev.currentTarget.value)}
+							>
+								<option value="">– noch offen –</option>
+								{#each people as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+								{#if t.member && !people.some((m) => m.id === t.member)}<option value={t.member}>{nameOf(t.member)}</option>{/if}
+							</select>
+							<button class="small icon-only" title={`Aufgabe „${t.name}“ entfernen`} aria-label={`Aufgabe „${t.name}“ entfernen`} disabled={busy} onclick={() => removeTask(t)}>
+								<X size={15} />
+							</button>
+						</span>
+					{:else}
+						<span class="task-actions">
+							{#if t.member}
+								<span class="who">{nameOf(t.member)}</span>
+								{#if t.member === me && !past}
+									<button class="small" disabled={busy} onclick={() => setTaskMember(t, '')}>Abgeben</button>
+								{/if}
+							{:else}
+								<span class="muted">offen</span>
+								{#if me && !past}
+									<button class="small primary" disabled={busy} onclick={() => setTaskMember(t, me)}>Übernehmen</button>
+								{/if}
+							{/if}
+						</span>
+					{/if}
+				</div>
+			{:else}
+				{#if !addingTask}<p class="muted small none">Noch keine Aufgaben – z. B. Thekendienst, Kasse, Fahrdienst.</p>{/if}
+			{/each}
+			{#if canManage && addingTask}
+				<form class="task-form" onsubmit={addTask}>
+					<input
+						class="input"
+						bind:value={taskName}
+						maxlength={TASK_NAME_MAX}
+						list={`task-names-${event.id}`}
+						placeholder="z. B. Thekendienst"
+						aria-label="Name der Aufgabe"
+					/>
+					<datalist id={`task-names-${event.id}`}>
+						{#each suggestions as n (n)}<option value={n}></option>{/each}
+					</datalist>
+					<select bind:value={taskCount} aria-label="Wie oft?" title="Wie viele Personen?">
+						{#each [1, 2, 3, 4, 5] as n (n)}<option value={n}>{n}×</option>{/each}
+					</select>
+					<button class="primary small" type="submit" disabled={busy}>Hinzufügen</button>
+					<button class="small" type="button" onclick={() => ((addingTask = false), (taskName = ''))}>Abbrechen</button>
+				</form>
+			{/if}
+		</section>
 	{/if}
 
 	{#if event.default_answer === 'yes' && !past}
@@ -441,6 +561,66 @@
 	.reason {
 		font-style: italic;
 		white-space: pre-line;
+	}
+	.tasks {
+		padding: 0.5rem 1rem 0.6rem;
+		border-bottom: 1px solid var(--line);
+	}
+	.tasks-head {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 2rem;
+	}
+	.tasks-head :global(.icon) {
+		vertical-align: -0.15em;
+		color: var(--accent);
+	}
+	.add-task {
+		margin-left: auto;
+	}
+	.task {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.4rem 0;
+		border-top: 1px solid var(--line);
+	}
+	.task-name {
+		font-weight: 600;
+	}
+	.task-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-width: 0;
+	}
+	.task-actions select {
+		max-width: 12rem;
+	}
+	.task.mine .who {
+		font-weight: 700;
+		background: var(--me);
+		border-radius: 4px;
+	}
+	.icon-only {
+		padding: 0.25rem;
+		line-height: 0;
+	}
+	.none {
+		margin: 0.1rem 0 0;
+	}
+	.task-form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid var(--line);
+	}
+	.task-form .input {
+		flex: 1 1 10rem;
+		min-width: 0;
 	}
 	@media (max-width: 600px) {
 		.times {

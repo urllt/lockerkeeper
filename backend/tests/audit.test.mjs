@@ -79,3 +79,17 @@ test("account approval and permission changes", () => {
   assert.equal(promoted.changes[0].to, "Kassenwart");
   assert.equal(JSON.stringify(promoted).includes("secret"), false);
 });
+
+test("event tasks: added, taken, given back, reassigned, removed", () => {
+  const n = { ...names, "events/e1": "Heimspiel", "members/m2": "Bo" };
+  const nameOf3 = (col, id) => n[`${col}/${id}`] ?? "(gelöscht)";
+  const open = { team: "x", event: "e1", name: "Thekendienst", member: "" };
+  const d = (action, before, after) => describe({ collection: "event_tasks", action, before, after, nameOf: nameOf3 }).summary;
+  assert.equal(d("create", null, open), "Aufgabe hinzugefügt: Thekendienst bei „Heimspiel“");
+  assert.equal(d("create", null, { ...open, member: "m1" }), "Aufgabe hinzugefügt: Thekendienst bei „Heimspiel“ – Alex");
+  assert.equal(d("update", open, { ...open, member: "m1" }), "Aufgabe übernommen: Thekendienst bei „Heimspiel“ – Alex");
+  assert.equal(d("update", { ...open, member: "m1" }, open), "Aufgabe wieder offen: Thekendienst bei „Heimspiel“ (war Alex)");
+  assert.equal(d("update", { ...open, member: "m1" }, { ...open, member: "m2" }), "Aufgabe neu vergeben: Thekendienst bei „Heimspiel“ – Bo (war Alex)");
+  assert.equal(d("update", open, { ...open, name: "Kasse" }), "Aufgabe geändert: Kasse bei „Heimspiel“");
+  assert.equal(d("delete", { ...open, member: "m2" }, null), "Aufgabe entfernt: Thekendienst bei „Heimspiel“ – Bo");
+});

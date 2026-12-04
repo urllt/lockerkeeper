@@ -10,7 +10,8 @@ const KIND_LABEL = { game: "Spiel", training: "Training", other: "Termin" };
  * @param {{
  *   team: { id: string, name: string },
  *   events: { id: string, title: string, start: string, end?: string, meet?: string, deadline?: string,
- *             notes?: string, location?: string, kind?: string }[],
+ *             notes?: string, location?: string, kind?: string,
+ *             tasks?: { name: string, who: string }[] }[],   // who: '' = still open
  *   now?: Date,
  * }} input
  * @returns {string}
@@ -41,6 +42,9 @@ function buildCalendar(input) {
     const map = where ? mapsUrl(where) : "";
     let description = details.join(" · ");
     if (ev.notes) description += "\n\n" + ev.notes;
+    if (ev.tasks && ev.tasks.length) {
+      description += "\n\nAufgaben:\n" + ev.tasks.map((t) => `${t.name}: ${t.who || "noch offen"}`).join("\n");
+    }
     if (map) description += "\n\nKarte: " + map;
     lines.push(
       "BEGIN:VEVENT",
@@ -141,6 +145,17 @@ function serveCalendar(e, app) {
       deadline: ev.getString("deadline"),
       notes: ev.getString("notes"),
     }));
+
+  // Tasks per event, with short names as on the public team link.
+  const { shortName } = require(`${__hooks}/lib/names.js`);
+  const memberName = {};
+  for (const m of app.findRecordsByFilter("members", "team = {:team}", "", 0, 0, { team: team.id })) memberName[m.id] = shortName(m.getString("name"));
+  const tasksOf = {};
+  for (const t of app.findRecordsByFilter("event_tasks", "team = {:team} && event.start >= {:since}", "sort,created", 0, 0, { team: team.id, since })) {
+    const list = (tasksOf[t.getString("event")] = tasksOf[t.getString("event")] || []);
+    list.push({ name: t.getString("name"), who: memberName[t.getString("member")] || "" });
+  }
+  for (const ev of events) ev.tasks = tasksOf[ev.id] || [];
 
   const calendar = buildCalendar({ team: { id: team.id, name: team.getString("name") }, events });
 
