@@ -52,8 +52,13 @@
 			return;
 		}
 		run(async () => {
-			await pb.collection('users').update(user.id, { oldPassword: pw.old, password: pw.next, passwordConfirm: pw.confirm });
-			// Changing the password ends all sessions – log in again with the new one.
+			// Changing the password ends all sessions – log in again with the new one. Sent directly
+			// (not via collection().update), so the SDK doesn't refresh the auth store with the
+			// session that just ended – that would reload the team data and fail.
+			await pb.send(`/api/collections/users/records/${user.id}`, {
+				method: 'PATCH',
+				body: { oldPassword: pw.old, password: pw.next, passwordConfirm: pw.confirm }
+			});
 			await pb.collection('users').authWithPassword(user.email, pw.next, { expand: 'team' });
 			pw = { old: '', next: '', confirm: '' };
 		}, 'Passwort geändert.');

@@ -15,6 +15,7 @@ export async function reload() {
 	admin.loading = true;
 	try {
 		admin.data = await loadTeamData({ teamId: auth.user.team });
+		admin.error = '';
 		// The role ticks of my own entry decide what I may do in the app.
 		auth.roles = admin.data?.members.find((m) => m.id === auth.user?.member)?.roles ?? [];
 	} catch (e) {

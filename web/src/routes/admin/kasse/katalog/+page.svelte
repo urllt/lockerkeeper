@@ -3,7 +3,8 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { fineRateLabel, parseEuro, penaltyKindLabel } from '#lib/treasury.ts';
+	import { AMOUNT_PROBLEM, fineRateLabel, parseEuro, penaltyKindLabel } from '#lib/treasury.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import type { PenaltyKind, PenaltyType } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -22,6 +23,7 @@
 	const parseMinutes = (v: string) => Math.max(0, Math.round(Number(v) || 0));
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
+		if (form.kind === 'money' && !parseEuro(form.amount)) return showToast(AMOUNT_PROBLEM);
 		const ok = await treasuryAct(() =>
 			pb.collection('penalty_types').create({
 				team: data.team.id,
@@ -36,6 +38,15 @@
 	}
 
 	const update = (t: PenaltyType, patch: Partial<PenaltyType>) => treasuryAct(() => pb.collection('penalty_types').update(t.id, patch));
+
+	function setAmount(t: PenaltyType, input: HTMLInputElement) {
+		const amount = parseEuro(input.value);
+		if (!amount) {
+			input.value = String(t.amount).replace('.', ',');
+			return showToast(AMOUNT_PROBLEM);
+		}
+		update(t, { amount });
+	}
 
 	function setKind(t: PenaltyType, kind: PenaltyKind) {
 		update(t, kind === 'other' ? { kind, amount: 0, per_minutes: 0 } : { kind });
@@ -147,7 +158,7 @@
 								<td class="nowrap">
 									<input value={String(t.amount).replace('.', ',')} inputmode="decimal" style="width: 5.5rem; text-align: right"
 										aria-label={`Betrag von ${t.name}`}
-										onchange={(e) => update(t, { amount: parseEuro(e.currentTarget.value) })} /> €
+										onchange={(e) => setAmount(t, e.currentTarget)} /> €
 									<div class="muted small per">
 										pro angefangene
 										<input type="number" min="0" max="240" value={t.per_minutes || ''} placeholder="–" aria-label={`Minuten-Block von ${t.name}`}

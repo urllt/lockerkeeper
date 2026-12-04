@@ -108,6 +108,10 @@ test('fine per started 5 minutes late', () => {
 test('typed amounts', () => {
 	assert.equal(parseEuro('12,50'), 12.5);
 	assert.equal(parseEuro('-3'), 3);
+	assert.equal(parseEuro('12,50 €'), 12.5);
+	assert.equal(parseEuro(' 7 € '), 7);
+	assert.equal(parseEuro('1.234,50'), 1234.5);
+	assert.equal(parseEuro('4.5'), 4.5);
 	assert.equal(parseEuro('abc'), 0);
 	assert.equal(parseEuro(''), 0);
 });

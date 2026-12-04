@@ -15,8 +15,15 @@ export const euro = (n: number) => euroFormat.format(n || 0);
 /** 12.5 → "+12,50 €", -3 → "−3,00 €" */
 export const euroSigned = (n: number) => (n < 0 ? '−' : '+') + euroFormat.format(Math.abs(n || 0));
 
-/** Typed amount "12,50" → 12.5 – always positive, 0 if it isn't a number. */
-export const parseEuro = (value: string | number) => Math.abs(Number(String(value).replace(',', '.'))) || 0;
+/** Typed amount "12,50", "12,50 €" or "1.234,50" → 12.5 / 1234.5 – always positive, 0 if it isn't a number. */
+export function parseEuro(value: string | number): number {
+	let s = String(value).replace(/[\s€]/g, '');
+	if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+	return Math.abs(Number(s)) || 0;
+}
+
+/** Shown when a typed amount can't be read (or is 0). */
+export const AMOUNT_PROBLEM = 'Bitte einen Betrag eingeben, z. B. 12,50.';
 
 /** Rounds to cents to avoid floating point noise. */
 const cents = (n: number) => Math.round(n * 100) / 100;
