@@ -417,6 +417,13 @@
 		opacity: 0.45;
 		border-color: transparent;
 	}
+	@media (pointer: coarse) {
+		.mini {
+			min-width: 2.25rem;
+			min-height: 2.25rem;
+			justify-content: center;
+		}
+	}
 	.mini.on,
 	.mini:hover {
 		opacity: 1;

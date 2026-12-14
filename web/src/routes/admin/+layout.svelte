@@ -4,6 +4,9 @@
 	import { resolve } from '$app/paths';
 	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
+	import { reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
+	import { onReturn } from '#lib/refresh.ts';
+	import BottomNav from '#lib/components/BottomNav.svelte';
 	import { errorMessage } from '#lib/pb.ts';
 	import { codeDigits } from '#lib/validation.ts';
 	import type { LayoutProps } from './$types';
@@ -24,6 +27,15 @@
 		if (auth.user) reload();
 		else admin.data = null;
 	});
+
+	// Back in the app after a while: load the team data (and the team fund, if open) again.
+	$effect(() =>
+		onReturn(() => {
+			if (!auth.user) return;
+			reload();
+			if (treasury.loaded) reloadTreasury();
+		})
+	);
 
 	function explain(err: unknown) {
 		const e = err as { status?: number; response?: { message?: string } };
@@ -144,13 +156,14 @@
 {:else}
 	<h1>{admin.data?.team.name ?? 'Mein Team'}</h1>
 
-	<!-- Phones: the tabs become tiles with an icon, 3 per row (4 in one row for players). -->
-	<nav class="tabs tiles" style:--tabs={tabs.length <= 4 ? tabs.length : 3}>
+	<!-- Larger screens: tabs at the top. Phones: the bar at the bottom (BottomNav). -->
+	<nav class="tabs top-tabs">
 		{#each tabs as t (t.href)}
-			<a href={t.href} class:active={isActive(t.href)}><span class="tab-icon"><t.icon size={15} /></span>{t.label}</a>
+			<a href={t.href} class:active={isActive(t.href)}>{t.label}</a>
 		{/each}
 		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>
+	<BottomNav {tabs} {isActive} {publicLink} />
 
 	{#if admin.error}<p class="error"><CircleAlert size={16} /> {admin.error}</p>{/if}
 

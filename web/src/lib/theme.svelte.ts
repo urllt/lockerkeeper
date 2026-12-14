@@ -14,6 +14,14 @@ function read(): Theme {
 
 export const theme = $state<{ value: Theme }>({ value: read() });
 
+/** Status bar color of the home screen app (meta theme-color, also set in static/theme.js). */
+const BAR = { light: '#ffffff', dark: '#1c1d21' };
+function statusBar(value: Theme) {
+	for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+		m.content = BAR[value === 'auto' ? (m.media.includes('dark') ? 'dark' : 'light') : value];
+	}
+}
+
 export function setTheme(value: Theme) {
 	theme.value = value;
 	try {
@@ -24,6 +32,7 @@ export function setTheme(value: Theme) {
 	}
 	if (value === 'auto') delete document.documentElement.dataset.theme;
 	else document.documentElement.dataset.theme = value;
+	statusBar(value);
 }
 
 const ORDER: Theme[] = ['auto', 'light', 'dark'];

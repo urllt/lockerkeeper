@@ -60,4 +60,10 @@
 			transform: translate(-50%, 0);
 		}
 	}
+	/* Phones with the bar at the bottom: show the message above it. */
+	@media (max-width: 600px) {
+		:global(body:has(.bottom-nav)) .toast {
+			bottom: calc(5rem + env(safe-area-inset-bottom));
+		}
+	}
 </style>
