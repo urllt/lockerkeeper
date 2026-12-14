@@ -42,7 +42,8 @@ onRecordAfterCreateSuccess((e) => {
   e.next();
 }, "events");
 
-// Change log (without the note – that is only for the person, Trainer and Betreuer).
+// Change log (without the note). The kind is health data: these entries are only readable for
+// Trainer and Betreuer (audit_log rule, collection "absences").
 onRecordAfterCreateSuccess((e) => {
   const acc = require(`${__hooks}/lib/accounts.js`);
   const { KIND_LABEL } = require(`${__hooks}/lib/absences.js`);
@@ -54,7 +55,7 @@ onRecordAfterCreateSuccess((e) => {
     team: e.record.getString("team"),
     actor_name: e.record.getString("created_by") || "System",
     action: "create",
-    collection: "attendance",
+    collection: "absences",
     record_id: e.record.id,
     summary: `Abwesenheit eingetragen: ${name} – ${KIND_LABEL[e.record.getString("kind")] || "Abwesend"} ` +
       `(${e.record.getString("from").slice(0, 10)} bis ${e.record.getString("to").slice(0, 10)})`,

@@ -32,13 +32,14 @@
 	<div class="card">
 		{#each overview.openFines as p (p.id)}
 			{@const description = treasury.penaltyTypes.find((t) => t.id === p.penalty_type)?.description ?? ''}
-			<div class="row between line">
-				<span>
-					{p.title} <span class="muted small">· {formatDate(p.date)}</span>
-					{#if isMonetary(p) && description}<span class="muted small desc">{description}</span>{/if}
-				</span>
-				<!-- Money: the amount. Non-monetary: what has to be done. -->
-				<strong class="what">{isMonetary(p) ? euro(p.amount) : description || penaltyKindLabel.other}</strong>
+			<!-- Same layout for every fine, however long the text: title, then date and amount. -->
+			<div class="fine">
+				<div class="fine-title">{p.title}</div>
+				<div class="fine-meta">
+					<span class="muted small">{formatDate(p.date)}</span>
+					{#if isMonetary(p)}<strong>{euro(p.amount)}</strong>{:else}<span class="badge">{penaltyKindLabel.other}</span>{/if}
+				</div>
+				{#if description}<div class="small desc" class:muted={isMonetary(p)}>{description}</div>{/if}
 			</div>
 		{:else}
 			<p class="muted" style="margin: 0">Keine offenen Strafen. Alles bezahlt.</p>
@@ -98,13 +99,25 @@
 		color: var(--danger);
 	}
 	.desc {
-		display: block;
 		white-space: pre-line;
+		margin-top: 0.15rem;
 	}
-	.what {
-		text-align: right;
-		max-width: 55%;
-		white-space: pre-line;
+	.fine {
+		padding: 0.55rem 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.fine:last-child {
+		border-bottom: none;
+	}
+	.fine-title {
+		overflow-wrap: anywhere;
+	}
+	.fine-meta {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.75rem;
+		margin-top: 0.1rem;
 	}
 	/* Text on the left (wraps if long), amount or badge always on the right of the first line. */
 	.line {

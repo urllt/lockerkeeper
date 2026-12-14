@@ -226,6 +226,7 @@ footer { margin-top: 3rem; text-align: center; }
 	margin: 0.75rem 0 1rem;
 }
 .segmented button {
+	justify-content: center;
 	white-space: nowrap;
 	border: none;
 	background: transparent;
@@ -239,6 +240,7 @@ footer { margin-top: 3rem; text-align: center; }
 }
 /* Sub-tabs as links (#kasse/strafen …) */
 .segmented a {
+	text-align: center;
 	white-space: nowrap;
 	padding: 0.45rem 1.1rem;
 	border-radius: 5px;

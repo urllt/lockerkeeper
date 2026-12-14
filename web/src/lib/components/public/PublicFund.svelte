@@ -137,9 +137,14 @@
 
 			<h3>Offene Strafen</h3>
 			{#each overview.openFines as p (p.id)}
-				<div class="line">
-					<span>{p.title} <span class="muted small">· {formatDate(p.date)}</span></span>
-					<strong class="what">{isMonetary(p) ? euro(p.amount) : p.description || penaltyKindLabel.other}</strong>
+				<!-- Same layout for every fine, however long the text: title, then date and amount. -->
+				<div class="line fine">
+					<div class="fine-title">{p.title}</div>
+					<div class="fine-meta">
+						<span class="muted small">{formatDate(p.date)}</span>
+						{#if isMonetary(p)}<strong>{euro(p.amount)}</strong>{:else}<span class="badge">{penaltyKindLabel.other}</span>{/if}
+					</div>
+					{#if !isMonetary(p) && p.description}<div class="small desc">{p.description}</div>{/if}
 				</div>
 			{:else}
 				<p class="muted line">Keine</p>
@@ -338,6 +343,19 @@
 	}
 	.line:last-child {
 		border-bottom: none;
+	}
+	.line.fine {
+		display: block;
+	}
+	.fine-title {
+		overflow-wrap: anywhere;
+	}
+	.fine-meta {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.75rem;
+		margin-top: 0.1rem;
 	}
 	.what {
 		text-align: right;

@@ -31,8 +31,8 @@ CI fails if this file doesn't match the migrations.
 
 ## audit_log
 
-- **list**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"'))`
-- **view**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"'))`
+- **list**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"' || (collection != "users" && collection != "invite")) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"staff"' || collection != "absences"))`
+- **view**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"' || (collection != "users" && collection != "invite")) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"staff"' || collection != "absences"))`
 - **create**: _superusers only_
 - **update**: _superusers only_
 - **delete**: _superusers only_

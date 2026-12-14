@@ -24,7 +24,7 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 | Who | Can do |
 |-----|--------|
 | Team link `/t/<team-code>` | Read duties and events (+ team fund if switched on in *Einstellungen*) |
-| Player login | Read everything of the own team, answer events, take tasks, own absences |
+| Player login | Read everything of the own team (change log without accounts and absences), answer events, take tasks, own absences |
 | *Kassenwart* tick | + duties and team fund |
 | *Trainer* tick | Everything of the own team (members, events, settings) |
 

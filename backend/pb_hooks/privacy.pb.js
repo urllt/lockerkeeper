@@ -57,6 +57,7 @@ routerUse((e) => {
       sort: q.get("sort"),
       isPublic: !e.auth,
       mayReadHealth: roles.some((r) => privacy.HEALTH_ROLES.indexOf(r) >= 0),
+      mayReadAccounts: roles.indexOf("coach") >= 0,
     });
     if (problem) throw new BadRequestError(problem);
   }
