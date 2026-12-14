@@ -130,20 +130,21 @@
 					{:else}
 						{#each columns as col, i (col.label)}
 							{@const c = index.get(cellKey(m.id, col.type.id, col.round))}
-							<td class:sep={firstOfType(col, i)}>
+							{@const clickable = editable && !isExcluded(m, col.type.id)}
+							<td class:sep={firstOfType(col, i)} class:hit-cell={clickable}>
 								{#if isExcluded(m, col.type.id)}
 									<span class="sr-only">ausgeschlossen</span>
 								{:else if editable}
+									<!-- The whole cell is the button – easier to hit with a thumb than the small box. -->
 									<button
-										class="tick"
-										class:on={!!c}
+										class="hit"
 										class:pending={pending.has(cellKey(m.id, col.type.id, col.round))}
 										aria-pressed={!!c}
 										aria-label={`${m.name} – ${col.label}`}
 										title={c ? `${doneText(c)} – Klick zum Entfernen` : 'Als erledigt abhaken'}
 										onclick={() => onToggle?.(m, col)}
 									>
-										{#if c}✓{/if}
+										<span class="tick" class:on={!!c}>{#if c}✓{/if}</span>
 									</button>
 								{:else}
 									<span

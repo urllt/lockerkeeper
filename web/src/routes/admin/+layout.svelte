@@ -4,6 +4,8 @@
 	import { resolve } from '$app/paths';
 	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
+	import { reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
+	import { onReturn } from '#lib/refresh.ts';
 	import { errorMessage } from '#lib/pb.ts';
 	import { codeDigits } from '#lib/validation.ts';
 	import type { LayoutProps } from './$types';
@@ -24,6 +26,15 @@
 		if (auth.user) reload();
 		else admin.data = null;
 	});
+
+	// Back in the app after a while: load the team data (and the team fund, if open) again.
+	$effect(() =>
+		onReturn(() => {
+			if (!auth.user) return;
+			reload();
+			if (treasury.loaded) reloadTreasury();
+		})
+	);
 
 	function explain(err: unknown) {
 		const e = err as { status?: number; response?: { message?: string } };

@@ -60,7 +60,7 @@
 					{#each contributions as c (c.id)}
 						{@const paid = payments.get(contributionKey(c.id, m.id))}
 						{@const exempt = isExempt(m, c.id)}
-						<td>
+						<td class:hit-cell={editable && !excludeMode && !(exempt && !paid)}>
 							{#if excludeMode}
 								<button class="pill" class:out={exempt} onclick={() => onToggleExempt(m, c)}
 									title={exempt ? `${m.name} muss ${c.name} wieder zahlen` : `${m.name} von ${c.name} ausschließen`}>
@@ -73,15 +73,14 @@
 									title={paid ? paidText(paid) : 'offen'}>{#if paid}✓{/if}</span>
 							{:else}
 								<button
-									class="tick"
-									class:on={!!paid}
+									class="hit"
 									class:pending={pending.has(contributionKey(c.id, m.id))}
 									aria-pressed={!!paid}
 									aria-label={`${m.name} – ${c.name}`}
 									title={paid ? `${paidText(paid)} – Klick zum Stornieren` : `Als bezahlt markieren (${euro(c.amount)})`}
 									onclick={() => onToggle(m, c)}
 								>
-									{#if paid}✓{/if}
+									<span class="tick" class:on={!!paid}>{#if paid}✓{/if}</span>
 								</button>
 							{/if}
 						</td>

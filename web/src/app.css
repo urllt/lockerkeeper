@@ -279,13 +279,26 @@ textarea.input {
 	background: color-mix(in srgb, var(--text) 75%, transparent);
 	border-color: transparent;
 }
-button.tick {
-	cursor: pointer;
+/* A tick box that can be clicked: the whole table cell is the button (td.hit-cell),
+   the box inside only shows the state. */
+td.hit-cell {
+	padding: 0 !important;
 }
-button.tick:hover {
+button.hit {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: 2.1rem;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+}
+button.hit:hover .tick {
 	border-color: var(--accent);
 }
-.tick.pending {
+button.hit.pending .tick {
 	opacity: 0.4;
 }
 button.link {
@@ -397,5 +410,23 @@ nav.tiles .tab-icon,
 	}
 	.form-grid > * {
 		grid-column: 1 / -1 !important;
+	}
+}
+
+/* Touch screens: bigger targets for the thumb, and no automatic zoom into form fields
+   (iPhones zoom into every field with text smaller than 16px). */
+@media (pointer: coarse) {
+	input,
+	select,
+	textarea {
+		/* !important: also for fields with class "small" */
+		font-size: max(16px, 1em) !important;
+	}
+	button.hit {
+		min-height: 2.5rem;
+	}
+	button.small,
+	.button.small {
+		min-height: 2.25rem;
 	}
 }

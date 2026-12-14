@@ -5,6 +5,15 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
 		<meta name="robots" content="noindex, nofollow" />
+		<!-- Home screen app ("Zum Home-Bildschirm"): own icon, opens without the browser bar. -->
+		<link rel="manifest" href="/manifest.json" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Kabinenwart" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#1c1d21" media="(prefers-color-scheme: dark)" />
 		<!-- Applies the saved light/dark choice before the page is drawn (no flash). -->
 		<script src="/theme.js"></script>
 		%sveltekit.head%

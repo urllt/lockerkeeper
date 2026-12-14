@@ -1,11 +1,22 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { auth } from '#lib/auth.svelte.ts';
 	import { lastTeam } from '#lib/storage.ts';
 	import { teamCodeOf } from '#lib/validation.ts';
 
 	let code = $state('');
 	const last = lastTeam();
+
+	// Opened from the home screen (manifest start_url "/?app"): straight to the own team –
+	// logged in to the app, otherwise to the team link used last.
+	onMount(() => {
+		if (!page.url.searchParams.has('app')) return;
+		if (auth.user) goto(resolve('/admin'), { replaceState: true });
+		else if (last) goto(resolve('/t/[key]', { key: last }), { replaceState: true });
+	});
 
 	function open(e: SubmitEvent) {
 		e.preventDefault();

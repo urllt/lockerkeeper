@@ -11,6 +11,7 @@
 	import NextUp from '#lib/components/NextUp.svelte';
 	import PublicEvents from '#lib/components/public/PublicEvents.svelte';
 	import PublicFundView from '#lib/components/public/PublicFund.svelte';
+	import { onReturn } from '#lib/refresh.ts';
 
 	const key = $derived(page.params.key ?? '');
 
@@ -27,24 +28,31 @@
 	const [tabPart, sub = ''] = $derived(hash.replace(/^#/, '').split('/'));
 	const tab = $derived(tabPart === 'termine' || (tabPart === 'kasse' && fund.enabled) ? tabPart : 'dienste');
 
-	$effect(() => {
-		const k = key;
-		loading = true;
-		error = '';
+	/** `quiet`: reloading in the background (back in the app) – keep the old data on errors. */
+	function load(k: string, quiet = false) {
+		if (!quiet) {
+			loading = true;
+			error = '';
+		}
 		loadTeamData({ key: k })
 			.then((d) => {
 				data = d;
 				if (d) {
 					setLastTeam(k);
-					me = chosenMember(k);
+					if (!quiet) me = chosenMember(k);
 					loadPublicFund(k)
 						.then((f) => (fund = f))
 						.catch(() => (fund = noFund));
 				}
 			})
-			.catch((e) => (error = errorMessage(e)))
+			.catch((e) => {
+				if (!quiet) error = errorMessage(e);
+			})
 			.finally(() => (loading = false));
-	});
+	}
+
+	$effect(() => load(key));
+	$effect(() => onReturn(() => load(key, true)));
 
 	function setMe(id: string) {
 		me = id;
