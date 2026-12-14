@@ -17,9 +17,28 @@
 	const isSettled = (p: Penalty) => (isMonetary(p) ? paid.has(p.id) : !!p.done_at);
 
 	let showSettled = $state(false);
-	const list = $derived(showSettled ? treasury.penalties : treasury.penalties.filter((p) => !isSettled(p)));
+	// Filter by person: all fines of one member together, e.g. when somebody pays several at once.
+	let person = $state('');
+	const list = $derived(
+		treasury.penalties.filter((p) => (showSettled || !isSettled(p)) && (!person || p.member === person))
+	);
 
 	const openByMember = $derived(openFinesByMember(data.members, treasury.penalties, treasury.transactions));
+	const openOf = $derived(new Map(openByMember.map((o) => [o.id, o])));
+	// Everybody who has (had) a fine, alphabetically, with what is still open.
+	const fined = $derived(
+		[...new Set(treasury.penalties.map((p) => p.member))]
+			.map((id) => ({
+				id,
+				name: memberName.get(id) ?? '(gelöscht)',
+				open: openOf.get(id),
+				openCount: treasury.penalties.filter((p) => p.member === id && !isSettled(p)).length
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+	);
+	const openText = (o: { amount: number; other: string[] } | undefined) =>
+		o ? [o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ') : '';
+	const selected = $derived(person ? fined.find((f) => f.id === person) : undefined);
 
 	// ---- Give a fine (from the catalogue) -----------------------------------------------
 	const emptyForm = () => ({ member: '', type: '', date: todayInput(), note: '', minutes: '' });
@@ -148,16 +167,29 @@
 	<h2>Offen pro Person</h2>
 	<div class="card">
 		<p class="names">
-			{#each openByMember as o, i (o.id)}<span class="nowrap"><strong>{o.name}</strong>
-				{[o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ')}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
+			{#each openByMember as o, i (o.id)}<span class="nowrap"><button class="link" class:on={person === o.id}
+					onclick={() => (person = person === o.id ? '' : o.id)} title={`Nur Strafen von ${o.name} anzeigen`}><strong>{o.name}</strong></button>
+				{openText(o)}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
 		</p>
 	</div>
 {/if}
 
 <div class="row between">
-	<h2>{showSettled ? 'Alle Strafen' : 'Offene Strafen'}</h2>
-	<label class="check small"><input type="checkbox" bind:checked={showSettled} /> auch bezahlte / erledigte</label>
+	<h2>{showSettled ? 'Alle Strafen' : 'Offene Strafen'}{selected ? ` von ${selected.name}` : ''}</h2>
+	<div class="row">
+		<select class="person" bind:value={person} aria-label="Person">
+			<option value="">Alle Personen</option>
+			{#each fined as f (f.id)}<option value={f.id}>{f.name}{f.openCount ? ` (${f.openCount} offen)` : ''}</option>{/each}
+		</select>
+		<label class="check small"><input type="checkbox" bind:checked={showSettled} /> auch bezahlte / erledigte</label>
+	</div>
 </div>
+{#if selected}
+	<p class="small selected">
+		{#if selected.open}Noch offen: <strong>{openText(selected.open)}</strong>{:else}Alles bezahlt bzw. erledigt.{/if}
+		<button class="link" onclick={() => (person = '')}>Filter aufheben</button>
+	</p>
+{/if}
 <div class="card" style="overflow-x: auto">
 	<table>
 		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
@@ -192,7 +224,12 @@
 					<td>{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="6" class="muted">{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. Alles bezahlt.'}</td></tr>
+				<tr>
+					<td colspan="6" class="muted">
+						{#if selected}{showSettled ? `Keine Strafen für ${selected.name}.` : `Keine offenen Strafen für ${selected.name}.`}
+						{:else}{showSettled ? 'Noch keine Strafen.' : 'Keine offenen Strafen. Alles bezahlt.'}{/if}
+					</td>
+				</tr>
 			{/each}
 		</tbody>
 	</table>
@@ -208,6 +245,20 @@
 	.names {
 		margin: 0;
 		line-height: 1.8;
+	}
+	.names button.link {
+		color: inherit;
+		text-decoration: none;
+	}
+	.names button.link:hover,
+	.names button.link.on {
+		text-decoration: underline;
+	}
+	select.person {
+		max-width: 14rem;
+	}
+	.selected {
+		margin: 0 0 0.6rem;
 	}
 	.pre {
 		white-space: pre-line;
