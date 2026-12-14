@@ -21,6 +21,8 @@
 	const myMember = $derived(admin.data?.members.find((m) => m.id === user?.member));
 	const myRoles = $derived(myMember ? roleLabels(myMember) : 'nicht mit einem Namen verknüpft');
 	const displayName = $derived(user?.name || user?.email.split('@')[0] || '');
+	// Phones: only the first name next to the avatar (the full name is in the profile panel).
+	const firstName = $derived(displayName.split(/\s+/)[0] ?? '');
 
 	function onWindowClick(e: MouseEvent) {
 		if (open && menu && !menu.contains(e.target as Node)) open = false;
@@ -61,9 +63,9 @@
 					onclick={() => (open = !open)}
 					aria-haspopup="true"
 					aria-expanded={open}
-					title="Mein Profil"
+					title={`Mein Profil (${displayName})`}
 				>
-					<span class="who">{displayName}</span>
+					<span class="who"><span class="full">{displayName}</span><span class="first">{firstName}</span></span>
 					<Avatar src={avatarUrl(user)} size={34} alt="" />
 				</button>
 
@@ -124,12 +126,15 @@
 		justify-content: space-between;
 		gap: 1rem;
 	}
+	/* Brand and the buttons on the right share the width: both may shrink, long texts end
+	   with "…" – nothing can overlap. */
 	.brand {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.55rem;
 		text-decoration: none;
 		color: var(--text);
+		flex: 1 1 auto;
 		min-width: 0;
 	}
 	.crest {
@@ -150,6 +155,9 @@
 		font-size: 1.25rem;
 		letter-spacing: 0.03em;
 		text-transform: uppercase;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.club {
 		font-size: 0.72rem;
@@ -160,11 +168,14 @@
 	}
 	.menu {
 		position: relative;
+		min-width: 0;
 	}
 	.right {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+		flex: 0 1 auto;
+		min-width: 0;
 	}
 	.theme-button {
 		width: 2.4rem;
@@ -178,6 +189,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
+		max-width: 100%;
+		min-width: 0;
 		padding: 0.2rem 0.2rem 0.2rem 0.75rem;
 		border-radius: 999px;
 		border: 1px solid var(--line);
@@ -192,10 +205,14 @@
 	}
 	.who {
 		max-width: 10rem;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-size: 0.9rem;
+	}
+	.who .first {
+		display: none;
 	}
 	.panel {
 		position: absolute;
@@ -230,6 +247,30 @@
 	@media (max-width: 420px) {
 		.dept {
 			display: none;
+		}
+	}
+	/* Phones: first name only, at most 6rem wide. */
+	@media (max-width: 480px) {
+		.inner {
+			gap: 0.5rem;
+		}
+		.who {
+			max-width: 6rem;
+		}
+		.who .full {
+			display: none;
+		}
+		.who .first {
+			display: inline;
+		}
+	}
+	/* Very small phones: just the avatar. */
+	@media (max-width: 340px) {
+		.who {
+			display: none;
+		}
+		.profile-button {
+			padding: 0.2rem;
 		}
 	}
 </style>
