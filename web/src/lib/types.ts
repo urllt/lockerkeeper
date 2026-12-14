@@ -140,6 +140,9 @@ export interface StaffUser extends BaseRecord {
 	team: string;
 	avatar: string;
 	verified: boolean;
+	/** E-mail notifications switched off (on by default). */
+	no_vote_mails?: boolean;
+	no_penalty_mails?: boolean;
 	expand?: { team?: Team };
 }
 

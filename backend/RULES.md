@@ -110,6 +110,14 @@ CI fails if this file doesn't match the migrations.
 - **update**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"')) && (@request.body.team:isset = false || @request.body.team = @request.auth.team)`
 - **delete**: `((ME && @request.auth.team = team) && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"'))`
 
+## sent_mails
+
+- **list**: _superusers only_
+- **view**: _superusers only_
+- **create**: _superusers only_
+- **update**: _superusers only_
+- **delete**: _superusers only_
+
 ## teams
 
 - **list**: `(ME && id = @request.auth.team) || (@request.headers.x_team_key != "" && public_key = @request.headers.x_team_key)`

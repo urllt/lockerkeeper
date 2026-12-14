@@ -93,6 +93,21 @@
 	<button type="submit" disabled={name.trim() === (user.name ?? '')}>Speichern</button>
 </form>
 
+<div class="card stack notify">
+	<h3>E-Mail-Benachrichtigungen</h3>
+	<p class="muted small" style="margin: 0">An {user.email}. Jede Änderung gilt sofort.</p>
+	<label class="check">
+		<input type="checkbox" checked={!user.no_vote_mails}
+			onchange={(e) => run(() => save({ no_vote_mails: !e.currentTarget.checked }), 'Gespeichert.')} />
+		<span>Erinnerung, wenn ich bei einem Training oder Spiel noch nicht abgestimmt habe <span class="muted small">(etwa 24 Stunden vor der Antwortfrist)</span></span>
+	</label>
+	<label class="check">
+		<input type="checkbox" checked={!user.no_penalty_mails}
+			onchange={(e) => run(() => save({ no_penalty_mails: !e.currentTarget.checked }), 'Gespeichert.')} />
+		<span>Wenn ich eine Strafe bekomme</span>
+	</label>
+</div>
+
 <form class="card stack" onsubmit={changePassword}>
 	<h3>Passwort ändern</h3>
 	<div class="form-grid">
@@ -126,3 +141,14 @@
 		</button>
 	</div>
 </div>
+
+<style>
+	/* Checkbox at the first line of a two-line text */
+	.notify label.check {
+		align-items: flex-start;
+	}
+	.notify label.check input {
+		margin-top: 0.2rem;
+		flex: none;
+	}
+</style>

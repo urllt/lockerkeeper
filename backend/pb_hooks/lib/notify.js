@@ -1,0 +1,115 @@
+/**
+ * E-mail notifications – pure logic (unit tested in backend/tests/notify.test.mjs); sending and
+ * the PocketBase glue are in notify.pb.js.
+ *
+ * - Vote reminder: once per event and person, when the answer deadline (or, without one, the
+ *   start) of a training or game is less than REMIND_HOURS away and the person hasn't answered.
+ *   Not for events with a default answer (everybody already counts as in or out) and not for
+ *   inactive members (they get "no" automatically).
+ * - New fine: right when the Trainer or Kassenwart gives it.
+ * Each account can switch both off in the profile (users.no_vote_mails / no_penalty_mails).
+ */
+
+const REMIND_HOURS = 24;
+const VOTE_KINDS = ["training", "game"];
+const KIND_LABEL = { training: "Training", game: "Spiel" };
+const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+/** PocketBase date ("2026-12-16 18:30:00.000Z") → milliseconds. */
+const ms = (value) => new Date(String(value).replace(" ", "T")).getTime();
+
+/** "Di., 16.12., 19:30 Uhr" in the server's time zone (Europe/Berlin in Docker). */
+function when(value) {
+  const d = new Date(ms(value));
+  const two = (n) => String(n).padStart(2, "0");
+  return `${WEEKDAY[d.getDay()]}., ${two(d.getDate())}.${two(d.getMonth() + 1)}., ${two(d.getHours())}:${two(d.getMinutes())} Uhr`;
+}
+
+/** "Di., 16.12.2026" */
+function day(value) {
+  const d = new Date(ms(value));
+  const two = (n) => String(n).padStart(2, "0");
+  return `${WEEKDAY[d.getDay()]}., ${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+const euro = (n) => (Number(n) || 0).toFixed(2).replace(".", ",") + " €";
+
+const escapeHtml = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/** Until when one can answer: the deadline, else the start. */
+const answerBy = (event) => event.deadline || event.start;
+
+/** Does this event need reminders now? */
+function remindNow(event, now) {
+  if (VOTE_KINDS.indexOf(event.kind) < 0 || event.default_answer) return false;
+  if (ms(event.start) <= now) return false;
+  const left = ms(answerBy(event)) - now;
+  return left > 0 && left <= REMIND_HOURS * 3600 * 1000;
+}
+
+/**
+ * Who gets a vote reminder now, and for which events.
+ * events: [{ id, team, title, kind, start, deadline, default_answer }]
+ * members: [{ id, team, name, roles }]
+ * accounts: [{ id, email, member, no_vote_mails }] – approved logins linked to a member
+ * answered: Set of `${event}|${member}` (any answer, also the automatic ones)
+ * sent: Set of `${event}|${member}` (reminder already sent)
+ * → [{ account, member, events: [event…] }]
+ */
+function voteReminders({ now, events, members, accounts, answered, sent }) {
+  const due = events.filter((e) => remindNow(e, now)).sort((a, b) => ms(a.start) - ms(b.start));
+  const byMember = new Map(members.map((m) => [m.id, m]));
+  const out = [];
+  for (const account of accounts) {
+    if (account.no_vote_mails || !account.email) continue;
+    const member = byMember.get(account.member);
+    if (!member || (member.roles || []).indexOf("inactive") >= 0) continue;
+    const open = due.filter((e) => e.team === member.team && !answered.has(`${e.id}|${member.id}`) && !sent.has(`${e.id}|${member.id}`));
+    if (open.length) out.push({ account, member, events: open });
+  }
+  return out;
+}
+
+function layout(title, inner, link, linkText) {
+  return (
+    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1d1d1f">` +
+    `<p style="font-size:18px;font-weight:bold;margin:0 0 12px">${escapeHtml(title)}</p>${inner}` +
+    (link ? `<p style="margin:20px 0"><a href="${escapeHtml(link)}" style="background:#c8102e;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${escapeHtml(linkText)}</a></p>` : "") +
+    `<p style="color:#777;font-size:12px;margin-top:24px">Diese E-Mail kannst du in Kabinenwart unter „Profil bearbeiten“ → „E-Mail-Benachrichtigungen“ abschalten.</p></div>`
+  );
+}
+
+/** Reminder mail for one person: all events they haven't answered yet. */
+function voteMail({ name, events, appUrl }) {
+  const subject = events.length === 1
+    ? `Noch nicht abgestimmt: ${KIND_LABEL[events[0].kind] || ""} ${day(events[0].start)}`.replace("  ", " ")
+    : `Noch nicht abgestimmt: ${events.length} Termine`;
+  const rows = events
+    .map((e) => `<li style="margin-bottom:6px"><b>${escapeHtml(e.title)}</b> – ${when(e.start)}<br><span style="color:#777">Antworten bis ${when(answerBy(e))}</span></li>`)
+    .join("");
+  const html = layout(
+    `Hallo ${name}, bist du dabei?`,
+    `<p>Du hast für ${events.length === 1 ? "diesen Termin" : "diese Termine"} noch nicht zu- oder abgesagt:</p><ul style="padding-left:18px">${rows}</ul>`,
+    appUrl ? `${appUrl.replace(/\/$/, "")}/admin/events` : "",
+    "Jetzt antworten",
+  );
+  return { subject, html };
+}
+
+/** Mail about a new fine (openTotal: all open money fines of the person, this one included). */
+function penaltyMail({ name, penalty, description, openTotal, appUrl }) {
+  const money = Number(penalty.amount) > 0;
+  const subject = `Neue Strafe: ${penalty.title}${money ? ` (${euro(penalty.amount)})` : ""}`;
+  const lines = [
+    `<p>Für dich wurde eine Strafe eingetragen:</p>`,
+    `<p style="font-size:16px"><b>${escapeHtml(penalty.title)}</b> – ${money ? euro(penalty.amount) : "Sachstrafe"}<br><span style="color:#777">${day(penalty.date)}</span></p>`,
+    description ? `<p>${escapeHtml(description).replace(/\n/g, "<br>")}</p>` : "",
+    penalty.note ? `<p>Notiz: ${escapeHtml(penalty.note)}</p>` : "",
+    openTotal > 0 ? `<p>Insgesamt noch offen: <b>${euro(openTotal)}</b></p>` : "",
+  ];
+  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}/admin/kasse/meine` : "", "Meine Übersicht");
+  return { subject, html };
+}
+
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, when, day, escapeHtml };

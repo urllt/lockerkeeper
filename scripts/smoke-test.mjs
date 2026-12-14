@@ -580,7 +580,7 @@ try {
 
   // E-mail code login (only against a throw-away dev instance: it changes the mail settings).
   if (process.env.SMOKE_OTP === "1") {
-    const { codes, close } = await startSmtpSink(2525);
+    const { codes, mails, close } = await startSmtpSink(2525);
     await api("PATCH", "/api/settings", { token: admin, body: {
       meta: { senderName: "Kabinenwart", senderAddress: "noreply@example.com" },
       smtp: { enabled: true, host: "127.0.0.1", port: 2525, username: "", password: "", tls: false },
@@ -597,6 +597,34 @@ try {
     await pause(2100);
     const wrong = await api("POST", "/api/collections/users/auth-with-otp", { body: { otpId: req.json.otpId, password: "000000" } });
     check(wrong.status === 400, "a wrong or used code is rejected");
+
+    // E-mail notifications (lib/notify.js) – the new player (P) is linked to ms[2].
+    const usersCol = (await api("GET", "/api/collections/users", { token: admin })).json;
+    check(usersCol.authAlert?.enabled === false, "no \"login from a new location\" e-mails");
+    const mailsTo = (addr, text) => mails.filter((m) => m.to.includes(addr) && m.text.includes(text));
+    const fine = (title) => mk(A, "penalties", { team: teamA.id, member: ms[2].id, title, amount: 3, date: inDays(0) });
+    check((await fine("Smoke-Strafe eins")).status === 200, "the coach gives the player a fine");
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Strafe eins").length === 1, "…and the player gets an e-mail about it");
+    check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_mails: true } })).status === 200,
+      "a player switches fine e-mails off in the profile");
+    await fine("Smoke-Strafe zwei");
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Strafe zwei").length === 0, "…and gets none for the next fine");
+    check((await api("POST", "/api/lockerkeeper/reminders/run", { token: A })).status >= 400, "only the administrator can start the reminders by hand");
+    const voteEv = (await mk(A, "events", { team: teamA.id, title: "Smoke-Erinnerung", kind: "training", start: inDays(0.8), default_answer: "" })).json;
+    const run1 = await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1500);
+    check(run1.status === 200 && mailsTo(newEmail, "Smoke-Erinnerung").length === 1, "a player who hasn't answered a training soon gets a reminder");
+    await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1000);
+    check(mailsTo(newEmail, "Smoke-Erinnerung").length === 1, "…only once per event");
+    await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_vote_mails: true } });
+    await mk(A, "events", { team: teamA.id, title: "Smoke-Ohne-Mail", kind: "game", start: inDays(0.5), default_answer: "" });
+    await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Ohne-Mail").length === 0, "…and none after switching reminders off");
+    check((await mk(P, "sent_mails", { team: teamA.id, event: voteEv.id, member: ms[2].id, kind: "vote" })).status >= 400, "nobody can write the reminder list");
     close();
   }
 
@@ -619,10 +647,23 @@ try {
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
 
-/** Minimal SMTP server that only remembers the login codes of received e-mails. */
+/** Raw mail → readable text: decodes base64 / quoted-printable parts and encoded subjects. */
+function decodeMail(raw) {
+  let text = raw.replace(/=\?utf-8\?([bq])\?([^?]*)\?=/gi, (_, enc, v) =>
+    enc.toLowerCase() === "b" ? Buffer.from(v, "base64").toString("utf8") : Buffer.from(v.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (__, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8"));
+  for (const block of raw.split(/\n\n/)) {
+    const compact = block.replace(/\s+/g, "");
+    if (compact.length > 40 && /^[A-Za-z0-9+/=]+$/.test(compact)) text += "\n" + Buffer.from(compact, "base64").toString("utf8");
+  }
+  if (/quoted-printable/i.test(raw)) text += "\n" + Buffer.from(raw.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8");
+  return text;
+}
+
+/** Minimal SMTP server: remembers the login codes and all received e-mails (decoded text). */
 function startSmtpSink(port) {
   return import("node:net").then(({ createServer }) => new Promise((resolve) => {
     const codes = [];
+    const mails = [];
     const server = createServer((socket) => {
       let data = "", inData = false, to = "";
       socket.write("220 sink\r\n");
@@ -633,6 +674,8 @@ function startSmtpSink(port) {
               inData = false;
               const m = data.match(/Anmeldecode: (\d{6})/);
               if (m) codes.push({ to, code: m[1] });
+              mails.push({ to, text: decodeMail(data) });
+              to = "";
               socket.write("250 ok\r\n");
             } else data += line + "\n";
             continue;
@@ -647,7 +690,7 @@ function startSmtpSink(port) {
         }
       });
     });
-    server.listen(port, "127.0.0.1", () => resolve({ codes, close: () => server.close() }));
+    server.listen(port, "127.0.0.1", () => resolve({ codes, mails, close: () => server.close() }));
   }));
 }
 process.exit(failures ? 1 : 0);

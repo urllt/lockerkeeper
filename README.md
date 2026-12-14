@@ -18,6 +18,9 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 - **Team link** (no login) – duties, events and, if switched on, the team fund, with short
   names ("Max M.").
 - **Protokoll** – every change with who and when, written by the server.
+- **E-mails** – reminder ~24 h before the answer deadline of a training or game somebody hasn't
+  answered yet (once per event), and a mail for every new fine; each account switches them off
+  under *Profil bearbeiten*. Needs the mail settings below.
 
 ## Access
 
@@ -101,7 +104,9 @@ extra privileges and checksum-verified PocketBase.
 Create a Gmail account for the team, turn on 2-Step Verification and create an **app password**.
 Dashboard → *Settings → Mail settings*: SMTP `smtp.gmail.com`, port `587`, username = the Gmail
 address, password = the app password. Also set *Settings → Application → Application URL* to the
-public address. Without e-mail, the administrator can set passwords in the dashboard.
+public address (the links in the e-mails point there). Without e-mail, the administrator can set
+passwords in the dashboard. Test the reminders by hand: `POST /api/lockerkeeper/reminders/run`
+with a superuser token.
 
 ## Privacy
 
