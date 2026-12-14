@@ -94,7 +94,7 @@
 		border: 2px solid var(--danger);
 	}
 	.due-badge {
-		background: #fdecea;
+		background: color-mix(in srgb, var(--danger) 14%, transparent);
 		color: var(--danger);
 	}
 	.desc {
@@ -106,9 +106,19 @@
 		max-width: 55%;
 		white-space: pre-line;
 	}
+	/* Text on the left (wraps if long), amount or badge always on the right of the first line. */
 	.line {
 		padding: 0.45rem 0;
 		border-bottom: 1px solid var(--line);
+		flex-wrap: nowrap;
+		align-items: baseline;
+	}
+	.line > :first-child {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.line > :last-child {
+		flex: none;
 	}
 	.line:last-child {
 		border-bottom: none;

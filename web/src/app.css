@@ -365,6 +365,119 @@ select[aria-invalid='true'] {
 	}
 }
 
+/* "Offen pro Person": flowing with "·" between people; phones: one person per line. */
+ul.open-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	line-height: 1.8;
+}
+ul.open-list li {
+	display: inline;
+}
+ul.open-list li + li::before {
+	content: ' · ';
+	color: var(--muted);
+}
+@media (max-width: 600px) {
+	ul.open-list {
+		line-height: 1.4;
+	}
+	ul.open-list li {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.75rem;
+		padding: 0.35rem 0;
+		border-bottom: 1px solid var(--line);
+	}
+	ul.open-list li:last-child {
+		border-bottom: none;
+	}
+	ul.open-list li + li::before {
+		content: none;
+	}
+	ul.open-list li > :last-child {
+		text-align: right;
+	}
+}
+
+/* Phones: tables with class "cards" become one card per row instead of scrolling sideways.
+   Each cell says where it goes:
+     .m-title   main text, first line, takes the free width
+     .m-end     right of the title (amount), never wraps
+     .m-full    own line, full width (e.g. what a non-monetary fine is)
+     .m-meta    small grey line below (date, name, kind …)
+     .m-x       a small button (✕) at the right end of the first line
+     .m-action  buttons, at the end of the last line (.m-push on the first: to the right)
+   Cells without a class keep their place in that order. */
+@media (max-width: 600px) {
+	table.cards,
+	table.cards tbody {
+		display: block;
+	}
+	table.cards thead {
+		display: none;
+	}
+	table.cards tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 0.6rem;
+		row-gap: 0.25rem;
+		padding: 0.65rem 0;
+		border-bottom: 1px solid var(--line);
+	}
+	table.cards tbody tr:last-child {
+		border-bottom: none;
+	}
+	table.cards td {
+		display: block;
+		padding: 0;
+		border: none;
+		text-align: left !important;
+		overflow-wrap: anywhere;
+	}
+	table.cards td[colspan] {
+		flex: 1 1 100%;
+	}
+	table.cards .m-title {
+		order: 1;
+		flex: 1 1 0;
+		min-width: 55%;
+		overflow-wrap: anywhere;
+	}
+	table.cards .m-end {
+		order: 2;
+		margin-left: auto;
+		text-align: right !important;
+		white-space: nowrap;
+	}
+	table.cards .m-x {
+		order: 2;
+	}
+	table.cards .m-full {
+		order: 3;
+		flex: 1 1 100%;
+		max-width: none !important;
+	}
+	table.cards .m-full > select {
+		width: 100%;
+	}
+	table.cards .m-meta {
+		order: 4;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	table.cards .m-action {
+		order: 5;
+	}
+	/* the first button cell: pushed to the right */
+	table.cards .m-push {
+		margin-left: auto;
+	}
+}
+
 /* Small phones: forms in one column. */
 @media (max-width: 400px) {
 	.form-grid {

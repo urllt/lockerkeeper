@@ -176,16 +176,16 @@
 	{/if}
 {:else if current === 'buchungen' && fund.ledger}
 	<div class="card" style="overflow-x: auto">
-		<table class="list">
+		<table class="list cards">
 			<thead><tr><th>Datum</th><th>Beschreibung</th><th>Name</th><th>Art</th><th class="amount">Betrag</th></tr></thead>
 			<tbody>
 				{#each fund.ledger.slice(0, ledgerLimit) as t (t.id)}
 					<tr class:me={!!me && t.member === me}>
-						<td class="nowrap">{formatDate(t.date)}</td>
-						<td>{t.description || '–'}</td>
-						<td>{t.member ? memberName(t.member) : ''}</td>
-						<td><span class="badge">{categoryLabel[t.category]}</span></td>
-						<td class="nowrap amount" class:negative={t.amount < 0}>{euroSigned(t.amount)}</td>
+						<td class="nowrap m-meta">{formatDate(t.date)}</td>
+						<td class="m-title">{t.description || '–'}</td>
+						<td class="m-meta">{t.member ? memberName(t.member) : ''}</td>
+						<td class="m-meta"><span class="badge">{categoryLabel[t.category]}</span></td>
+						<td class="nowrap amount m-end" class:negative={t.amount < 0}>{euroSigned(t.amount)}</td>
 					</tr>
 				{:else}
 					<tr><td colspan="5" class="muted">Noch keine Buchungen.</td></tr>
@@ -200,10 +200,11 @@
 	{#if openByMember.length}
 		<h2>Offen pro Person</h2>
 		<div class="card">
-			<p class="names">
-				{#each openByMember as o, i (o.id)}<span class="nowrap" class:me={o.id === me}><strong>{o.name}</strong>
-					{[o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ')}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
-			</p>
+			<ul class="open-list">
+				{#each openByMember as o (o.id)}
+					<li><strong class:me={o.id === me}>{o.name}</strong> <span>{[o.amount > 0 ? euro(o.amount) : '', ...o.other].filter(Boolean).join(' + ')}</span></li>
+				{/each}
+			</ul>
 		</div>
 	{/if}
 
@@ -214,19 +215,19 @@
 		{/if}
 	</div>
 	<div class="card" style="overflow-x: auto">
-		<table class="list">
+		<table class="list cards">
 			<thead><tr><th>Datum</th><th>Name</th><th>Strafe</th><th>Betrag</th>{#if showSettled}<th>Status</th>{/if}</tr></thead>
 			<tbody>
 				{#each fines as p (p.id)}
 					<tr class:me={p.member === me}>
-						<td class="nowrap">{formatDate(p.date)}</td>
-						<td>{memberName(p.member)}</td>
-						<td>{p.title}</td>
-						<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)}>
+						<td class="nowrap m-meta">{formatDate(p.date)}</td>
+						<td class="m-meta">{memberName(p.member)}</td>
+						<td class="m-title">{p.title}</td>
+						<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)} class={isMonetary(p) ? 'm-end' : 'm-full'}>
 							{isMonetary(p) ? euro(p.amount) : p.description || penaltyKindLabel.other}
 						</td>
 						{#if showSettled}
-							<td class="nowrap">
+							<td class="nowrap m-action m-push">
 								{#if p.done_at}
 									<span class="badge ok">{isMonetary(p) ? 'bezahlt' : 'erledigt'} {formatDate(p.done_at)}</span>
 								{:else}
@@ -351,7 +352,7 @@
 		margin: 0;
 		line-height: 1.8;
 	}
-	.names .me {
+	.open-list .me {
 		background: var(--me);
 		border-radius: 4px;
 	}
@@ -391,5 +392,22 @@
 	tr.me td {
 		background: var(--me);
 		font-weight: 600;
+	}
+	/* Phones (cards): the whole row is marked, not each cell. */
+	@media (max-width: 600px) {
+		table.list.cards td {
+			padding: 0;
+			border: none;
+		}
+		table.cards tr.me {
+			background: var(--me);
+			margin: 0 -0.5rem;
+			padding-left: 0.5rem;
+			padding-right: 0.5rem;
+			border-radius: var(--radius-small);
+		}
+		table.cards tr.me td {
+			background: none;
+		}
 	}
 </style>

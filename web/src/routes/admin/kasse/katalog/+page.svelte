@@ -116,7 +116,7 @@
 	<h2>{g.kind === 'money' ? 'Geldstrafen' : 'Sachstrafen'}</h2>
 	<div class="card" style="overflow-x: auto">
 		{#if g.items.length}
-			<table>
+			<table class="cards">
 				<thead>
 					<tr><th>Strafe</th><th>Art</th>{#if g.kind === 'money'}<th>Betrag</th>{/if}<th>vergeben</th><th></th></tr>
 				</thead>
@@ -124,18 +124,18 @@
 					{#each g.items as t (t.id)}
 						{#if !canManageTreasury()}
 							<tr>
-								<td style="width: 100%">
+								<td style="width: 100%" class="m-title">
 									{t.name}
 									{#if t.description}<div class="muted small desc">{t.description}</div>{/if}
 								</td>
-								<td>{penaltyKindLabel[kindOf(t)]}</td>
-								{#if g.kind === 'money'}<td class="nowrap">{fineRateLabel(t)}</td>{/if}
-								<td class="muted small">{used.get(t.id) ?? 0}×</td>
-								<td></td>
+								<td class="m-meta">{penaltyKindLabel[kindOf(t)]}</td>
+								{#if g.kind === 'money'}<td class="nowrap m-end">{fineRateLabel(t)}</td>{/if}
+								<td class="muted small m-meta">{used.get(t.id) ?? 0}× vergeben</td>
+								<td class="m-action"></td>
 							</tr>
 						{:else}
-						<tr>
-							<td style="width: 100%">
+						<tr class="edit">
+							<td style="width: 100%" class="m-title">
 								<input value={t.name} aria-label="Name" style="width: 100%; min-width: 10rem"
 									onchange={(e) => e.currentTarget.value.trim() && update(t, { name: e.currentTarget.value.trim() })} />
 								<textarea
@@ -148,17 +148,17 @@
 									onchange={(e) => update(t, { description: e.currentTarget.value.trim() })}
 								></textarea>
 							</td>
-							<td>
+							<td class="m-meta">
 								<select value={kindOf(t)} onchange={(e) => setKind(t, e.currentTarget.value as PenaltyKind)} aria-label={`Art von ${t.name}`}>
 									<option value="money">{penaltyKindLabel.money}</option>
 									<option value="other">{penaltyKindLabel.other}</option>
 								</select>
 							</td>
 							{#if g.kind === 'money'}
-								<td class="nowrap">
+								<td class="nowrap m-meta amount-cell">
 									<input value={String(t.amount).replace('.', ',')} inputmode="decimal" style="width: 5.5rem; text-align: right"
 										aria-label={`Betrag von ${t.name}`}
-										onchange={(e) => setAmount(t, e.currentTarget)} /> €
+										onchange={(e) => setAmount(t, e.currentTarget)} /> <span class="eur">€</span>
 									<div class="muted small per">
 										pro angefangene
 										<input type="number" min="0" max="240" value={t.per_minutes || ''} placeholder="–" aria-label={`Minuten-Block von ${t.name}`}
@@ -167,8 +167,8 @@
 									</div>
 								</td>
 							{/if}
-							<td class="muted small">{used.get(t.id) ?? 0}×</td>
-							<td><button class="small danger" onclick={() => remove(t)} title="Löschen">✕</button></td>
+							<td class="muted small m-meta">{used.get(t.id) ?? 0}×<span class="phone-only">&nbsp;vergeben</span></td>
+							<td class="m-x"><button class="small danger" onclick={() => remove(t)} title="Löschen">✕</button></td>
 						</tr>
 						{/if}
 					{/each}
@@ -202,5 +202,40 @@
 		font-size: 0.85rem;
 		resize: vertical;
 		min-height: 2.1rem;
+	}
+	/* Phones: name and description with ✕ on top, kind / amount / count below. */
+	@media (max-width: 600px) {
+		tr.edit td.m-title input,
+		tr.edit .desc-input {
+			min-width: 0 !important;
+			width: 100%;
+		}
+		tr.edit td.m-meta {
+			color: var(--text);
+		}
+		/* the cell's content joins the row: [Art] [Betrag €] [n× vergeben] [✕], then the minutes */
+		tr.edit td.amount-cell {
+			display: contents;
+		}
+		tr.edit td.amount-cell > input,
+		tr.edit td.amount-cell > .eur {
+			order: 4;
+		}
+		tr.edit td.amount-cell > input {
+			margin-right: -0.3rem;
+		}
+		.per {
+			order: 6;
+			flex: 1 1 100%;
+			margin-top: 0;
+		}
+	}
+	.phone-only {
+		display: none;
+	}
+	@media (max-width: 600px) {
+		.phone-only {
+			display: inline;
+		}
 	}
 </style>

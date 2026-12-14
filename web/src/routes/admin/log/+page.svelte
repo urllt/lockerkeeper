@@ -149,6 +149,14 @@
 	.entry:last-child {
 		border-bottom: none;
 	}
+	/* Long words (e-mail addresses) wrap instead of widening the page on phones. */
+	.entry .grow {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.changes {
+		table-layout: fixed;
+	}
 	.action {
 		flex: none;
 		width: 1.8rem;
@@ -166,7 +174,7 @@
 		color: var(--ok);
 	}
 	.action.delete {
-		background: #fdecea;
+		background: color-mix(in srgb, var(--danger) 14%, transparent);
 		color: var(--danger);
 	}
 	.link {
