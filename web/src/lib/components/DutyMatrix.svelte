@@ -1,6 +1,19 @@
 <script lang="ts">
 	// Checklist table like the team's spreadsheet: rows = players, columns = duty × round.
-	import { GROUPS, cellKey, columnStatus, columnsOf, groupOf, indexChecks, isExcluded, roleLabels, rowsOf, type Column } from '../checklist';
+	import {
+		GROUPS,
+		cellKey,
+		columnStatus,
+		columnsOf,
+		currentRound,
+		fitColumns,
+		groupOf,
+		indexChecks,
+		isExcluded,
+		roleLabels,
+		rowsOf,
+		type Column
+	} from '../checklist';
 	import { formatDate } from '../format';
 	import type { TeamData } from '../team-data';
 	import type { DutyType, Member } from '../types';
@@ -26,8 +39,36 @@
 
 	const rows = $derived(rowsOf(data.members));
 	const index = $derived(indexChecks(data.checks));
-	// Always all rounds.
-	const columns = $derived(columnsOf(data.dutyTypes, data.checks));
+	const allColumns = $derived(columnsOf(data.dutyTypes, data.checks));
+
+	// Phones: the table has to fit the screen without scrolling sideways. Round columns are narrow
+	// there; if there are still too many, earlier rounds are hidden (see fitColumns) – unless
+	// "alle Runden" is switched on.
+	let width = $state(0);
+	let nameWidth = $state(0);
+	let showAll = $state(false);
+	const narrow = $derived(width > 0 && width < 600);
+	const COLUMN_WIDTH = { narrow: 30, wide: 46 };
+	const fit = $derived(
+		width && nameWidth ? Math.floor((width - nameWidth - 2) / (narrow ? COLUMN_WIDTH.narrow : COLUMN_WIDTH.wide)) : Infinity
+	);
+	const current = $derived(
+		new Map(data.dutyTypes.map((t) => [t.id, currentRound(t, rows, data.checks, index)]))
+	);
+	const columns = $derived(showAll ? allColumns : fitColumns(allColumns, fit, current));
+	const hidden = $derived(allColumns.filter((c) => !columns.includes(c)));
+	// "Leibchen 1–3 · Trikots 1"
+	const hiddenText = $derived(
+		[...new Set(hidden.map((c) => c.type.id))]
+			.map((id) => {
+				const rounds = hidden.filter((c) => c.type.id === id).map((c) => c.round);
+				const name = hidden.find((c) => c.type.id === id)!.type.name;
+				const consecutive = rounds.every((r, i) => i === 0 || r === rounds[i - 1] + 1);
+				return `${name} ${rounds.length > 1 && consecutive ? `${rounds[0]}–${rounds.at(-1)}` : rounds.join(', ')}`;
+			})
+			.join(' · ')
+	);
+	const tooWide = $derived(allColumns.length > fit);
 	// Column groups per duty type (for the exclusion mode).
 	const groups = $derived(
 		data.dutyTypes
@@ -43,17 +84,22 @@
 		`erledigt${c.done_at ? ' am ' + formatDate(c.done_at) : ''}${c.checked_by ? ' · abgehakt von ' + c.checked_by : ''}`;
 </script>
 
-<div class="scroll">
+<div class="scroll" class:narrow bind:clientWidth={width}>
 	<table class="matrix">
 		<thead>
 			<tr>
-				<th class="name">Name</th>
-				{#each columns as col, i (col.label)}
-					<th class:sep={firstOfType(col, i)}>
-						<span class="icon">{col.type.icon}</span>
-						<span class="type">{col.type.name}</span>
-						{col.round}
+				<th class="name" rowspan="2" bind:clientWidth={nameWidth}>Name</th>
+				{#each groups as g (g.type.id)}
+					<!-- On phones a duty with only one or two visible rounds shows just its icon. -->
+					{@const short = narrow && g.span < 3 && !!g.type.icon}
+					<th class="sep type-head" colspan={g.span} title={g.type.name}>
+						<span class="icon">{g.type.icon}</span>{#if !short}<span class="type">{g.type.name}</span>{/if}
 					</th>
+				{/each}
+			</tr>
+			<tr class="rounds">
+				{#each columns as col, i (col.label)}
+					<th class:sep={firstOfType(col, i)} title={col.label}>{col.round}</th>
 				{/each}
 			</tr>
 		</thead>
@@ -77,7 +123,7 @@
 									onclick={() => onToggleExclude?.(m, g.type)}
 									title={out ? `${m.name} wieder bei ${g.type.name} einplanen` : `${m.name} von ${g.type.name} ausschließen`}
 								>
-									{out ? 'ausgeschlossen' : 'macht mit'}
+									{out ? (narrow ? 'raus' : 'ausgeschlossen') : narrow ? 'dabei' : 'macht mit'}
 								</button>
 							</td>
 						{/each}
@@ -121,11 +167,13 @@
 		{#if !excludeMode && rows.length}
 			<tfoot>
 				<tr>
-					<td class="name muted small">erledigt</td>
+					<!-- Phones: only the number still open per round ("5/12" doesn't fit), ✓ when done. -->
+					<td class="name muted small">{narrow ? 'offen' : 'erledigt'}</td>
 					{#each columns as col, i (col.label)}
 						{@const s = columnStatus(col, rows, index)}
-						<td class="small" class:sep={firstOfType(col, i)} class:complete={s.total > 0 && s.done === s.total}>
-							{s.done}/{s.total}
+						{@const complete = s.total > 0 && s.done === s.total}
+						<td class="small" class:sep={firstOfType(col, i)} class:complete title={`${s.done}/${s.total} erledigt`}>
+							{narrow ? (complete ? '✓' : s.total - s.done) : `${s.done}/${s.total}`}
 						</td>
 					{/each}
 				</tr>
@@ -133,6 +181,16 @@
 		{/if}
 	</table>
 </div>
+{#if hidden.length}
+	<p class="muted small rounds-note">
+		Ausgeblendet: {hiddenText}.
+		<button class="link" onclick={() => (showAll = true)}>Alle Runden zeigen</button>
+	</p>
+{:else if showAll && tooWide}
+	<p class="muted small rounds-note">
+		<button class="link" onclick={() => (showAll = false)}>Nur aktuelle Runden zeigen</button>
+	</p>
+{/if}
 
 <style>
 	.scroll {
@@ -159,8 +217,8 @@
 		font-weight: 600;
 		font-size: 0.9rem;
 	}
-	th .icon {
-		margin-right: 0.15rem;
+	th .icon + .type {
+		margin-left: 0.2rem;
 	}
 	.name {
 		text-align: left;
@@ -169,6 +227,8 @@
 		background: var(--card);
 		z-index: 1;
 		min-width: 6.5rem;
+		/* as narrow as the names allow – the round columns get the rest */
+		width: 1%;
 	}
 	.roles {
 		display: block;
@@ -226,23 +286,36 @@
 		background: transparent;
 		text-decoration: line-through;
 	}
-	/* Phones: compact columns, duty name above the round number. */
-	@media (max-width: 600px) {
-		th,
-		td {
-			padding: 0.3rem 0.3rem;
-		}
-		th {
-			white-space: normal;
-			font-size: 0.75rem;
-			line-height: 1.2;
-		}
-		th .type {
-			display: block;
-		}
-		.name {
-			min-width: 5.5rem;
-		}
+	thead th.type-head {
+		border-bottom: none;
+		padding-bottom: 0;
+	}
+	thead tr.rounds th {
+		font-weight: 500;
+		color: var(--muted);
+		font-size: 0.8rem;
+	}
+	.rounds-note {
+		margin: 0.4rem 0 0;
+	}
+	/* Phones: narrow round columns so the table fits the screen (see COLUMN_WIDTH). */
+	.narrow th,
+	.narrow td {
+		padding: 0.3rem 0.2rem;
+	}
+	.narrow th.type-head {
+		font-size: 0.75rem;
+		white-space: normal;
+		line-height: 1.2;
+	}
+	.narrow .name {
+		min-width: 4.75rem;
+		max-width: 6.5rem;
+		padding-left: 0.4rem;
+		white-space: normal;
+	}
+	.narrow .pill {
+		padding: 0.15rem 0.45rem;
 	}
 	.sr-only {
 		position: absolute;

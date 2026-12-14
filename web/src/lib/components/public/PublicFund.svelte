@@ -39,11 +39,11 @@
 
 	const tabs = $derived(
 		[
-			{ id: 'meine', label: 'Meine Übersicht' },
-			fund.ledger ? { id: 'buchungen', label: 'Buchungen' } : null,
-			{ id: 'strafen', label: 'Strafen' },
-			{ id: 'katalog', label: 'Strafenkatalog' },
-			{ id: 'beitraege', label: 'Beiträge' }
+			{ id: 'meine', label: 'Meine Übersicht', short: 'Übersicht' },
+			fund.ledger ? { id: 'buchungen', label: 'Buchungen', short: '' } : null,
+			{ id: 'strafen', label: 'Strafen', short: '' },
+			{ id: 'katalog', label: 'Strafenkatalog', short: 'Katalog' },
+			{ id: 'beitraege', label: 'Beiträge', short: '' }
 		].filter((t) => t !== null)
 	);
 	const current = $derived(tabs.some((t) => t.id === sub) ? sub : 'meine');
@@ -105,7 +105,9 @@
 
 <div class="segmented" role="tablist">
 	{#each tabs as t (t.id)}
-		<a role="tab" href={`#kasse/${t.id}`} aria-selected={current === t.id} class:active={current === t.id}>{t.label}</a>
+		<a role="tab" href={`#kasse/${t.id}`} aria-selected={current === t.id} class:active={current === t.id}>
+			{#if t.short}<span class="label-long">{t.label}</span><span class="label-short">{t.short}</span>{:else}{t.label}{/if}
+		</a>
 	{/each}
 </div>
 

@@ -1,7 +1,7 @@
 // Run with: npm test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellKey, columnStatus, columnsOf, currentRound, indexChecks, isExcluded, listEntries, roleLabels, rowsOf } from './checklist.ts';
+import { cellKey, columnStatus, columnsOf, currentRound, fitColumns, indexChecks, isExcluded, listEntries, roleLabels, rowsOf } from './checklist.ts';
 import type { DutyCheck, DutyType, Member } from './types.ts';
 
 const base = { created: '', updated: '', team: 't' };
@@ -60,6 +60,16 @@ test('a round with ticks is never hidden, even if rounds is lower', () => {
 test('lastRounds only shows the newest rounds', () => {
 	const cols = columnsOf([type('x', 'X', 1, 5)], [], 2);
 	assert.deepEqual(cols.map((c) => c.label), ['X 4', 'X 5']);
+});
+
+test('fitColumns keeps the current round and the ones after it, every duty type takes turns', () => {
+	const cols = columnsOf([type('x', 'X', 1, 5), type('y', 'Y', 2, 2)], []);
+	const current = new Map([['x', 3], ['y', 1]]);
+	assert.deepEqual(fitColumns(cols, 4, current).map((c) => c.label), ['X 3', 'X 4', 'Y 1', 'Y 2']);
+	assert.deepEqual(fitColumns(cols, 6, current).map((c) => c.label), ['X 2', 'X 3', 'X 4', 'X 5', 'Y 1', 'Y 2']);
+	// Too little space: still one column per duty type.
+	assert.deepEqual(fitColumns(cols, 1, current).map((c) => c.label), ['X 3', 'Y 1']);
+	assert.equal(fitColumns(cols, 10, current).length, 7);
 });
 
 test('rows: players, then inactive, then coaches/staff – each alphabetically', () => {

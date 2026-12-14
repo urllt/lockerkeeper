@@ -20,10 +20,10 @@
 	);
 
 	const tabs = [
-		{ href: resolve('/admin/kasse/meine'), label: 'Meine Übersicht' },
+		{ href: resolve('/admin/kasse/meine'), label: 'Meine Übersicht', short: 'Übersicht' },
 		{ href: resolve('/admin/kasse'), label: 'Buchungen' },
 		{ href: resolve('/admin/kasse/strafen'), label: 'Strafen' },
-		{ href: resolve('/admin/kasse/katalog'), label: 'Strafenkatalog' },
+		{ href: resolve('/admin/kasse/katalog'), label: 'Strafenkatalog', short: 'Katalog' },
 		{ href: resolve('/admin/kasse/beitraege'), label: 'Beiträge' }
 	];
 </script>
@@ -54,7 +54,7 @@
 	<div class="segmented" role="tablist">
 		{#each tabs as t (t.href)}
 			<a role="tab" aria-selected={page.url.pathname === t.href} class:active={page.url.pathname === t.href} href={t.href}>
-				{t.label}
+				{#if t.short}<span class="label-long">{t.label}</span><span class="label-short">{t.short}</span>{:else}{t.label}{/if}
 			</a>
 		{/each}
 	</div>

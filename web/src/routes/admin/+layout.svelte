@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CircleAlert } from '@lucide/svelte';
+	import { CalendarDays, CircleAlert, History, Settings, Shirt, Users, Wallet } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
@@ -81,12 +81,12 @@
 
 	// ---- Tabs depending on the permission -------------------------------------------------
 	const tabs = $derived([
-		{ href: resolve('/admin'), label: 'Dienste' },
-		{ href: resolve('/admin/events'), label: 'Termine' },
-		{ href: resolve('/admin/members'), label: 'Mitglieder' },
-		{ href: resolve('/admin/kasse'), label: 'Kasse' },
-		...(isStaff() ? [{ href: resolve('/admin/log'), label: 'Protokoll' }] : []),
-		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen' }] : [])
+		{ href: resolve('/admin'), label: 'Dienste', icon: Shirt },
+		{ href: resolve('/admin/events'), label: 'Termine', icon: CalendarDays },
+		{ href: resolve('/admin/members'), label: 'Mitglieder', icon: Users },
+		{ href: resolve('/admin/kasse'), label: 'Kasse', icon: Wallet },
+		...(isStaff() ? [{ href: resolve('/admin/log'), label: 'Protokoll', icon: History }] : []),
+		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen', icon: Settings }] : [])
 	]);
 	const isActive = (href: string) =>
 		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(href);
@@ -144,9 +144,10 @@
 {:else}
 	<h1>{admin.data?.team.name ?? 'Mein Team'}</h1>
 
-	<nav class="tabs">
+	<!-- Phones: the tabs become tiles with an icon, 3 per row (4 in one row for players). -->
+	<nav class="tabs tiles" style:--tabs={tabs.length <= 4 ? tabs.length : 3}>
 		{#each tabs as t (t.href)}
-			<a href={t.href} class:active={isActive(t.href)}>{t.label}</a>
+			<a href={t.href} class:active={isActive(t.href)}><span class="tab-icon"><t.icon size={15} /></span>{t.label}</a>
 		{/each}
 		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>

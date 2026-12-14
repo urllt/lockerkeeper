@@ -78,10 +78,6 @@ export function roundCount(type: DutyType, checks: DutyCheck[]) {
 	return max;
 }
 
-/**
- * All columns, grouped by duty type (in `sort` order), rounds ascending.
- * With `lastRounds`, only the newest N rounds of each type are returned.
- */
 /** A Merkliste ("Bier offen"): no rounds, no column – only the people on it. */
 export const isList = (type: DutyType) => type.kind === 'list';
 
@@ -97,6 +93,10 @@ export function listEntries(type: DutyType, checks: DutyCheck[], members: Member
 		.map((check) => ({ check, member: byId.get(check.member)! }));
 }
 
+/**
+ * All columns, grouped by duty type (in `sort` order), rounds ascending.
+ * With `lastRounds`, only the newest N rounds of each type are returned.
+ */
 export function columnsOf(dutyTypes: DutyType[], checks: DutyCheck[], lastRounds?: number): Column[] {
 	const sorted = rotations(dutyTypes).sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name, 'de'));
 	const cols: Column[] = [];
@@ -106,6 +106,29 @@ export function columnsOf(dutyTypes: DutyType[], checks: DutyCheck[], lastRounds
 		for (let round = first; round <= n; round++) cols.push({ type, round, label: `${type.name} ${round}` });
 	}
 	return cols;
+}
+
+/**
+ * At most `max` columns, for when not all of them fit on the screen. Per duty type the current
+ * round (`current`: the oldest one with open boxes) and the rounds after it come first, then the
+ * earlier ones, newest first. The duty types take turns, so each keeps at least one column.
+ */
+export function fitColumns(columns: Column[], max: number, current: Map<string, number>): Column[] {
+	if (columns.length <= max) return columns;
+	const byType = new Map<string, Column[]>();
+	for (const c of columns) byType.set(c.type.id, [...(byType.get(c.type.id) ?? []), c]);
+	const queues = [...byType].map(([id, cols]) => {
+		const cur = current.get(id) ?? 1;
+		return [...cols.filter((c) => c.round >= cur), ...cols.filter((c) => c.round < cur).reverse()];
+	});
+	const limit = Math.max(max, queues.length);
+	const keep = new Set<Column>();
+	for (let i = 0; keep.size < limit; i++) {
+		const before = keep.size;
+		for (const q of queues) if (q[i] && keep.size < limit) keep.add(q[i]);
+		if (keep.size === before) break;
+	}
+	return columns.filter((c) => keep.has(c));
 }
 
 export function columnStatus(col: Column, rows: Member[], index: Map<string, DutyCheck>): ColumnStatus {
