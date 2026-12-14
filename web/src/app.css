@@ -313,8 +313,89 @@ select[aria-invalid='true'] {
 	border-color: var(--danger);
 	box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 25%, transparent);
 }
-@media (max-width: 480px) {
-	.segmented button {
-		padding: 0.45rem 0.65rem;
+/* Tab icons and short labels only show on phones (see below). */
+nav.tiles .tab-icon,
+.label-short {
+	display: none;
+}
+
+/* Phones: no sideways scrolling for the tabs – the main tabs of the login area become tiles with
+   an icon (3 per row, --tabs set by the admin layout), sub-tabs wrap onto a second line if needed. */
+@media (max-width: 600px) {
+	nav.tiles {
+		display: grid;
+		grid-template-columns: repeat(var(--tabs, 3), minmax(0, 1fr));
+		gap: 0.35rem;
+		border-bottom: none;
+		overflow: visible;
+		margin: 0.4rem 0 0.9rem;
+	}
+	nav.tiles a {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.3rem;
+		padding: 0.45rem 0.2rem;
+		font-size: 0.8rem;
+		line-height: 1.2;
+		text-align: center;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-small);
+		background: var(--card);
+	}
+	nav.tiles a.active {
+		border-color: var(--accent);
+		color: var(--accent);
+		background: var(--accent-soft);
+	}
+	nav.tiles .tab-icon {
+		display: inline-flex;
+	}
+	nav.tiles a.public-link {
+		grid-column: 1 / -1;
+		justify-self: end;
+		border: none;
+		background: none;
+		padding: 0 0.2rem;
+		font-size: 0.8rem;
+	}
+	.segmented {
+		display: flex;
+		flex-wrap: wrap;
+		width: 100%;
+		overflow: visible;
+		gap: 2px;
+	}
+	.segmented button,
+	.segmented a {
+		flex: 1 1 28%;
+		text-align: center;
+		padding: 0.4rem 0.35rem;
+		font-size: 0.875rem;
+	}
+	.label-long {
+		display: none;
+	}
+	.label-short {
+		display: inline;
+	}
+}
+
+/* Small phones: icon above the label in the tabs, forms in one column. */
+@media (max-width: 400px) {
+	nav.tiles a {
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.35rem 0.15rem;
+		font-size: 0.75rem;
+	}
+	nav.tiles a.public-link {
+		flex-direction: row;
+	}
+	.form-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.form-grid > * {
+		grid-column: 1 / -1 !important;
 	}
 }
