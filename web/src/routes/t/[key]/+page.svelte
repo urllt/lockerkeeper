@@ -12,6 +12,8 @@
 	import PublicEvents from '#lib/components/public/PublicEvents.svelte';
 	import PublicFundView from '#lib/components/public/PublicFund.svelte';
 	import { onReturn } from '#lib/refresh.ts';
+	import { goto } from '$app/navigation';
+	import { auth } from '#lib/auth.svelte.ts';
 
 	const key = $derived(page.params.key ?? '');
 
@@ -26,7 +28,8 @@
 	// "#kasse/strafen" → tab "kasse", sub-tab "strafen"
 	let hash = $state(location.hash);
 	const [tabPart, sub = ''] = $derived(hash.replace(/^#/, '').split('/'));
-	const tab = $derived(tabPart === 'termine' || (tabPart === 'kasse' && fund.enabled) ? tabPart : 'dienste');
+	// Termine first (no hash), like the login area.
+	const tab = $derived(tabPart === 'dienste' || (tabPart === 'kasse' && fund.enabled) ? tabPart : 'termine');
 
 	/** `quiet`: reloading in the background (back in the app) – keep the old data on errors. */
 	function load(k: string, quiet = false) {
@@ -37,6 +40,12 @@
 		loadTeamData({ key: k })
 			.then((d) => {
 				data = d;
+				// Logged in to this team: the login area (Termine) – unless somebody chose
+				// "Öffentliche Ansicht" in the app (?ansicht) to see what the team link shows.
+				if (d && !quiet && auth.user?.team === d.team.id && !page.url.searchParams.has('ansicht')) {
+					goto(resolve('/admin/events'), { replaceState: true });
+					return;
+				}
 				if (d) {
 					setLastTeam(k);
 					if (!quiet) me = chosenMember(k);

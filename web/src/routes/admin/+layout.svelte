@@ -96,13 +96,16 @@
 		{ href: resolve('/admin'), label: 'Dienste', icon: Shirt },
 		{ href: resolve('/admin/events'), label: 'Termine', icon: CalendarDays },
 		{ href: resolve('/admin/members'), label: 'Mitglieder', icon: Users },
-		{ href: resolve('/admin/kasse'), label: 'Kasse', icon: Wallet },
+		{ href: resolve('/admin/kasse/meine'), label: 'Kasse', icon: Wallet }, // opens "Übersicht"
 		{ href: resolve('/admin/log'), label: 'Protokoll', icon: History },
 		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen', icon: Settings }] : [])
 	]);
+	// A tab is active on all its pages (Kasse: all sub-tabs, although it opens "Übersicht").
+	const section = (href: string) => (href.startsWith(resolve('/admin/kasse')) ? resolve('/admin/kasse') : href);
 	const isActive = (href: string) =>
-		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(href);
-	const publicLink = $derived(admin.data ? resolve('/t/[key]', { key: admin.data.team.public_key }) : '');
+		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(section(href));
+	// ?ansicht: show the public view although logged in (otherwise it goes to the login area).
+	const publicLink = $derived(admin.data ? `${resolve('/t/[key]', { key: admin.data.team.public_key })}?ansicht` : '');
 	// Team settings: coach only. (The change log is for everybody – without accounts and health data.)
 	const forbidden = $derived(page.url.pathname.startsWith('/admin/settings') && !isCoach());
 </script>

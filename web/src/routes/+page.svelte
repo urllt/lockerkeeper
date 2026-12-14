@@ -10,12 +10,11 @@
 	let code = $state('');
 	const last = lastTeam();
 
-	// Opened from the home screen (manifest start_url "/?app"): straight to the own team –
-	// logged in to the app, otherwise to the team link used last.
+	// Logged in: straight to the own team's events. Opened from the home screen (manifest
+	// start_url "/?app") without login: the team link used last (it starts with Termine, too).
 	onMount(() => {
-		if (!page.url.searchParams.has('app')) return;
-		if (auth.user) goto(resolve('/admin'), { replaceState: true });
-		else if (last) goto(resolve('/t/[key]', { key: last }), { replaceState: true });
+		if (auth.user) goto(resolve('/admin/events'), { replaceState: true });
+		else if (last && page.url.searchParams.has('app')) goto(resolve('/t/[key]', { key: last }), { replaceState: true });
 	});
 
 	function open(e: SubmitEvent) {

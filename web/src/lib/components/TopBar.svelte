@@ -99,7 +99,7 @@
 				{/if}
 			</div>
 		{:else}
-			<a class="profile-button" href={resolve('/admin')} title="Anmelden">
+			<a class="profile-button" href={resolve('/admin/events')} title="Anmelden">
 				<span class="who">Anmelden</span>
 				<Avatar size={34} />
 			</a>
