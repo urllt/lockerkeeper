@@ -17,10 +17,15 @@ const BLOCKED = "Diese Suche ist nicht erlaubt.";
 
 /**
  * Is a list/view query allowed? Returns "" or an error message.
- * filter/sort: the query parameters; isPublic: not logged in; mayReadHealth: see HEALTH_ROLES.
+ * filter/sort: the query parameters; isPublic: not logged in; mayReadHealth: see HEALTH_ROLES;
+ * mayReadAccounts: Trainer (sees the logins and their e-mail addresses).
  */
-function queryProblem({ collection, filter, sort, isPublic, mayReadHealth }) {
+function queryProblem({ collection, filter, sort, isPublic, mayReadHealth, mayReadAccounts }) {
   const q = `${filter || ""} ${sort || ""}`;
+  // Joins into other collections – the app never needs them.
+  if (/@collection\b/.test(q)) return BLOCKED;
+  // Change log: who made a change is a login (with e-mail) – only for those who see accounts.
+  if (collection === "audit_log" && !mayReadAccounts && /\bactor\s*\./.test(q)) return BLOCKED;
   if (isPublic) {
     // Following relations backwards or into the member list could reach full names.
     if (/_via_/.test(q)) return BLOCKED;

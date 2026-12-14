@@ -294,7 +294,11 @@ try {
   check((await api("GET", "/api/collections/transactions/records", { token: P })).json.totalItems > 0, "players see the whole team fund");
   check((await api("GET", "/api/collections/penalties/records", { token: P })).json.totalItems > 0, "players see everybody's fines");
   check((await api("GET", "/api/collections/members/records", { token: P })).json.totalItems >= 3, "players see the team list");
-  check((await api("GET", "/api/collections/audit_log/records", { token: P })).json.totalItems === 0, "players can't read the change log");
+  const playerLog = (await api("GET", "/api/collections/audit_log/records?perPage=500", { token: P })).json;
+  check(playerLog.totalItems > 0 && playerLog.items.every((x) => x.team === teamA.id), "players read their team's change log");
+  check(playerLog.items.every((x) => !["users", "invite", "absences"].includes(x.collection)), "…without accounts (e-mail addresses) and absences (health data)");
+  check(!JSON.stringify(playerLog.items).includes("@"), "…and without any e-mail address (also not the administrator's)");
+  check((await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent('actor.email ~ "@"')}`, { token: P })).status === 400, "…and can't search through the author's login");
   check((await mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 50, category: "income" })).status >= 400, "players can't book money");
   check((await mk(P, "duty_checks", { team: teamA.id, duty_type: type.id, member: ms[2].id, round: 2 })).status >= 400, "players can't tick duties");
   check((await api("PATCH", `/api/collections/penalties/records/${pen.json.id}`, { token: P, body: { amount: 0 } })).status === 404, "players can't change fines");
@@ -474,6 +478,9 @@ try {
   const inRange = (await api("GET", `/api/collections/events/records?perPage=200&filter=${encodeURIComponent(`team="${teamA.id}" && start > @now && start < "${inDays(13).slice(0, 10)} 00:00:00.000Z"`)}`, { token: A })).json.totalItems;
   const abs = await mk(plain.token, "absences", { team: teamA.id, member: pm, kind: "injured", from: day(0), to: day(12), note: "Bänderriss" });
   check(abs.status === 200, "a player enters their own injury");
+  const absLog = (tok) => api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent(`record_id = "${abs.json.id}"`)}`, { token: tok });
+  check((await absLog(A)).json.items?.[0]?.summary.includes("Verletzt"), "the absence is in the change log for the Trainer");
+  check((await absLog(T)).json.totalItems === 0, "…but not for the Kassenwart or other players (health data)");
   let pa = await pmAnswers();
   check(inRange > 0 && pa.length === inRange && pa.every((a) => a.status === "no"), `…all ${inRange} upcoming events in the period get "no"`);
   const absReason = (await api("GET", `/api/collections/attendance_reasons/records?perPage=200&filter=${encodeURIComponent(`member="${pm}"`)}`, { token: A })).json.items;

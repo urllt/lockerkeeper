@@ -2,7 +2,7 @@
 	import { CalendarDays, CircleAlert, History, Settings, Shirt, Users, Wallet } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { auth, isCoach, isStaff, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
+	import { auth, isCoach, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
 	import { onReturn } from '#lib/refresh.ts';
@@ -97,17 +97,14 @@
 		{ href: resolve('/admin/events'), label: 'Termine', icon: CalendarDays },
 		{ href: resolve('/admin/members'), label: 'Mitglieder', icon: Users },
 		{ href: resolve('/admin/kasse'), label: 'Kasse', icon: Wallet },
-		...(isStaff() ? [{ href: resolve('/admin/log'), label: 'Protokoll', icon: History }] : []),
+		{ href: resolve('/admin/log'), label: 'Protokoll', icon: History },
 		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen', icon: Settings }] : [])
 	]);
 	const isActive = (href: string) =>
 		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(href);
 	const publicLink = $derived(admin.data ? resolve('/t/[key]', { key: admin.data.team.public_key }) : '');
-	// Change log: coach + treasurer. Team settings: coach only.
-	const forbidden = $derived(
-		(page.url.pathname.startsWith('/admin/log') && !isStaff()) ||
-			(page.url.pathname.startsWith('/admin/settings') && !isCoach())
-	);
+	// Team settings: coach only. (The change log is for everybody – without accounts and health data.)
+	const forbidden = $derived(page.url.pathname.startsWith('/admin/settings') && !isCoach());
 </script>
 
 {#if !auth.user}
@@ -168,7 +165,7 @@
 	{#if admin.error}<p class="error"><CircleAlert size={16} /> {admin.error}</p>{/if}
 
 	{#if forbidden}
-		<p class="notice">Dieser Bereich ist nur für Trainer{page.url.pathname.startsWith('/admin/log') ? ' und Kassenwarte' : ''}.</p>
+		<p class="notice">Dieser Bereich ist nur für Trainer.</p>
 	{:else if admin.data}
 		{@render children()}
 	{:else if admin.loading}

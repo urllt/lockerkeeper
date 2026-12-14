@@ -34,7 +34,8 @@ function actorInfo(e) {
   const auth = e.auth;
   if (!auth) return { id: "", name: "Unbekannt", role: "" };
   if (auth.collection().name === "_superusers") {
-    return { id: "", name: `Administrator (${auth.getString("email")})`, role: "admin" };
+    // Without the e-mail address: the whole team reads the log.
+    return { id: "", name: "Administrator", role: "admin" };
   }
   const roles = rolesOfAccount(e.app, auth);
   return {

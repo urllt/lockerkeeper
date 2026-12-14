@@ -32,7 +32,14 @@ function findInTeam(app, collection, id, teamId, message) {
 }
 
 /** Name of a login for the change log: the profile name, else the e-mail address. */
-const accountName = (user) => user.getString("name") || user.getString("email");
+/**
+ * Who did something ("abgehakt von", change log …) – the whole team reads it, so never a full
+ * e-mail address: the name, else the part before the "@"; changes in the dashboard: "Administrator".
+ */
+const accountName = (user) => {
+  if (user.collection().name === "_superusers") return "Administrator";
+  return user.getString("name") || user.getString("email").split("@")[0];
+};
 
 /** Role ticks of the member linked to a login ([] if not linked). */
 function rolesOfAccount(app, user) {

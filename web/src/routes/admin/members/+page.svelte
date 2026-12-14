@@ -124,7 +124,7 @@
 
 {#if groups.length || unlinked.length}
 	<div class="card" style="overflow-x: auto">
-		<table class="members">
+		<table class="members cards">
 			<thead>
 				<tr>
 					<th>Name</th>
@@ -140,7 +140,7 @@
 					{#each g.members as m (m.id)}
 						{@const a = accountOf.get(m.id)}
 						<tr class:inactive={g.id === 'inactive'}>
-							<td class="name">
+							<td class="name m-title">
 								{#if isCoach()}
 									<div class="row" style="flex-wrap: nowrap">
 										<input value={m.name} onchange={(e) => rename(m, e.currentTarget)} aria-label="Name" />
@@ -151,17 +151,22 @@
 								{/if}
 							</td>
 							{#each ROLES as r (r.id)}
-								<td>
+								<!-- Phones: the column headers are hidden, so each tick gets its label. -->
+								<td class="role m-meta" class:off={!rolesOf(m).includes(r.id)}>
 									{#if isCoach()}
-										<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={(e) => toggleRole(m, r.id, e.currentTarget)}
-											aria-label={`${m.name}: ${r.label}`} />
+										<label class="role-check">
+											<input type="checkbox" checked={rolesOf(m).includes(r.id)} onchange={(e) => toggleRole(m, r.id, e.currentTarget)}
+												aria-label={`${m.name}: ${r.label}`} />
+											<span class="role-label" aria-hidden="true">{r.label}</span>
+										</label>
 									{:else}
 										<span class="tick" class:on={rolesOf(m).includes(r.id)} role="img"
 											aria-label={`${r.label}: ${rolesOf(m).includes(r.id) ? 'ja' : 'nein'}`}>{#if rolesOf(m).includes(r.id)}✓{/if}</span>
+										<span class="role-label" aria-hidden="true">{r.label}</span>
 									{/if}
 								</td>
 							{/each}
-							<td>{#if isCoach()}<button class="small danger" onclick={() => remove(m)} title="Mitglied löschen">✕</button>{/if}</td>
+							<td class="m-end">{#if isCoach()}<button class="small danger" onclick={() => remove(m)} title="Mitglied löschen">✕</button>{/if}</td>
 						</tr>
 					{/each}
 				{/each}
@@ -173,7 +178,7 @@
 					{#each unlinked as a (a.id)}
 						{@const self = a.id === auth.user?.id}
 						<tr>
-							<td class="name">
+							<td class="name m-full">
 								<select value="" onchange={(e) => updateAccount(a, { member: e.currentTarget.value })}
 										aria-label={self ? 'Mich mit meinem Namen verknüpfen' : `Namen für ${a.name || a.email} wählen`}>
 										<option value="">{self ? `${a.name || 'Ich'} – mich mit meinem Namen verknüpfen …` : `${a.name || a.email} – mit Namen verknüpfen …`}</option>
@@ -182,7 +187,7 @@
 										{/each}
 									</select>
 							</td>
-							<td colspan={ROLES.length} class="left">{@render login(a)} <span class="muted small">{a.email} · nur ansehen, bis der Login mit einem Namen verknüpft ist</span></td>
+							<td colspan={ROLES.length} class="left m-meta">{@render login(a)} <span class="muted small">{a.email} · nur ansehen, bis der Login mit einem Namen verknüpft ist</span></td>
 							<td></td>
 						</tr>
 					{/each}
@@ -247,5 +252,50 @@
 	}
 	tr.inactive td.name input {
 		color: var(--muted);
+	}
+	.role-check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		cursor: pointer;
+	}
+	.role-label {
+		display: none;
+	}
+	/* Phones (cards): name and ✕ on top, the roles as ticks with their names below. */
+	@media (max-width: 600px) {
+		.members td.name {
+			width: auto;
+			flex-basis: calc(100% - 3.5rem);
+		}
+		.members td.name input,
+		.members td.name select {
+			min-width: 0;
+		}
+		.members td.role {
+			color: var(--text);
+			font-size: 0.9rem;
+		}
+		.members .role-label {
+			display: inline;
+		}
+		.members td.role:has(.tick) {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.3rem;
+		}
+		/* read-only (players): only the roles somebody has */
+		.members td.role.off:has(.tick) {
+			display: none;
+		}
+		.members tr.group {
+			padding: 0.5rem 0.6rem;
+			margin: 0 -0.6rem;
+			background: var(--bg);
+		}
+		.members tr.group td {
+			background: none;
+			padding: 0;
+		}
 	}
 </style>

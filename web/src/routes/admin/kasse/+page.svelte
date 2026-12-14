@@ -93,22 +93,22 @@
 </div>
 
 <div class="card" style="overflow-x: auto">
-	<table>
+	<table class="cards">
 		<thead>
 			<tr><th>Datum</th><th>Beschreibung</th><th>Mitglied</th><th>Art</th><th>Betrag</th><th></th></tr>
 		</thead>
 		<tbody>
 			{#each list as t (t.id)}
 				<tr>
-					<td class="nowrap">{formatDate(t.date)}</td>
-					<td>
+					<td class="nowrap m-meta">{formatDate(t.date)}</td>
+					<td class="m-title">
 						{t.description || '–'}
 						{#if t.booked_by}<div class="muted small">gebucht von {t.booked_by}</div>{/if}
 					</td>
-					<td>{t.member ? memberName.get(t.member) ?? '(gelöscht)' : ''}</td>
-					<td><span class="badge">{categoryLabel[t.category]}</span></td>
-					<td class="nowrap amount" class:neg={t.amount < 0}>{euroSigned(t.amount)}</td>
-					<td>{#if canManageTreasury()}<button class="small danger" onclick={() => cancel(t)} title="Stornieren">✕</button>{/if}</td>
+					<td class="m-meta">{t.member ? memberName.get(t.member) ?? '(gelöscht)' : ''}</td>
+					<td class="m-meta"><span class="badge">{categoryLabel[t.category]}</span></td>
+					<td class="nowrap amount m-end" class:neg={t.amount < 0}>{euroSigned(t.amount)}</td>
+					<td class="m-x">{#if canManageTreasury()}<button class="small danger" onclick={() => cancel(t)} title="Stornieren">✕</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr><td colspan="6" class="muted">Noch keine Buchungen.</td></tr>

@@ -166,11 +166,15 @@
 {#if openByMember.length}
 	<h2>Offen pro Person</h2>
 	<div class="card">
-		<p class="names">
-			{#each openByMember as o, i (o.id)}<span class="nowrap"><button class="link" class:on={person === o.id}
-					onclick={() => (person = person === o.id ? '' : o.id)} title={`Nur Strafen von ${o.name} anzeigen`}><strong>{o.name}</strong></button>
-				{openText(o)}</span>{i < openByMember.length - 1 ? ' · ' : ''}{/each}
-		</p>
+		<ul class="open-list">
+			{#each openByMember as o (o.id)}
+				<li>
+					<button class="link" class:on={person === o.id} onclick={() => (person = person === o.id ? '' : o.id)}
+						title={`Nur Strafen von ${o.name} anzeigen`}><strong>{o.name}</strong></button>
+					<span>{openText(o)}</span>
+				</li>
+			{/each}
+		</ul>
 	</div>
 {/if}
 
@@ -191,24 +195,24 @@
 	</p>
 {/if}
 <div class="card" style="overflow-x: auto">
-	<table>
+	<table class="cards">
 		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
 		<tbody>
 			{#each list as p (p.id)}
 				{@const t = paid.get(p.id)}
 				<tr>
-					<td class="nowrap">{formatDate(p.date)}</td>
-					<td>{memberName.get(p.member) ?? '(gelöscht)'}</td>
-					<td>
+					<td class="nowrap m-meta">{formatDate(p.date)}</td>
+					<td class="m-meta">{memberName.get(p.member) ?? '(gelöscht)'}</td>
+					<td class="m-title">
 						{p.title}
 						{#if isMonetary(p) && descriptionOf(p)}<div class="muted small pre">{descriptionOf(p)}</div>{/if}
 						{#if p.note}<div class="muted small">Notiz: {p.note}</div>{/if}
 					</td>
 					<!-- Money: the amount. Non-monetary: what has to be done (the catalogue description). -->
-					<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)}>
+					<td class:nowrap={isMonetary(p)} class:what={!isMonetary(p)} class={isMonetary(p) ? 'm-end' : 'm-full'}>
 						{isMonetary(p) ? euro(p.amount) : descriptionOf(p) || penaltyKindLabel.other}
 					</td>
-					<td class="nowrap">
+					<td class="nowrap m-action m-push">
 						{#if isMonetary(p) && t}
 							<span class="badge ok" title={t.booked_by ? `gebucht von ${t.booked_by}` : ''}>bezahlt {formatDate(t.date)}</span>
 							{#if canManageTreasury()}<button class="small" onclick={() => reopen(p)}>Stornieren</button>{/if}
@@ -221,7 +225,7 @@
 							<span class="badge">offen</span>
 						{/if}
 					</td>
-					<td>{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
+					<td class="m-x">{#if !isSettled(p) && canManageTreasury()}<button class="small danger" onclick={() => remove(p)} title="Löschen">✕</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr>
@@ -242,16 +246,13 @@
 	th:nth-child(3) {
 		text-align: left;
 	}
-	.names {
-		margin: 0;
-		line-height: 1.8;
-	}
-	.names button.link {
+	.open-list button.link {
 		color: inherit;
 		text-decoration: none;
+		text-align: left;
 	}
-	.names button.link:hover,
-	.names button.link.on {
+	.open-list button.link:hover,
+	.open-list button.link.on {
 		text-decoration: underline;
 	}
 	select.person {

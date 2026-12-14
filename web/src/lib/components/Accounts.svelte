@@ -34,14 +34,14 @@
 {#if pending.length}
 	<h2>Anfragen <span class="badge">{pending.length}</span></h2>
 	<div class="card" style="overflow-x: auto">
-		<table>
+		<table class="cards">
 			<thead><tr><th>Name</th><th>E-Mail</th><th>Mitglied</th><th>Angefragt</th><th></th></tr></thead>
 			<tbody>
 				{#each pending as a (a.id)}
 					<tr>
-						<td>{a.name}</td>
-						<td class="small">{a.email}</td>
-						<td>
+						<td class="m-title"><strong>{a.name}</strong></td>
+						<td class="small m-meta">{a.email}</td>
+						<td class="m-full">
 							<select value={a.member} onchange={(e) => updateAccount(a, { member: e.currentTarget.value })} aria-label={`Mitglied für ${a.name || a.email}`}>
 								<option value="">– nicht verknüpft –</option>
 								{#each people as m (m.id)}
@@ -49,8 +49,8 @@
 								{/each}
 							</select>
 						</td>
-						<td class="nowrap small">{formatDate(a.created)}</td>
-						<td class="nowrap">
+						<td class="nowrap small m-meta">{formatDate(a.created)}</td>
+						<td class="nowrap m-action m-push">
 							<button class="small primary" onclick={() => updateAccount(a, { status: 'approved' })}>Freigeben</button>
 							<button class="small danger" onclick={() => reject(a)}>Ablehnen</button>
 						</td>

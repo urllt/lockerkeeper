@@ -210,4 +210,24 @@
 			font-size: 0.75rem;
 		}
 	}
+	/* Phones: contribution names wrap, narrow columns, names may wrap – fits without scrolling
+	   for the usual few contributions. */
+	@media (max-width: 600px) {
+		th,
+		td {
+			padding: 0.3rem 0.25rem;
+		}
+		th {
+			white-space: normal;
+			font-size: 0.8rem;
+			line-height: 1.2;
+			hyphens: auto; /* "Weihnachts-feier" (html lang="de") */
+		}
+		.name {
+			min-width: 4.25rem;
+			max-width: 7rem;
+			padding-left: 0.4rem;
+			white-space: normal;
+		}
+	}
 </style>

@@ -13,7 +13,7 @@
 	const areas: { id: string; label: string; collections: string[] }[] = [
 		{ id: '', label: 'Alles', collections: [] },
 		{ id: 'duties', label: 'Dienste', collections: ['duty_checks', 'duty_types'] },
-		{ id: 'events', label: 'Termine', collections: ['events', 'attendance'] },
+		{ id: 'events', label: 'Termine', collections: ['events', 'attendance', 'absences'] },
 		{ id: 'members', label: 'Mitglieder', collections: ['members', 'users', 'invite'] },
 		{ id: 'treasury', label: 'Kasse', collections: ['transactions', 'penalties', 'penalty_types', 'contributions'] },
 		{ id: 'settings', label: 'Einstellungen', collections: ['teams'] }
@@ -149,6 +149,14 @@
 	.entry:last-child {
 		border-bottom: none;
 	}
+	/* Long words (e-mail addresses) wrap instead of widening the page on phones. */
+	.entry .grow {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.changes {
+		table-layout: fixed;
+	}
 	.action {
 		flex: none;
 		width: 1.8rem;
@@ -166,7 +174,7 @@
 		color: var(--ok);
 	}
 	.action.delete {
-		background: #fdecea;
+		background: color-mix(in srgb, var(--danger) 14%, transparent);
 		color: var(--danger);
 	}
 	.link {

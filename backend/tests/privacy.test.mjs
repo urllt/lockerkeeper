@@ -45,3 +45,17 @@ test("others see an injury or illness only as an absence", () => {
   assert.deepEqual(redactAbsence("away"), { kind: "away", note: "" });
   assert.deepEqual(redactAbsence("other"), { kind: "other", note: "" });
 });
+
+test("change log: nobody but the Trainer searches through the author's login", () => {
+  assert.equal(player("audit_log", 'team = "abc" && collection = "events" && summary ~ "Training"'), "");
+  assert.equal(player("audit_log", 'actor_name = "Tom"'), "");
+  assert.notEqual(player("audit_log", 'actor.email ~ "@gmail"'), "");
+  assert.notEqual(player("audit_log", "", "actor.email"), "");
+  const coach = queryProblem({ collection: "audit_log", filter: 'actor.email ~ "x"', sort: "", isPublic: false, mayReadHealth: true, mayReadAccounts: true });
+  assert.equal(coach, "");
+});
+
+test("no joins into other collections", () => {
+  assert.notEqual(player("audit_log", '@collection.users.email ~ "x"'), "");
+  assert.notEqual(pub("events", '@collection.members.name ~ "M"'), "");
+});
