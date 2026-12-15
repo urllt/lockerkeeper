@@ -6,7 +6,7 @@
 	import { accounts, deleteAccount, loadAccounts, updateAccount } from '#lib/accounts-store.svelte.ts';
 	import Accounts from '#lib/components/Accounts.svelte';
 	import { GROUPS, ROLES, groupOf, rolesOf, rowsOf } from '#lib/checklist.ts';
-	import type { Member, MemberRole, StaffUser } from '#lib/types.ts';
+	import type { Member, MemberRole, Membership } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 	// Players, then inactive, then coaches / support staff / treasurer – each alphabetically.
@@ -26,8 +26,8 @@
 	const linkedMembers = $derived(new Set(accounts.list.map((a) => a.member).filter(Boolean)));
 	const columns = $derived(ROLES.length + 2);
 
-	function removeAccess(a: StaffUser) {
-		if (!confirm(`Zugang von ${a.name || a.email} löschen? Die Person kann sich dann nicht mehr anmelden. Der Name in der Liste bleibt.`)) return;
+	function removeAccess(a: Membership) {
+		if (!confirm(`Zugang von ${a.name || a.email} zu diesem Team entfernen? Die Person kann dieses Team dann nicht mehr öffnen (andere Teams und ihr Konto bleiben). Der Name in der Liste bleibt.`)) return;
 		deleteAccount(a);
 	}
 
@@ -91,8 +91,8 @@
 	}
 </script>
 
-{#snippet login(a: StaffUser)}
-	{@const self = a.id === auth.user?.id}
+{#snippet login(a: Membership)}
+	{@const self = a.user === auth.user?.id}
 	<button
 		class="login tick on"
 		title={`Mit Login verknüpft: ${a.email}${self ? ' (du)' : ' – antippen, um den Login zu löschen'}`}
@@ -172,7 +172,7 @@
 						<td colspan={columns}>Zugänge ohne Namen in der Liste <span class="count">({unlinked.length})</span></td>
 					</tr>
 					{#each unlinked as a (a.id)}
-						{@const self = a.id === auth.user?.id}
+						{@const self = a.user === auth.user?.id}
 						<tr>
 							<td class="name">
 								<select value="" onchange={(e) => updateAccount(a, { member: e.currentTarget.value })}

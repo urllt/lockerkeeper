@@ -248,7 +248,9 @@ try {
   const inviteInfo = await api("GET", `/api/lockerkeeper/invite/${invite}`);
   check(inviteInfo.json?.team === "Smoke A" && inviteInfo.json.members.some((m) => m.name === "Carl"), "invite page shows team name and names to pick");
 
-  const register = (body) => api("POST", "/api/lockerkeeper/register", { body: { invite, ...body } });
+  // Own rate-limit bucket per run (the demo seed may have registered from this machine a moment ago).
+  const regIp = { "CF-Connecting-IP": `10.77.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+  const register = (body) => api("POST", "/api/lockerkeeper/register", { body: { invite, ...body }, headers: regIp });
   const newEmail = `player-${rand()}@example.com`;
   check((await register({ email: newEmail, name: "Carl", member: ms[2].id })).status === 200, "a player registers with the team link");
   check((await register({ email: `x-${rand()}@example.com`, name: "Fake Carl", member: ms[2].id })).status === 400, "nobody else can claim an already linked name");
@@ -262,18 +264,22 @@ try {
   check(!(await api("GET", `/api/lockerkeeper/invite/${invite}`)).json.members.some((m) => m.name === "Trainer ohne Login"), "…and such names aren't offered on the invite page");
   check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
   check((await register({ email: "not-an-email", name: "Bad Mail" })).status === 400, "registration needs a valid e-mail address");
-  check((await api("POST", "/api/lockerkeeper/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" } })).status === 404, "a wrong invite link is rejected");
+  check((await api("POST", "/api/lockerkeeper/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" }, headers: regIp })).status === 404, "a wrong invite link is rejected");
   check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "registrations are rate limited");
 
-  const pendingList = (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${newEmail}"`)}`, { token: A })).json;
-  const pending = pendingList.items?.[0];
-  createdUsers.push(pending?.id);
-  check(pendingList.totalItems === 1 && pending.status === "pending" && pending.team === teamA.id && pending.member === ms[2].id,
-    "the new account is pending, a player, in the invite's team and linked to the chosen name");
-  check((await api("GET", "/api/collections/users/records", { token: B })).json.items.every((u) => u.team === teamB.id), "coach B can't see team A's accounts");
-  const staffSeen = (await api("GET", `/api/collections/users/records/${treasurer.record.id}`, { token: A })).json;
-  check(staffSeen.email?.includes("@"), "the coach sees the e-mail of accounts created in the dashboard");
-  check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: treasurer.token })).status === 404, "the treasurer can't see or approve accounts");
+  // Logins of a team are memberships (an account can be in several teams).
+  const memberships = (token, filter) => api("GET", `/api/collections/memberships/records?perPage=200&filter=${encodeURIComponent(filter)}`, { token });
+  const pendingList = (await memberships(A, `email="${newEmail}"`)).json;
+  const reg = pendingList.items?.[0];
+  const pending = { id: reg?.user };
+  createdUsers.push(pending.id);
+  check(pendingList.totalItems === 1 && reg.status === "pending" && reg.team === teamA.id && reg.member === ms[2].id && reg.name === "Carl",
+    "the new registration is pending, in the invite's team and linked to the chosen name");
+  check((await memberships(B, `team != ""`)).json.items.every((x) => x.team === teamB.id), "coach B can't see team A's logins");
+  const staffSeen = (await memberships(A, `user="${treasurer.record.id}"`)).json.items[0];
+  check(staffSeen?.email?.includes("@"), "the coach sees the e-mail of the team's logins");
+  check((await api("GET", `/api/collections/memberships/records/${reg.id}`, { token: treasurer.token })).status === 404, "the treasurer can't see or approve logins");
+  check((await api("GET", `/api/collections/users/records/${treasurer.record.id}`, { token: A })).status === 404, "accounts themselves are only visible to their owner");
 
   // Give the pending account a known password (superuser) to test that it can't log in yet.
   const pw = "player-pass-" + rand();
@@ -281,15 +287,37 @@ try {
   const blocked = await login("users", newEmail, pw);
   check(blocked.status === 403 && /Freigabe/.test(blocked.json?.message || ""), "a pending account can't log in");
 
-  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: B, body: { status: "approved" } })).status === 404, "coach B can't approve team A's accounts");
-  const approve = await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { status: "approved" } });
-  check(approve.status === 200 && approve.json.status === "approved", "the coach approves the account");
+  check((await api("PATCH", `/api/collections/memberships/records/${reg.id}`, { token: B, body: { status: "approved" } })).status === 404, "coach B can't approve team A's logins");
+  const approve = await api("PATCH", `/api/collections/memberships/records/${reg.id}`, { token: A, body: { status: "approved" } });
+  check(approve.status === 200 && approve.json.status === "approved", "the coach approves the login");
   const player = (await login("users", newEmail, pw)).json;
   check(!!player?.token, "after approval the player can log in");
   let P = player.token;
   const [, payload] = P.split(".");
   const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
   check(claims.exp - Math.floor(Date.now() / 1000) > 89 * 24 * 3600, "sessions last 90 days (renewed on every visit)");
+
+  // Own password: a code-only account sets its first password without "current password".
+  check((await api("GET", `/api/collections/users/records/${player.record.id}`, { token: P })).json?.has_password === true, "a password login marks the account as having a password");
+  check((await api("POST", "/api/lockerkeeper/set-password", { token: P, body: { password: "x-new-pass-1", passwordConfirm: "x-new-pass-1" } })).status === 400,
+    "…then the password only changes with the current one");
+  const codeOnlyEmail = `code-${rand()}@example.com`;
+  const randomPw = "random-" + rand() + rand(); // like the invite registration: nobody knows it
+  const codeOnly = await api("POST", "/api/collections/users/records", {
+    token: admin,
+    body: { email: codeOnlyEmail, password: randomPw, passwordConfirm: randomPw, team: teamA.id, verified: true },
+  });
+  createdUsers.push(codeOnly.json.id);
+  const CO = (await api("POST", `/api/collections/users/impersonate/${codeOnly.json.id}`, { token: admin, body: { duration: 600 } })).json.token;
+  check(!!CO && (await api("GET", `/api/collections/users/records/${codeOnly.json.id}`, { token: CO })).json.has_password === false, "a code-only account has no own password yet");
+  check((await api("PATCH", `/api/collections/users/records/${codeOnly.json.id}`, { token: CO, body: { has_password: true } })).status >= 400, "nobody can set the password flag by hand");
+  check((await api("POST", "/api/lockerkeeper/set-password", { token: CO, body: { password: "own-pass-123", passwordConfirm: "other-pass" } })).status === 400, "set-password checks the repetition");
+  check((await api("POST", "/api/lockerkeeper/set-password", { token: CO, body: { password: "short", passwordConfirm: "short" } })).status === 400, "set-password needs 8+ characters");
+  check((await api("POST", "/api/lockerkeeper/set-password", { body: { password: "own-pass-123", passwordConfirm: "own-pass-123" } })).status === 401, "set-password needs a login");
+  check((await api("POST", "/api/lockerkeeper/set-password", { token: CO, body: { password: "own-pass-123", passwordConfirm: "own-pass-123" } })).status === 200, "a code-only account sets its first password without the old one");
+  const ownLogin = await login("users", codeOnlyEmail, "own-pass-123");
+  check(!!ownLogin.json?.token && ownLogin.json.record.has_password === true, "…and then logs in with it");
+  check((await api("POST", "/api/lockerkeeper/set-password", { token: ownLogin.json.token, body: { password: "own-pass-456", passwordConfirm: "own-pass-456" } })).status === 400, "…but can't set it again without the current one");
 
   // What a player may and may not do.
   check((await api("GET", "/api/collections/transactions/records", { token: P })).json.totalItems > 0, "players see the whole team fund");
@@ -314,8 +342,9 @@ try {
   check((await api("GET", "/api/lockerkeeper/invite-key", { token: P })).status === 403, "players can't see the invite link");
 
   // Coach limits.
-  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move accounts to another team");
-  check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400, "a coach can't change someone's e-mail");
+  check((await api("PATCH", `/api/collections/memberships/records/${reg.id}`, { token: A, body: { team: teamB.id } })).status >= 400, "a coach can't move logins to another team");
+  check((await api("PATCH", `/api/collections/memberships/records/${reg.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400 &&
+    (await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: A, body: { email: "evil@example.com" } })).status >= 400, "a coach can't change someone's e-mail");
   // Rights follow the ticks immediately.
   const book = () => mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income", description: "Tick test" });
   check((await book()).status >= 400, "without the Kassenwart tick the player can't book");
@@ -327,17 +356,51 @@ try {
 
   // A coach can't lock themselves out.
   // ms[1] (Ben) has no Trainer role: linking the coach to it adds the role automatically.
-  const selfLink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[1].id } });
+  const coachAm = (await memberships(A, `user="${coachA.record.id}"`)).json.items[0];
+  const selfLink = await api("PATCH", `/api/collections/memberships/records/${coachAm.id}`, { token: A, body: { member: ms[1].id } });
   const benRoles = (await api("GET", `/api/collections/members/records/${ms[1].id}`, { token: A })).json.roles;
   check(selfLink.status === 200 && benRoles.includes("coach") && benRoles.includes("player"),
     "a coach can link themselves to any name – it gets the Trainer role, other roles stay");
   const ownRow = await api("PATCH", `/api/collections/members/records/${ms[1].id}`, { token: A, body: { roles: [...benRoles, "staff"] } });
   check(ownRow.status === 200, "a coach can change other roles in their own row");
-  const relink = await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: ms[0].id } });
+  const relink = await api("PATCH", `/api/collections/memberships/records/${coachAm.id}`, { token: A, body: { member: ms[0].id } });
   check(relink.status === 200 && (await api("GET", "/api/lockerkeeper/invite-key", { token: A })).status === 200, "a coach can move their link to another name and stays coach");
   const selfDemote = await api("PATCH", `/api/collections/members/records/${ms[0].id}`, { token: A, body: { roles: ["staff"] } });
   check(selfDemote.status === 400, "a coach can't remove their own Trainer role");
-  check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { member: "" } })).status === 400, "a coach can't unlink themselves (would lose the coach rights)");
+  check((await api("PATCH", `/api/collections/memberships/records/${coachAm.id}`, { token: A, body: { member: "" } })).status === 400, "a coach can't unlink themselves (would lose the coach rights)");
+  check((await api("DELETE", `/api/collections/memberships/records/${coachAm.id}`, { token: A })).status === 400, "…or leave their own team");
+
+  // One account, several teams: everything stays inside each team.
+  const inviteB = (await api("GET", "/api/lockerkeeper/invite-key", { token: B })).json.key;
+  check((await api("POST", "/api/lockerkeeper/join", { token: P, body: { invite: inviteB } })).status === 200, "a player asks to join a second team with the same account");
+  const mB = (await memberships(B, `user="${pending.id}"`)).json.items;
+  check(mB.length === 1 && mB[0].team === teamB.id && mB[0].status === "pending" && mB[0].email === newEmail, "coach B sees the request (with name and e-mail)");
+  check((await memberships(A, `team="${teamB.id}"`)).json.totalItems === 0, "coach A doesn't see team B's logins");
+  check((await api("POST", "/api/lockerkeeper/join", { token: P, body: { invite } })).status === 400, "joining a team one is already in is refused");
+  const switchTo = (team) => api("POST", "/api/lockerkeeper/switch-team", { token: P, body: { team } });
+  check((await switchTo(teamB.id)).status === 400, "…switching to it only after approval");
+  const carlB = await mk(B, "members", { team: teamB.id, name: "Carl B", roles: ["player"] });
+  check((await api("PATCH", `/api/collections/memberships/records/${mB[0].id}`, { token: B, body: { status: "approved", member: carlB.json.id } })).status === 200,
+    "coach B approves and links the name in team B");
+  check((await api("GET", "/api/collections/members/records?perPage=200", { token: P })).json.items.every((m) => m.team === teamA.id), "…the player keeps working in team A");
+  const myTeams = (await api("GET", "/api/lockerkeeper/my-teams", { token: P })).json.teams;
+  check(myTeams?.length === 2 && myTeams[0].active && myTeams[0].team === teamA.id && myTeams[1].name === "Smoke B", "\"my teams\": both, the active one first");
+  check((await switchTo(teamB.id)).status === 200, "switching to team B");
+  const seenB = (await api("GET", "/api/collections/members/records?perPage=200", { token: P })).json.items;
+  check(seenB.length > 0 && seenB.every((m) => m.team === teamB.id), "…then only team B's data is visible");
+  check((await api("GET", "/api/collections/penalties/records?perPage=200", { token: P })).json.items.every((x) => x.team === teamB.id), "…fines from team A stay in team A");
+  check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: P })).json.member === carlB.json.id, "…and the account works as \"Carl B\"");
+  check((await mk(P, "transactions", { team: teamA.id, date: inDays(0), amount: 1, category: "income" })).status >= 400, "…without any rights in team A meanwhile");
+  check((await switchTo(teamA.id)).status === 200 && (await api("GET", `/api/collections/users/records/${pending.id}`, { token: P })).json.member === ms[2].id,
+    "switching back to team A");
+  check((await api("DELETE", `/api/collections/memberships/records/${mB[0].id}`, { token: P })).status === 204 &&
+    (await api("GET", "/api/lockerkeeper/my-teams", { token: P })).json.teams.length === 1, "a player can leave a team");
+  const rejectEmail = `reject-${rand()}@example.com`;
+  await api("POST", "/api/lockerkeeper/register", { body: { invite, email: rejectEmail, name: "Weg Damit" }, headers: { "CF-Connecting-IP": "10.9.9.8" } });
+  const rejectM = (await memberships(A, `email="${rejectEmail}"`)).json.items[0];
+  check((await api("DELETE", `/api/collections/memberships/records/${rejectM?.id}`, { token: A })).status === 204 &&
+    (await api("GET", `/api/collections/users/records?filter=${encodeURIComponent(`email="${rejectEmail}"`)}`, { token: admin })).json.totalItems === 0,
+    "rejecting a registration removes the account");
 
   // The treasurer can't change members or team settings – only exemptions, rounds and the team fund.
   const T = treasurer.token;
@@ -648,14 +711,14 @@ try {
         (await api("GET", "/api/collections/push_subscriptions/records", { token: A })).json.totalItems === 0, "only the owner sees their devices");
       await fine("Smoke-Push-Strafe");
       await pause(1500);
-      check(pushed().some((m) => m.title === "Neue Strafe: Smoke-Push-Strafe" && m.url === "/admin/kasse/meine"),
+      check(pushed().some((m) => m.title === "Neue Strafe: Smoke-Push-Strafe" && m.url === `/admin/kasse/meine?team=${teamA.id}`),
         "a new fine arrives as push message, encrypted for the device (also with e-mails switched off)");
       check(received.length > 0 && received.every((r) => r.headers.authorization.endsWith(`k=${key.json.publicKey}`) && r.headers["content-encoding"] === "aes128gcm"),
         "…signed with the server key");
       await mk(A, "events", { team: teamA.id, title: "Smoke-Push-Termin", kind: "game", start: inDays(0.6), default_answer: "" });
       await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
       await pause(1500);
-      check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === "/admin/events"), "the vote reminder comes as push message");
+      check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === `/admin/events?team=${teamA.id}`), "the vote reminder comes as push message");
       await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_push: true } });
       const before = received.length;
       await fine("Smoke-Push-Aus");

@@ -1,32 +1,61 @@
 <script lang="ts">
 	import { CalendarDays, CircleAlert, History, Settings, Shirt, Users, Wallet } from '@lucide/svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { auth, isCoach, login, loginWithCode, requestCode } from '#lib/auth.svelte.ts';
+	import { auth, isCoach } from '#lib/auth.svelte.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { reloadTreasury, treasury } from '#lib/treasury-store.svelte.ts';
 	import { onReturn } from '#lib/refresh.ts';
 	import BottomNav from '#lib/components/BottomNav.svelte';
+	import TeamSwitch from '#lib/components/TeamSwitch.svelte';
+	import { loadMyTeams, myTeams, switchTeam } from '#lib/teams.svelte.ts';
+	import { showToast } from '#lib/toast.svelte.ts';
 	import { errorMessage } from '#lib/pb.ts';
-	import { codeDigits } from '#lib/validation.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
-
-	// ---- Login: e-mail code (default) or password ---------------------------------------
-	let mode = $state<'code' | 'password'>('code');
-	let email = $state('');
-	let password = $state('');
-	let code = $state('');
-	let otpId = $state('');
-	let loginError = $state('');
-	let info = $state('');
-	let busy = $state(false);
 
 	$effect(() => {
 		if (auth.user) reload();
 		else admin.data = null;
 	});
+
+	// The teams of the account (for switching) – again when another account logs in or the team changes.
+	$effect(() => {
+		void auth.user?.id;
+		void auth.user?.team;
+		loadMyTeams();
+	});
+
+	// Not logged in: to the login page – and back here afterwards (links from e-mails etc.).
+	$effect(() => {
+		if (!auth.user) goto(`${resolve('/login')}?next=${encodeURIComponent(page.url.pathname + page.url.search)}`, { replaceState: true });
+	});
+
+	// Links from e-mails and push messages carry ?team=…: open that team (if the account is in it).
+	let handled = '';
+	$effect(() => {
+		const user = auth.user;
+		const url = page.url;
+		if (!user) return;
+		const want = url.searchParams.get('team');
+		if (!want || handled === url.href) return;
+		const t = myTeams.list.find((x) => x.team === want);
+		if (want !== user.team && !t) return; // list still loading (or not in that team)
+		handled = url.href;
+		const strip = () => {
+			const clean = new URL(url.href);
+			clean.searchParams.delete('team');
+			goto(clean.pathname + clean.search + clean.hash, { replaceState: true });
+		};
+		if (want === user.team || t?.status !== 'approved') return strip();
+		switchTeam(want)
+			.then(() => showToast(`Du bist jetzt in ${t.name}.`, 'info'))
+			.catch((e) => showToast(errorMessage(e)))
+			.finally(strip);
+	});
+	const pendingTeams = $derived(myTeams.list.filter((t) => t.status !== 'approved'));
 
 	// Back in the app after a while: load the team data (and the team fund, if open) again.
 	$effect(() =>
@@ -36,60 +65,6 @@
 			if (treasury.loaded) reloadTreasury();
 		})
 	);
-
-	function explain(err: unknown) {
-		const e = err as { status?: number; response?: { message?: string } };
-		if (e.status === 403) return e.response?.message || 'Dein Konto wartet noch auf die Freigabe durch den Trainer.';
-		if (e.status === 429) return 'Zu viele Versuche. Bitte warte eine Minute.';
-		if (e.status === 400) return mode === 'code' ? 'Der Code ist falsch oder abgelaufen.' : 'E-Mail oder Passwort falsch.';
-		return errorMessage(err);
-	}
-
-	async function run(fn: () => Promise<void>) {
-		busy = true;
-		loginError = '';
-		try {
-			await fn();
-		} catch (err) {
-			loginError = explain(err);
-		} finally {
-			busy = false;
-		}
-	}
-
-	const sendCode = (e: SubmitEvent) => {
-		e.preventDefault();
-		return run(async () => {
-			otpId = await requestCode(email.trim());
-			info = `Wir haben dir einen 6-stelligen Code an ${email.trim()} geschickt (auch im Spam-Ordner nachsehen).`;
-		});
-	};
-	const checkCode = (e: SubmitEvent) => {
-		e.preventDefault();
-		if (code.length !== 6) {
-			loginError = 'Der Code hat 6 Ziffern – bitte vollständig eingeben.';
-			return;
-		}
-		return run(async () => {
-			await loginWithCode(otpId, code);
-			code = '';
-			otpId = '';
-			info = '';
-		});
-	};
-	const withPassword = (e: SubmitEvent) => {
-		e.preventDefault();
-		return run(async () => {
-			await login(email.trim(), password);
-			password = '';
-		});
-	};
-	function switchMode(m: typeof mode) {
-		mode = m;
-		loginError = '';
-		info = '';
-		otpId = '';
-	}
 
 	// ---- Tabs depending on the permission -------------------------------------------------
 	const tabs = $derived([
@@ -111,50 +86,28 @@
 </script>
 
 {#if !auth.user}
-	<h1>Anmelden</h1>
-	<div class="card stack">
-		{#if mode === 'code'}
-			{#if !otpId}
-				<form class="stack" onsubmit={sendCode}>
-					<label class="field">E-Mail <input type="email" autocomplete="email" bind:value={email} required /></label>
-					<button class="primary" type="submit" disabled={busy}>Code per E-Mail senden</button>
-				</form>
-			{:else}
-				<p class="notice">{info}</p>
-				<form class="stack" onsubmit={checkCode}>
-					<label class="field">
-						Code
-						<input
-							inputmode="numeric"
-							autocomplete="one-time-code"
-							bind:value={() => code, (v) => (code = codeDigits(v))}
-							required
-						/>
-					</label>
-					<button class="primary" type="submit" disabled={busy}>Anmelden</button>
-					<button type="button" class="small" onclick={() => switchMode('code')}>Andere E-Mail / neuen Code</button>
-				</form>
-			{/if}
-		{:else}
-			<form class="stack" onsubmit={withPassword}>
-				<label class="field">E-Mail <input type="email" autocomplete="username" bind:value={email} required /></label>
-				<label class="field">Passwort <input type="password" autocomplete="current-password" bind:value={password} required /></label>
-				<button class="primary" type="submit" disabled={busy}>Anmelden</button>
-			</form>
-		{/if}
-		{#if loginError}<p class="error">{loginError}</p>{/if}
-		<p class="muted small">
-			{#if mode === 'code'}
-				<button class="link" type="button" onclick={() => switchMode('password')}>Mit Passwort anmelden</button>
-			{:else}
-				<button class="link" type="button" onclick={() => switchMode('code')}>Stattdessen Code per E-Mail</button>
-			{/if}
-		</p>
-	</div>
-	<p class="muted small">Noch kein Konto? Den Einladungslink bekommst du vom Trainer.</p>
-	<a href={resolve('/')}>← Zur Startseite</a>
+	<p class="muted">Weiter zur Anmeldung …</p>
+{:else if !auth.user.team}
+	<!-- Account without an active team (all requests still waiting, or left the last team). -->
+	<h1>Noch kein Team</h1>
+	{#if pendingTeams.length}
+		<p>Deine Anfrage wartet auf die Freigabe durch den Trainer:</p>
+		<ul class="pending-teams">
+			{#each pendingTeams as t (t.id)}<li><strong>{t.name}</strong> <span class="badge">wartet auf Freigabe</span></li>{/each}
+		</ul>
+		<p class="muted small">Sobald der Trainer dich freigibt, kannst du hier loslegen.</p>
+	{:else}
+		<p>Dein Konto ist im Moment in keinem Team.</p>
+		<p class="muted small">Um einem Team beizutreten, öffne den Einladungslink, den du vom Trainer bekommst.</p>
+	{/if}
+	{#if page.url.pathname.startsWith(resolve('/admin/profile'))}
+		{@render children()}
+	{:else}
+		<a href={resolve('/admin/profile')}>Zu meinem Profil</a>
+	{/if}
 {:else}
 	<h1>{admin.data?.team.name ?? 'Mein Team'}</h1>
+	<TeamSwitch />
 
 	<!-- Larger screens: tabs at the top. Phones: the bar at the bottom (BottomNav). -->
 	<nav class="tabs top-tabs">

@@ -19,7 +19,8 @@ export const canManageTreasury = () => !!auth.user && (auth.roles.includes('coac
 
 export async function reloadTreasury() {
 	if (!auth.user) return;
-	const filter = pb.filter('team = {:team}', { team: auth.user.team });
+	const teamId = auth.user.team;
+	const filter = pb.filter('team = {:team}', { team: teamId });
 	try {
 		const [penaltyTypes, penalties, contributions, transactions] = await Promise.all([
 			pb.collection('penalty_types').getFullList<PenaltyType>({ filter, sort: 'name' }),
@@ -27,6 +28,7 @@ export async function reloadTreasury() {
 			pb.collection('contributions').getFullList<Contribution>({ filter, sort: 'due,created' }),
 			pb.collection('transactions').getFullList<Transaction>({ filter, sort: '-date,-created' })
 		]);
+		if (auth.user?.team !== teamId) return; // switched teams meanwhile
 		Object.assign(treasury, { penaltyTypes, penalties, contributions, transactions, loaded: true, error: '' });
 	} catch (e) {
 		treasury.error = errorMessage(e);

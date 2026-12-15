@@ -62,3 +62,9 @@ test("push texts: short title and one line, link into the app", () => {
   const p = penaltyPush({ penalty: { title: "Zu spät", amount: 5 }, openTotal: 12 });
   assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/admin/kasse/meine"]);
 });
+
+test("links open the right team (the app switches to it)", () => {
+  assert.equal(votePush([ev("a", "training", 20)], "t2").url, "/admin/events?team=t2");
+  assert.equal(penaltyPush({ penalty: { title: "X", amount: 1 }, openTotal: 0, team: "t2" }).url, "/admin/kasse/meine?team=t2");
+  assert.match(voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://k.de", team: "t2" }).html, /https:\/\/k\.de\/admin\/events\?team=t2/);
+});
