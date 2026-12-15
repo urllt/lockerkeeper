@@ -1,10 +1,13 @@
-# Start:              docker compose up -d --build
-# With Cloudflare:    docker compose --profile tunnel up -d --build
+# Start / update:     docker compose up -d
+# With Cloudflare:    docker compose --profile tunnel up -d
 #   (needs CLOUDFLARE_TUNNEL_TOKEN in .env – see README)
+# The app image is built by GitHub Actions after every change on main (only if all tests pass)
+# and downloaded here – the NAS builds nothing. Build it yourself instead:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   app:
-    build: .
-    image: lockerkeeper:latest
+    image: ${LOCKERKEEPER_IMAGE:-ghcr.io/urllt/lockerkeeper:latest}
+    pull_policy: always # every "up" fetches the newest version (only the changed parts are downloaded)
     container_name: lockerkeeper
     restart: unless-stopped
     # Only reachable from the NAS itself: from outside, the app is reached through the

@@ -1,0 +1,8 @@
+# Build the app image on this machine instead of downloading it from GitHub:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# (needs a few minutes and about 1–2 GB of memory – on a small NAS better use the ready image)
+services:
+  app:
+    build: .
+    image: lockerkeeper:local
+    pull_policy: build

@@ -1,5 +1,7 @@
 # ---- 1. Build the frontend (SvelteKit → static files) ---------------------------
-FROM node:22-alpine AS web
+# Runs on the build machine's own platform: the result is plain HTML/JS/CSS, the same for every
+# NAS model – so a multi-platform build (GitHub Actions) does this only once and without emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
