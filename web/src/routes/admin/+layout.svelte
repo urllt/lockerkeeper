@@ -95,7 +95,7 @@
 		<ul class="pending-teams">
 			{#each pendingTeams as t (t.id)}<li><strong>{t.name}</strong> <span class="badge">wartet auf Freigabe</span></li>{/each}
 		</ul>
-		<p class="muted small">Sobald der Trainer dich freigibt, kannst du hier loslegen.</p>
+		<p class="muted small">Sobald du freigeschaltet bist, kannst du hier loslegen.</p>
 	{:else}
 		<p>Dein Konto ist im Moment in keinem Team.</p>
 		<p class="muted small">Um einem Team beizutreten, öffne den Einladungslink, den du vom Trainer bekommst.</p>
