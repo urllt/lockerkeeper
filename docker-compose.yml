@@ -15,6 +15,8 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:8090:8090"
     volumes:
       - ./pb_data:/pb/pb_data # database + uploads – back this folder up!
+    environment:
+      - LOCKERKEEPER_PUSH_URL=http://push:8095 # push service below (Docker network only)
     # Hardening: no writes outside pb_data, no extra privileges. The few capabilities are only
     # for the start script, which hands pb_data to the "pocketbase" user (PocketBase itself
     # runs as that user without any).
@@ -34,6 +36,27 @@ services:
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
       interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Sends the push notifications (iPhone home screen app, Android) for the app – PocketBase can't
+  # do their encryption itself. Plain Node without packages; no port to the outside, no data.
+  push:
+    image: node:22-alpine # update deliberately: change the version, run the install task
+    container_name: lockerkeeper-push
+    restart: unless-stopped
+    command: ["node", "/app/server.mjs"]
+    user: node
+    volumes:
+      - ./push/server.mjs:/app/server.mjs:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8095/health"]
+      interval: 60s
       timeout: 5s
       retries: 3
 

@@ -6,6 +6,7 @@
 	import { auth, avatarUrl, logout, permissionText } from '#lib/auth.svelte.ts';
 	import { formatDate } from '#lib/format.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import NotifySettings from '#lib/components/NotifySettings.svelte';
 
 	const user = $derived(auth.user!);
 
@@ -93,6 +94,8 @@
 	<button type="submit" disabled={name.trim() === (user.name ?? '')}>Speichern</button>
 </form>
 
+<NotifySettings />
+
 <form class="card stack" onsubmit={changePassword}>
 	<h3>Passwort ändern</h3>
 	<div class="form-grid">
@@ -126,3 +129,6 @@
 		</button>
 	</div>
 </div>
+
+<style>
+</style>

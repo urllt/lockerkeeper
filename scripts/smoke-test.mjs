@@ -48,6 +48,7 @@ async function login(collection, identity, password) {
   lastLogin = Date.now();
   return api("POST", `/api/collections/${collection}/auth-with-password`, { body: { identity, password } });
 }
+globalThis.__crypto = await import("node:crypto");
 const inDays = (d) => new Date(Date.now() + d * 86400000).toISOString().replace("T", " ");
 
 const admin = (await api("POST", "/api/collections/_superusers/auth-with-password", {
@@ -580,7 +581,7 @@ try {
 
   // E-mail code login (only against a throw-away dev instance: it changes the mail settings).
   if (process.env.SMOKE_OTP === "1") {
-    const { codes, close } = await startSmtpSink(2525);
+    const { codes, mails, close } = await startSmtpSink(2525);
     await api("PATCH", "/api/settings", { token: admin, body: {
       meta: { senderName: "Kabinenwart", senderAddress: "noreply@example.com" },
       smtp: { enabled: true, host: "127.0.0.1", port: 2525, username: "", password: "", tls: false },
@@ -597,6 +598,78 @@ try {
     await pause(2100);
     const wrong = await api("POST", "/api/collections/users/auth-with-otp", { body: { otpId: req.json.otpId, password: "000000" } });
     check(wrong.status === 400, "a wrong or used code is rejected");
+
+    // E-mail notifications (lib/notify.js) – the new player (P) is linked to ms[2].
+    const usersCol = (await api("GET", "/api/collections/users", { token: admin })).json;
+    check(usersCol.authAlert?.enabled === false, "no \"login from a new location\" e-mails");
+    const mailsTo = (addr, text) => mails.filter((m) => m.to.includes(addr) && m.text.includes(text));
+    const fine = (title) => mk(A, "penalties", { team: teamA.id, member: ms[2].id, title, amount: 3, date: inDays(0) });
+    check((await fine("Smoke-Strafe eins")).status === 200, "the coach gives the player a fine");
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Strafe eins").length === 1, "…and the player gets an e-mail about it");
+    check((await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_mails: true } })).status === 200,
+      "a player switches fine e-mails off in the profile");
+    await fine("Smoke-Strafe zwei");
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Strafe zwei").length === 0, "…and gets none for the next fine");
+    check((await api("POST", "/api/lockerkeeper/reminders/run", { token: A })).status >= 400, "only the administrator can start the reminders by hand");
+    const voteEv = (await mk(A, "events", { team: teamA.id, title: "Smoke-Erinnerung", kind: "training", start: inDays(0.8), default_answer: "" })).json;
+    const run1 = await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1500);
+    check(run1.status === 200 && mailsTo(newEmail, "Smoke-Erinnerung").length === 1, "a player who hasn't answered a training soon gets a reminder");
+    await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1000);
+    check(mailsTo(newEmail, "Smoke-Erinnerung").length === 1, "…only once per event");
+    await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_vote_mails: true } });
+    await mk(A, "events", { team: teamA.id, title: "Smoke-Ohne-Mail", kind: "game", start: inDays(0.5), default_answer: "" });
+    await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+    await pause(1500);
+    check(mailsTo(newEmail, "Smoke-Ohne-Mail").length === 0, "…and none after switching reminders off");
+    check((await mk(P, "sent_mails", { team: teamA.id, event: voteEv.id, member: ms[2].id, kind: "vote" })).status >= 400, "nobody can write the reminder list");
+
+    // Push notifications through the push service (runs separately: node push/server.mjs).
+    const pushUp = await fetch("http://127.0.0.1:8095/health").then((r) => r.ok).catch(() => false);
+    if (!pushUp) console.log("(push service not running – push checks skipped)");
+    else {
+      const { createECDH, randomBytes } = await import("node:crypto");
+      const device = createECDH("prime256v1");
+      device.generateKeys();
+      const authSecret = randomBytes(16);
+      const keys = { p256dh: device.getPublicKey().toString("base64url"), auth: authSecret.toString("base64url") };
+      const { received, close: closePush } = await startFakePushService(8096);
+      const pushed = () => received.map((r) => JSON.parse(decryptPush(r.body, device, authSecret)));
+      const key = await api("GET", "/api/lockerkeeper/push/key", { token: P });
+      check(key.status === 200 && key.json.publicKey?.length === 87, "the app gets the server key for push");
+      check((await api("GET", "/api/lockerkeeper/push/key")).status === 401, "…only when logged in");
+      const subscribe = (endpoint) => api("POST", "/api/lockerkeeper/push/subscribe", { token: P, body: { endpoint, keys, device: "Testhandy" } });
+      check((await subscribe("http://127.0.0.1:8096/push/handy")).status === 200, "a player switches push on for a device");
+      check((await subscribe("http://evil.example.com/push")).status === 400, "…only with an https push address");
+      check((await api("GET", "/api/collections/push_subscriptions/records", { token: P })).json.totalItems === 1 &&
+        (await api("GET", "/api/collections/push_subscriptions/records", { token: A })).json.totalItems === 0, "only the owner sees their devices");
+      await fine("Smoke-Push-Strafe");
+      await pause(1500);
+      check(pushed().some((m) => m.title === "Neue Strafe: Smoke-Push-Strafe" && m.url === "/admin/kasse/meine"),
+        "a new fine arrives as push message, encrypted for the device (also with e-mails switched off)");
+      check(received.length > 0 && received.every((r) => r.headers.authorization.endsWith(`k=${key.json.publicKey}`) && r.headers["content-encoding"] === "aes128gcm"),
+        "…signed with the server key");
+      await mk(A, "events", { team: teamA.id, title: "Smoke-Push-Termin", kind: "game", start: inDays(0.6), default_answer: "" });
+      await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
+      await pause(1500);
+      check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === "/admin/events"), "the vote reminder comes as push message");
+      await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_push: true } });
+      const before = received.length;
+      await fine("Smoke-Push-Aus");
+      await pause(1500);
+      check(received.length === before, "no push for fines after switching it off");
+      check((await api("POST", "/api/lockerkeeper/push/test", { token: P })).json?.reached === 1, "the test message reaches the device");
+      await subscribe("http://127.0.0.1:8096/push/gone");
+      await api("POST", "/api/lockerkeeper/push/test", { token: P });
+      check((await api("GET", "/api/collections/push_subscriptions/records", { token: P })).json.items.every((x) => !x.endpoint.includes("gone")),
+        "devices the push service doesn't know any more are removed");
+      await api("POST", "/api/lockerkeeper/push/unsubscribe", { token: P, body: { endpoint: "http://127.0.0.1:8096/push/handy" } });
+      check((await api("POST", "/api/lockerkeeper/push/test", { token: P })).json?.reached === 0, "after switching push off on the device nothing arrives");
+      closePush();
+    }
     close();
   }
 
@@ -619,10 +692,58 @@ try {
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
 
-/** Minimal SMTP server that only remembers the login codes of received e-mails. */
+/** Stand-in for the push services of Apple/Google: remembers what arrives; ".../gone" answers 410. */
+function startFakePushService(port) {
+  return import("node:http").then(({ createServer }) => new Promise((resolve) => {
+    const received = [];
+    const server = createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        if (req.url.includes("gone")) {
+          res.writeHead(410);
+          return res.end();
+        }
+        received.push({ path: req.url, headers: req.headers, body: Buffer.concat(chunks) });
+        res.writeHead(201);
+        res.end();
+      });
+    });
+    server.listen(port, "127.0.0.1", () => resolve({ received, close: () => server.close() }));
+  }));
+}
+
+/** What the phone does with a push message (RFC 8291, aes128gcm). */
+function decryptPush(body, device, authSecret) {
+  const { createHmac, createDecipheriv } = globalThis.__crypto;
+  const hmac = (k, d) => createHmac("sha256", k).update(d).digest();
+  const salt = body.subarray(0, 16), idlen = body.readUInt8(20), serverKey = body.subarray(21, 21 + idlen);
+  const ikm = hmac(hmac(authSecret, device.computeSecret(serverKey)), Buffer.concat([Buffer.from("WebPush: info\0"), device.getPublicKey(), serverKey, Buffer.from([1])]));
+  const prk = hmac(salt, ikm);
+  const decipher = createDecipheriv("aes-128-gcm", hmac(prk, Buffer.from("Content-Encoding: aes128gcm\0\x01")).subarray(0, 16), hmac(prk, Buffer.from("Content-Encoding: nonce\0\x01")).subarray(0, 12));
+  const data = body.subarray(21 + idlen);
+  decipher.setAuthTag(data.subarray(data.length - 16));
+  const plain = Buffer.concat([decipher.update(data.subarray(0, data.length - 16)), decipher.final()]);
+  return plain.subarray(0, plain.length - 1).toString("utf8");
+}
+
+/** Raw mail → readable text: decodes base64 / quoted-printable parts and encoded subjects. */
+function decodeMail(raw) {
+  let text = raw.replace(/=\?utf-8\?([bq])\?([^?]*)\?=/gi, (_, enc, v) =>
+    enc.toLowerCase() === "b" ? Buffer.from(v, "base64").toString("utf8") : Buffer.from(v.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (__, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8"));
+  for (const block of raw.split(/\n\n/)) {
+    const compact = block.replace(/\s+/g, "");
+    if (compact.length > 40 && /^[A-Za-z0-9+/=]+$/.test(compact)) text += "\n" + Buffer.from(compact, "base64").toString("utf8");
+  }
+  if (/quoted-printable/i.test(raw)) text += "\n" + Buffer.from(raw.replace(/=\n/g, "").replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8");
+  return text;
+}
+
+/** Minimal SMTP server: remembers the login codes and all received e-mails (decoded text). */
 function startSmtpSink(port) {
   return import("node:net").then(({ createServer }) => new Promise((resolve) => {
     const codes = [];
+    const mails = [];
     const server = createServer((socket) => {
       let data = "", inData = false, to = "";
       socket.write("220 sink\r\n");
@@ -633,6 +754,8 @@ function startSmtpSink(port) {
               inData = false;
               const m = data.match(/Anmeldecode: (\d{6})/);
               if (m) codes.push({ to, code: m[1] });
+              mails.push({ to, text: decodeMail(data) });
+              to = "";
               socket.write("250 ok\r\n");
             } else data += line + "\n";
             continue;
@@ -647,7 +770,7 @@ function startSmtpSink(port) {
         }
       });
     });
-    server.listen(port, "127.0.0.1", () => resolve({ codes, close: () => server.close() }));
+    server.listen(port, "127.0.0.1", () => resolve({ codes, mails, close: () => server.close() }));
   }));
 }
 process.exit(failures ? 1 : 0);
