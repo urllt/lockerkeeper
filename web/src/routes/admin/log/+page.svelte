@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Change log: every tick and every change of members, events and settings – with who did it.
-	import { CircleAlert } from '@lucide/svelte';
+	import { CircleAlert, Clock } from '@lucide/svelte';
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { roleLabel } from '#lib/auth.svelte.ts';
@@ -108,7 +108,8 @@
 				<div class="muted small row" style="gap: .35rem">
 					<Avatar size={18} />
 					<span>{e.actor_name}{e.actor_role && roleLabel[e.actor_role] ? ` (${roleLabel[e.actor_role]})` : ''}</span>
-					<span>· {formatDateTime(e.created)}</span>
+					<!-- clock instead of "·": on phones the date wraps to its own line -->
+					<span class="when"><Clock size={13} /> {formatDateTime(e.created)}</span>
 					{#if e.changes?.length}
 						<button class="link small" onclick={() => (openId = openId === e.id ? '' : e.id)}>
 							{openId === e.id ? 'Details ausblenden' : 'Details'}
@@ -137,6 +138,11 @@
 {/if}
 
 <style>
+	.when {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+	}
 	.log {
 		padding: 0;
 	}

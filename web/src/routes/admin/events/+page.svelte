@@ -146,7 +146,7 @@
 
 {#if view !== 'absences'}
 	<div class="card stack small" style="margin-top: 1.25rem">
-		<strong>Termine im eigenen Kalender</strong>
+		<h3>Termine im eigenen Kalender</h3>
 		<p class="muted" style="margin: 0">Neue und geänderte Termine erscheinen automatisch im Kalender.</p>
 		<div class="row">
 			<a class="button small primary" href={calendarUrl.replace(/^https?:/, 'webcal:')}>Kalender abonnieren (iPhone, Mac, Outlook)</a>
