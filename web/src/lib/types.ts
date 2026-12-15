@@ -146,7 +146,32 @@ export interface StaffUser extends BaseRecord {
 	/** Push notifications switched off (on by default, for the devices that allowed them). */
 	no_vote_push?: boolean;
 	no_penalty_push?: boolean;
+	/** Chose an own password (until then: e-mail codes only, first password without the old one). */
+	has_password?: boolean;
 	expand?: { team?: Team };
+}
+
+/**
+ * Link of an account to a team (an account can be in several teams). Trainers see the logins of
+ * their team through these; name and e-mail are copies from the account.
+ */
+export interface Membership extends BaseRecord {
+	user: string;
+	team: string;
+	/** The name in this team's list – its role ticks are the rights in this team. */
+	member: string;
+	status: 'pending' | 'approved';
+	name: string;
+	email: string;
+}
+
+/** "Meine Teams" (GET /api/lockerkeeper/my-teams). */
+export interface MyTeam {
+	id: string;
+	team: string;
+	name: string;
+	status: 'pending' | 'approved';
+	active: boolean;
 }
 
 // ---- Team fund ("Kasse") – only coach and treasurer logins can read or change it ----

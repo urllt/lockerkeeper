@@ -14,7 +14,12 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 - **Kasse** – bookings, fines (catalogue, also per minutes late or non-monetary), contributions,
   *Meine Übersicht*.
 - **Mitglieder & Konten** – roles per member (player, inactive, Trainer, Betreuer, Kassenwart),
-  registration via invite link, approval by the coach, login with an e-mail code.
+  registration via invite link, approval by the coach, login with an e-mail code or an own
+  password (set under *Profil bearbeiten*).
+- **Several teams, one account** – e.g. 1st and 2nd men's team: open the other team's invite link
+  while logged in, that team's coach approves, then switch with the *Team* buttons (top of the
+  page, profile panel, *Meine Teams* in the profile). Duties, fines and everything else stay in
+  their team; rights come from the name the account has in each team (`memberships`).
 - **Team link** (no login) – duties, events and, if switched on, the team fund, with short
   names ("Max M.").
 - **Protokoll** – every change with who and when, written by the server.
@@ -32,7 +37,8 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 | *Kassenwart* tick | + duties and team fund |
 | *Trainer* tick | Everything of the own team (members, events, settings) |
 
-Rights come only from the role ticks of the member a login is linked to. The rules are enforced
+Rights come only from the role ticks of the member a login is linked to – in the team the account
+is working in right now (`users.team`, only changed by the server when switching). The rules are enforced
 by PocketBase – the current ones are in [`backend/RULES.md`](backend/RULES.md) (generated,
 checked in CI); field-level privacy (short names, health data) is in
 `backend/pb_hooks/privacy.pb.js`.

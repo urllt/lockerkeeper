@@ -12,16 +12,26 @@ export const admin = $state<{ data: TeamData | null; error: string; loading: boo
 
 export async function reload() {
 	if (!auth.user) return;
+	// Not (yet) approved in any team: nothing to load (the layout explains what to do).
+	if (!auth.user.team) {
+		admin.data = null;
+		auth.roles = [];
+		return;
+	}
 	admin.loading = true;
+	const teamId = auth.user.team;
 	try {
-		admin.data = await loadTeamData({ teamId: auth.user.team });
+		const data = await loadTeamData({ teamId });
+		// Switched to another team meanwhile: this answer is for the old one – drop it.
+		if (auth.user?.team !== teamId) return;
+		admin.data = data;
 		admin.error = '';
 		// The role ticks of my own entry decide what I may do in the app.
 		auth.roles = admin.data?.members.find((m) => m.id === auth.user?.member)?.roles ?? [];
 	} catch (e) {
 		admin.error = errorMessage(e);
 	} finally {
-		admin.loading = false;
+		if (auth.user?.team === teamId) admin.loading = false;
 	}
 }
 

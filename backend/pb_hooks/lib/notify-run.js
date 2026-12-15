@@ -104,16 +104,24 @@ function sendVoteReminders(app) {
     const members = app.findRecordsByFilter("members", "team = {:t}", "", 0, 0, p).map((m) => ({
       id: m.id, team, name: m.getString("name"), roles: m.getStringSlice("roles"),
     }));
-    const withDevice = new Set(
-      app.findRecordsByFilter("push_subscriptions", "user.team = {:t}", "", 0, 0, p).map((s) => s.getString("user")),
-    );
-    const accounts = app.findRecordsByFilter("users", `team = {:t} && status = "approved" && member != ""`, "", 0, 0, p).map((u) => ({
-      id: u.id,
-      email: u.getString("email"),
-      member: u.getString("member"),
-      mail: !u.getBool("no_vote_mails") && !!u.getString("email"),
-      push: !u.getBool("no_vote_push") && withDevice.has(u.id),
-    }));
+    // everybody approved in this team – also if they're working in another team right now
+    const accounts = [];
+    for (const m of app.findRecordsByFilter("memberships", `team = {:t} && status = "approved" && member != ""`, "", 0, 0, p)) {
+      let u;
+      try {
+        u = app.findRecordById("users", m.getString("user"));
+      } catch (_) {
+        continue;
+      }
+      const hasDevice = app.findRecordsByFilter("push_subscriptions", "user = {:u}", "", 1, 0, { u: u.id }).length > 0;
+      accounts.push({
+        id: u.id,
+        email: u.getString("email"),
+        member: m.getString("member"),
+        mail: !u.getBool("no_vote_mails") && !!u.getString("email"),
+        push: !u.getBool("no_vote_push") && hasDevice,
+      });
+    }
     const answered = new Set();
     const sent = new Set();
     for (const e of teamEvents) {
@@ -123,8 +131,8 @@ function sendVoteReminders(app) {
     const col = app.findCollectionByNameOrId("sent_mails");
     const appUrl = app.settings().meta.appURL;
     for (const r of notify.voteReminders({ now, events: teamEvents, members, accounts, answered, sent })) {
-      const mailed = r.account.mail && send(app, r.account.email, notify.voteMail({ name: r.member.name, events: r.events, appUrl }));
-      const pushed = r.account.push && pushTo(app, r.account.id, notify.votePush(r.events)) > 0;
+      const mailed = r.account.mail && send(app, r.account.email, notify.voteMail({ name: r.member.name, events: r.events, appUrl, team }));
+      const pushed = r.account.push && pushTo(app, r.account.id, notify.votePush(r.events, team)) > 0;
       if (!mailed && !pushed) continue;
       count++;
       for (const e of r.events) {
@@ -140,9 +148,15 @@ function sendVoteReminders(app) {
 /** E-mail and push to the person who got a new fine (each unless switched off). */
 function sendPenaltyNotice(app, penalty) {
   const memberId = penalty.getString("member");
-  const users = app.findRecordsByFilter("users", `member = {:m} && status = "approved"`, "", 1, 0, { m: memberId });
-  if (!users.length) return false;
-  const user = users[0];
+  const team = penalty.getString("team");
+  const links = app.findRecordsByFilter("memberships", `member = {:m} && status = "approved"`, "", 1, 0, { m: memberId });
+  if (!links.length) return false;
+  let user;
+  try {
+    user = app.findRecordById("users", links[0].getString("user"));
+  } catch (_) {
+    return false;
+  }
   const wantsMail = !user.getBool("no_penalty_mails");
   const wantsPush = !user.getBool("no_penalty_push");
   if (!wantsMail && !wantsPush) return false;
@@ -161,11 +175,17 @@ function sendPenaltyNotice(app, penalty) {
   const open = Math.round(openTotal * 100) / 100;
   let done = false;
   if (wantsMail) {
-    const mail = notify.penaltyMail({ name: member.getString("name"), penalty: fine, description, openTotal: open, appUrl: app.settings().meta.appURL });
+    const mail = notify.penaltyMail({ name: member.getString("name"), penalty: fine, description, openTotal: open, appUrl: app.settings().meta.appURL, team });
     done = send(app, user.getString("email"), mail) || done;
   }
-  if (wantsPush) done = pushTo(app, user.id, notify.penaltyPush({ penalty: fine, openTotal: open })) > 0 || done;
+  if (wantsPush) done = pushTo(app, user.id, notify.penaltyPush({ penalty: fine, openTotal: open, team })) > 0 || done;
   return done;
 }
 
-module.exports = { sendVoteReminders, sendPenaltyNotice, pushTo, vapidKeys };
+/** Somebody registers with an address that already has an account: how to join with it. */
+function sendJoinHint(app, user, team, invite) {
+  const base = String(app.settings().meta.appURL || "").replace(/\/$/, "");
+  return send(app, user.getString("email"), notify.joinHintMail({ name: user.getString("name"), teamName: team.getString("name"), link: base ? `${base}/login?next=${encodeURIComponent(`/join/${invite}`)}` : "" }));
+}
+
+module.exports = { sendVoteReminders, sendPenaltyNotice, sendJoinHint, pushTo, vapidKeys };

@@ -94,6 +94,14 @@ CI fails if this file doesn't match the migrations.
 - **update**: `(((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"') && (@request.body.team:isset = false || @request.body.team = @request.auth.team)) || (((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"treasurer"') && @request.body.name:isset = false && @request.body.roles:isset = false && @request.body.team:isset = false)`
 - **delete**: `((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"')`
 
+## memberships
+
+- **list**: `user = @request.auth.id || (ME && @request.auth.team = team && @request.auth.member.roles ~ '"coach"')`
+- **view**: `user = @request.auth.id || (ME && @request.auth.team = team && @request.auth.member.roles ~ '"coach"')`
+- **create**: _superusers only_
+- **update**: `(ME && @request.auth.team = team && @request.auth.member.roles ~ '"coach"') && @request.body.user:isset = false && @request.body.team:isset = false && @request.body.name:isset = false && @request.body.email:isset = false && (@request.body.member:isset = false || @request.body.member = "" || @request.body.member.team = team) && (user != @request.auth.id || @request.body.status:isset = false)`
+- **delete**: `user = @request.auth.id || ((ME && @request.auth.team = team && @request.auth.member.roles ~ '"coach"') && user != @request.auth.id)`
+
 ## penalties
 
 - **list**: `(ME && @request.auth.team = team)`
@@ -154,9 +162,9 @@ CI fails if this file doesn't match the migrations.
 
 ## users
 
-- **list**: `id = @request.auth.id || ((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"')`
-- **view**: `id = @request.auth.id || ((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"')`
+- **list**: `id = @request.auth.id`
+- **view**: `id = @request.auth.id`
 - **create**: _superusers only_
-- **update**: `(id = @request.auth.id && @request.body.status:isset = false && @request.body.team:isset = false && (@request.body.member:isset = false || (@request.auth.member.roles ~ '"coach"' && (@request.body.member = "" || @request.body.member.team = @request.auth.team)))) || (((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"') && id != @request.auth.id && @request.body.team:isset = false && @request.body.email:isset = false && @request.body.password:isset = false && @request.body.verified:isset = false && (@request.body.member:isset = false || @request.body.member = "" || @request.body.member.team = @request.auth.team))`
-- **delete**: `id = @request.auth.id || (((ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"') && id != @request.auth.id)`
+- **update**: `id = @request.auth.id && @request.body.status:isset = false && @request.body.team:isset = false && @request.body.member:isset = false && @request.body.has_password:isset = false`
+- **delete**: `id = @request.auth.id`
 - **manage**: _superusers only_

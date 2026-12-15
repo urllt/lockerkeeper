@@ -8,6 +8,8 @@
 	import { admin } from '../admin-store.svelte';
 	import { formatDate } from '../format';
 	import Avatar from './Avatar.svelte';
+	import TeamSwitch from './TeamSwitch.svelte';
+	import { approvedTeams, loadMyTeams } from '../teams.svelte';
 	import { club } from '../club';
 	import { nextTheme, setTheme, theme, themeLabel, type Theme } from '../theme.svelte';
 	import { Moon, Sun, SunMoon } from '@lucide/svelte';
@@ -63,7 +65,10 @@
 			<div class="menu" bind:this={menu}>
 				<button
 					class="profile-button"
-					onclick={() => (open = !open)}
+					onclick={() => {
+						open = !open;
+						if (open) loadMyTeams();
+					}}
 					aria-haspopup="true"
 					aria-expanded={open}
 					title={`Mein Profil (${displayName})`}
@@ -85,7 +90,11 @@
 							<dt>E-Mail</dt>
 							<dd>{user.email}</dd>
 							<dt>Team</dt>
-							<dd>{user.expand?.team?.name ?? '–'}</dd>
+							{#if approvedTeams().length > 1}
+								<dd><TeamSwitch label={false} /></dd>
+							{:else}
+								<dd>{user.expand?.team?.name ?? '–'}</dd>
+							{/if}
 							<dt>Rollen</dt>
 							<dd>{myRoles}</dd>
 							<dt>Rechte</dt>
@@ -102,7 +111,7 @@
 				{/if}
 			</div>
 		{:else}
-			<a class="profile-button" href={resolve('/admin/events')} title="Anmelden">
+			<a class="profile-button" href={resolve('/login')} title="Anmelden">
 				<span class="who">Anmelden</span>
 				<Avatar size={34} />
 			</a>

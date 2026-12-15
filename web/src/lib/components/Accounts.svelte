@@ -4,7 +4,7 @@
 	import { accounts, deleteAccount, renewInvite, updateAccount } from '../accounts-store.svelte';
 	import { rowsOf } from '../checklist';
 	import { formatDate } from '../format';
-	import type { Member, StaffUser } from '../types';
+	import type { Member, Membership } from '../types';
 
 	let { members }: { members: Member[] } = $props();
 
@@ -14,7 +14,7 @@
 	const linkedMembers = $derived(new Set(accounts.list.map((a) => a.member).filter(Boolean)));
 	const people = $derived(rowsOf(members));
 
-	function reject(a: StaffUser) {
+	function reject(a: Membership) {
 		if (!confirm(`Anfrage von ${a.name || a.email} ablehnen und löschen?`)) return;
 		deleteAccount(a);
 	}

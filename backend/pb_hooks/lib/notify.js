@@ -73,17 +73,21 @@ function voteReminders({ now, events, members, accounts, answered, sent }) {
   return out;
 }
 
-function layout(title, inner, link, linkText) {
+function layout(title, inner, link, linkText, switchable = true) {
   return (
     `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1d1d1f">` +
     `<p style="font-size:18px;font-weight:bold;margin:0 0 12px">${escapeHtml(title)}</p>${inner}` +
     (link ? `<p style="margin:20px 0"><a href="${escapeHtml(link)}" style="background:#c8102e;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${escapeHtml(linkText)}</a></p>` : "") +
-    `<p style="color:#777;font-size:12px;margin-top:24px">Diese E-Mail kannst du in Kabinenwart unter „Profil bearbeiten“ → „E-Mail-Benachrichtigungen“ abschalten.</p></div>`
+    (switchable ? `<p style="color:#777;font-size:12px;margin-top:24px">Diese E-Mail kannst du in Kabinenwart unter „Profil bearbeiten“ → „Benachrichtigungen“ abschalten.</p>` : "") +
+    `</div>`
   );
 }
 
+/** Link into the app, in the given team (the app switches to it if the account works in another). */
+const inTeam = (path, team) => (team ? `${path}?team=${encodeURIComponent(team)}` : path);
+
 /** Reminder mail for one person: all events they haven't answered yet. */
-function voteMail({ name, events, appUrl }) {
+function voteMail({ name, events, appUrl, team }) {
   const subject = events.length === 1
     ? `Noch nicht abgestimmt: ${KIND_LABEL[events[0].kind] || ""} ${day(events[0].start)}`.replace("  ", " ")
     : `Noch nicht abgestimmt: ${events.length} Termine`;
@@ -93,14 +97,14 @@ function voteMail({ name, events, appUrl }) {
   const html = layout(
     `Hallo ${name}, bist du dabei?`,
     `<p>Du hast für ${events.length === 1 ? "diesen Termin" : "diese Termine"} noch nicht zu- oder abgesagt:</p><ul style="padding-left:18px">${rows}</ul>`,
-    appUrl ? `${appUrl.replace(/\/$/, "")}/admin/events` : "",
+    appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/events", team)}` : "",
     "Jetzt antworten",
   );
   return { subject, html };
 }
 
 /** Mail about a new fine (openTotal: all open money fines of the person, this one included). */
-function penaltyMail({ name, penalty, description, openTotal, appUrl }) {
+function penaltyMail({ name, penalty, description, openTotal, appUrl, team }) {
   const money = Number(penalty.amount) > 0;
   const subject = `Neue Strafe: ${penalty.title}${money ? ` (${euro(penalty.amount)})` : ""}`;
   const lines = [
@@ -110,32 +114,46 @@ function penaltyMail({ name, penalty, description, openTotal, appUrl }) {
     penalty.note ? `<p>Notiz: ${escapeHtml(penalty.note)}</p>` : "",
     openTotal > 0 ? `<p>Insgesamt noch offen: <b>${euro(openTotal)}</b></p>` : "",
   ];
-  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}/admin/kasse/meine` : "", "Meine Übersicht");
+  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/kasse/meine", team)}` : "", "Meine Übersicht");
   return { subject, html };
 }
 
 /** Push message (short: title + one line) for the reminder. */
-function votePush(events) {
+function votePush(events, team) {
   const first = events[0];
   return {
     title: events.length === 1 ? `Noch nicht abgestimmt: ${first.title}` : `Noch nicht abgestimmt: ${events.length} Termine`,
     body: events.length === 1
       ? `${when(first.start)} – antworten bis ${when(answerBy(first))}`
       : events.map((e) => `${e.title} (${day(e.start)})`).join(", "),
-    url: "/admin/events",
+    url: inTeam("/admin/events", team),
     tag: "vote",
   };
 }
 
 /** Push message for a new fine. */
-function penaltyPush({ penalty, openTotal }) {
+function penaltyPush({ penalty, openTotal, team }) {
   const money = Number(penalty.amount) > 0;
   return {
     title: `Neue Strafe: ${penalty.title}`,
     body: (money ? euro(penalty.amount) : "Sachstrafe") + (openTotal > 0 ? ` · insgesamt offen ${euro(openTotal)}` : ""),
-    url: "/admin/kasse/meine",
+    url: inTeam("/admin/kasse/meine", team),
     tag: "penalty",
   };
 }
 
-module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, when, day, escapeHtml };
+/** Registration with an address that already has an account (e.g. in the other team). */
+function joinHintMail({ name, teamName, link }) {
+  return {
+    subject: `Beitritt zu ${teamName}`,
+    html: layout(
+      `Hallo ${name || ""},`.replace(" ,", ","),
+      `<p>Für deine E-Mail-Adresse gibt es schon ein Kabinenwart-Konto. Du brauchst kein zweites: Melde dich über den Button an – danach trittst du <b>${escapeHtml(teamName)}</b> mit deinem bestehenden Konto bei und kannst zwischen deinen Teams wechseln.</p>`,
+      link,
+      "Anmelden und beitreten",
+      false,
+    ),
+  };
+}
+
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, joinHintMail, when, day, escapeHtml };
