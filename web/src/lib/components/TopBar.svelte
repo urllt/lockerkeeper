@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { disablePush } from '../push';
 	// Always-visible bar: app name on the left, login / profile on the right.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -28,8 +29,10 @@
 		if (open && menu && !menu.contains(e.target as Node)) open = false;
 	}
 
-	function signOut() {
+	async function signOut() {
 		open = false;
+		// No more push messages for this account on this device (at most 3 s, then log out anyway).
+		await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 		logout();
 		goto(resolve('/'));
 	}

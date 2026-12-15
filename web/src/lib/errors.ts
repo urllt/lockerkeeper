@@ -48,5 +48,6 @@ export function errorMessage(err: unknown): string {
 			.join(', ');
 	}
 	const message = e?.response?.message;
-	return message ? (MESSAGE[message] ?? message) : String(err);
+	if (message) return MESSAGE[message] ?? message;
+	return err instanceof Error ? err.message : String(err);
 }

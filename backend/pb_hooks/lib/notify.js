@@ -7,7 +7,8 @@
  *   Not for events with a default answer (everybody already counts as in or out) and not for
  *   inactive members (they get "no" automatically).
  * - New fine: right when the Trainer or Kassenwart gives it.
- * Each account can switch both off in the profile (users.no_vote_mails / no_penalty_mails).
+ * Two ways, each switched off per account in the profile: e-mail (users.no_vote_mails /
+ * no_penalty_mails) and push to the devices that allowed it (users.no_vote_push / no_penalty_push).
  */
 
 const REMIND_HOURS = 24;
@@ -52,7 +53,8 @@ function remindNow(event, now) {
  * Who gets a vote reminder now, and for which events.
  * events: [{ id, team, title, kind, start, deadline, default_answer }]
  * members: [{ id, team, name, roles }]
- * accounts: [{ id, email, member, no_vote_mails }] – approved logins linked to a member
+ * accounts: [{ id, member, mail, push }] – approved logins linked to a member; mail / push: the
+ *   ways this account wants the reminder (push only if a device is registered)
  * answered: Set of `${event}|${member}` (any answer, also the automatic ones)
  * sent: Set of `${event}|${member}` (reminder already sent)
  * → [{ account, member, events: [event…] }]
@@ -62,7 +64,7 @@ function voteReminders({ now, events, members, accounts, answered, sent }) {
   const byMember = new Map(members.map((m) => [m.id, m]));
   const out = [];
   for (const account of accounts) {
-    if (account.no_vote_mails || !account.email) continue;
+    if (!account.mail && !account.push) continue;
     const member = byMember.get(account.member);
     if (!member || (member.roles || []).indexOf("inactive") >= 0) continue;
     const open = due.filter((e) => e.team === member.team && !answered.has(`${e.id}|${member.id}`) && !sent.has(`${e.id}|${member.id}`));
@@ -112,4 +114,28 @@ function penaltyMail({ name, penalty, description, openTotal, appUrl }) {
   return { subject, html };
 }
 
-module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, when, day, escapeHtml };
+/** Push message (short: title + one line) for the reminder. */
+function votePush(events) {
+  const first = events[0];
+  return {
+    title: events.length === 1 ? `Noch nicht abgestimmt: ${first.title}` : `Noch nicht abgestimmt: ${events.length} Termine`,
+    body: events.length === 1
+      ? `${when(first.start)} – antworten bis ${when(answerBy(first))}`
+      : events.map((e) => `${e.title} (${day(e.start)})`).join(", "),
+    url: "/admin/events",
+    tag: "vote",
+  };
+}
+
+/** Push message for a new fine. */
+function penaltyPush({ penalty, openTotal }) {
+  const money = Number(penalty.amount) > 0;
+  return {
+    title: `Neue Strafe: ${penalty.title}`,
+    body: (money ? euro(penalty.amount) : "Sachstrafe") + (openTotal > 0 ? ` · insgesamt offen ${euro(openTotal)}` : ""),
+    url: "/admin/kasse/meine",
+    tag: "penalty",
+  };
+}
+
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, when, day, escapeHtml };

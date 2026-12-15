@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { remindNow, voteReminders, voteMail, penaltyMail } = require("../pb_hooks/lib/notify.js");
+const { remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush } = require("../pb_hooks/lib/notify.js");
 
 const now = Date.parse("2026-12-14T12:00:00Z");
 const at = (h) => new Date(now + h * 3600e3).toISOString().replace("T", " ");
@@ -28,13 +28,16 @@ test("reminders: only open answers, once, not for inactive members or switched o
     { id: "m4", team: "t2", name: "Fremd", roles: ["player"] },
   ];
   const accounts = [
-    { id: "u1", email: "max@x.de", member: "m1" },
-    { id: "u2", email: "ina@x.de", member: "m2" },
-    { id: "u3", email: "tom@x.de", member: "m3", no_vote_mails: true },
-    { id: "u4", email: "f@x.de", member: "m4" },
+    { id: "u1", member: "m1", mail: true, push: false },
+    { id: "u2", member: "m2", mail: true, push: true },
+    { id: "u3", member: "m3", mail: false, push: false }, // both switched off
+    { id: "u4", member: "m4", mail: true, push: false },
   ];
   const r = voteReminders({ now, events, members, accounts, answered: new Set(), sent: new Set() });
   assert.deepEqual(r.map((x) => [x.account.id, x.events.map((e) => e.id)]), [["u1", ["b", "a"]]]);
+  // push only is enough
+  const pushOnly = voteReminders({ now, events, members, accounts: [{ id: "u3", member: "m3", mail: false, push: true }], answered: new Set(), sent: new Set() });
+  assert.equal(pushOnly.length, 1);
   const again = voteReminders({ now, events, members, accounts, answered: new Set(["a|m1"]), sent: new Set(["b|m1"]) });
   assert.equal(again.length, 0);
 });
@@ -48,4 +51,14 @@ test("mails: German text, links into the app, names escaped", () => {
   assert.match(p.html, /Insgesamt noch offen: <b>12,00 €<\/b>/);
   assert.ok(!p.html.includes("<b>Max</b>") && p.html.includes("&lt;b&gt;Max"));
   assert.match(penaltyMail({ name: "Max", penalty: { title: "Kuchen", amount: 0, date: at(0) }, description: "Für alle", openTotal: 0 }).html, /Sachstrafe/);
+});
+
+test("push texts: short title and one line, link into the app", () => {
+  const v = votePush([ev("a", "training", 20)]);
+  assert.equal(v.title, "Noch nicht abgestimmt: training a");
+  assert.match(v.body, /antworten bis/);
+  assert.equal(v.url, "/admin/events");
+  assert.equal(votePush([ev("a", "training", 20), ev("b", "game", 10)]).title, "Noch nicht abgestimmt: 2 Termine");
+  const p = penaltyPush({ penalty: { title: "Zu spät", amount: 5 }, openTotal: 12 });
+  assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/admin/kasse/meine"]);
 });

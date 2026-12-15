@@ -18,9 +18,10 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 - **Team link** (no login) – duties, events and, if switched on, the team fund, with short
   names ("Max M.").
 - **Protokoll** – every change with who and when, written by the server.
-- **E-mails** – reminder ~24 h before the answer deadline of a training or game somebody hasn't
-  answered yet (once per event), and a mail for every new fine; each account switches them off
-  under *Profil bearbeiten*. Needs the mail settings below.
+- **Notifications** by e-mail and push – reminder ~24 h before the answer deadline of a training
+  or game somebody hasn't answered yet (once per event), and a message for every new fine. Each
+  account chooses e-mail / push under *Profil bearbeiten*. Push works on Android and desktop
+  browsers and on iPhone/iPad only in the app added to the home screen (iOS 16.4+).
 
 ## Access
 
@@ -42,6 +43,7 @@ checked in CI); field-level privacy (short names, health data) is in
 backend/pb_migrations/   schema + access rules (applied on start, forward only)
 backend/pb_hooks/        server logic (endpoints, change log, privacy); pure logic in lib/
 backend/tests/           unit tests for the pure logic
+push/server.mjs          push service: encrypts and sends Web Push (PocketBase can't)
 web/                     SvelteKit SPA, built into pb_public and served by PocketBase
 scripts/                 dev backend, demo data, end-to-end checks, rules snapshot
 ```
@@ -57,6 +59,8 @@ npm --prefix web install
 PB_ADMIN_EMAIL=admin@example.com PB_ADMIN_PASSWORD='choose-a-password' npm run seed   # demo data, localhost only
 npm run dev                # frontend on http://localhost:5173
 ```
+
+For push notifications also run `node push/server.mjs` (port 8095).
 
 Demo login: `coach@example.com` / `coach-demo-123`. Schema changes: edit in the dashboard
 (`/_/`) or write a migration in `backend/pb_migrations`; after changing access rules run
@@ -80,7 +84,9 @@ PB_ADMIN_EMAIL=… PB_ADMIN_PASSWORD=… npm run test:e2e   # access rules again
 4. Dashboard `/_/` → *users* → new record with your team and *verified* on. The first login of a
    team automatically gets the Trainer tick; everybody else registers via the invite link.
 
-**Updates:** `git pull`, then `docker compose up -d --build` – migrations run automatically.
+**Updates:** `git pull`, then `docker compose up -d --build` – migrations run automatically. The
+second container `lockerkeeper-push` sends the push notifications (official Node image, no port to
+the outside); its key is created on first use and kept in the database.
 Commands inside the container always with `docker exec -u pocketbase …`.
 **Backups:** everything is in `pb_data/` – include it in Hyper Backup.
 
