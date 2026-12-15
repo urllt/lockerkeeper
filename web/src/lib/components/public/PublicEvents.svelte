@@ -11,8 +11,18 @@
 		me,
 		teamKey,
 		sub,
+		view,
 		memberName
-	}: { data: TeamData; me: string; teamKey: string; sub: string; memberName: (id: string) => string } = $props();
+	}: {
+		data: TeamData;
+		me: string;
+		teamKey: string;
+		/** "" (list) or "calendar" */
+		sub: string;
+		/** Address of a view of the team link, e.g. view('events/calendar') */
+		view: (v: string) => string;
+		memberName: (id: string) => string;
+	} = $props();
 
 	const now = Date.now();
 	const upcoming = $derived(data.events.filter((e) => toDate(e.start).getTime() > now - 3 * 3600 * 1000));
@@ -24,11 +34,11 @@
 </script>
 
 <div class="segmented" role="tablist">
-	<a role="tab" href="#termine" aria-selected={sub !== 'kalender'} class:active={sub !== 'kalender'}>Liste</a>
-	<a role="tab" href="#termine/kalender" aria-selected={sub === 'kalender'} class:active={sub === 'kalender'}>Kalender</a>
+	<a role="tab" href={view('events')} aria-selected={sub !== 'calendar'} class:active={sub !== 'calendar'} data-sveltekit-noscroll>Liste</a>
+	<a role="tab" href={view('events/calendar')} aria-selected={sub === 'calendar'} class:active={sub === 'calendar'} data-sveltekit-noscroll>Kalender</a>
 </div>
 
-{#if sub === 'kalender'}
+{#if sub === 'calendar'}
 	<MonthCalendar events={data.events} selected={selected?.id} onSelect={(e) => (selected = e)} />
 	{#if selected}
 		<div style="margin-top: .75rem">

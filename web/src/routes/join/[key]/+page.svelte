@@ -82,7 +82,7 @@
 			Sobald du freigegeben bist, erscheint <strong>{team}</strong> bei dir unter „Meine Teams“ – dann kannst du mit einem
 			Klick zwischen deinen Teams wechseln. Ein zweites Konto brauchst du nicht.
 		</p>
-		<div><a class="button primary" href={resolve('/admin/profile')}>Zu meinen Teams</a></div>
+		<div><a class="button primary" href={resolve('/(app)/profile')}>Zu meinen Teams</a></div>
 	</div>
 {:else if done}
 	<h1>Fast fertig</h1>
@@ -99,7 +99,7 @@
 	<h1>{team}</h1>
 	<div class="card stack">
 		<p>Du bist schon in <strong>{team}</strong>.</p>
-		<div><a class="button primary" href={resolve('/admin/profile')}>Zu meinen Teams</a></div>
+		<div><a class="button primary" href={resolve('/(app)/profile')}>Zu meinen Teams</a></div>
 	</div>
 {:else if auth.user}
 	<h1>Team beitreten</h1>

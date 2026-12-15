@@ -1,5 +1,8 @@
 <script lang="ts">
-	// Events: list or month calendar, answers (yes / maybe / no), series, calendar subscription.
+	// Events: list (/events), month calendar (/events/calendar) and absences (/events/absences);
+	// answers (yes / maybe / no), series, calendar subscription.
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { auth, isCoach } from '#lib/auth.svelte.ts';
@@ -14,7 +17,12 @@
 
 	const data = $derived(admin.data!);
 
-	let view = $state<'list' | 'calendar' | 'absences'>('list');
+	const view = $derived(page.params.view ?? 'list');
+	const views = [
+		{ id: 'list', label: 'Liste', href: resolve('/(app)/events/[[view=eventview]]', {}) },
+		{ id: 'calendar', label: 'Kalender', href: resolve('/(app)/events/[[view=eventview]]', { view: 'calendar' }) },
+		{ id: 'absences', label: 'Abwesenheiten', href: resolve('/(app)/events/[[view=eventview]]', { view: 'absences' }) }
+	];
 	let showPast = $state(false);
 	let limit = $state(10);
 	let editing = $state<TeamEvent | null>(null);
@@ -88,9 +96,9 @@
 
 <div class="row between" style="margin-bottom: .75rem">
 	<div class="segmented" role="tablist" style="margin: 0">
-		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
-		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>Kalender</button>
-		<button role="tab" aria-selected={view === 'absences'} class:active={view === 'absences'} onclick={() => (view = 'absences')}>Abwesenheiten</button>
+		{#each views as v (v.id)}
+			<a role="tab" href={v.href} aria-selected={view === v.id} class:active={view === v.id} data-sveltekit-noscroll>{v.label}</a>
+		{/each}
 	</div>
 	{#if isCoach() && !creating && !editing && view !== 'absences'}
 		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>

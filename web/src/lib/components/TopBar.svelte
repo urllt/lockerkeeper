@@ -103,8 +103,8 @@
 							<dd>{user.created ? formatDate(user.created) : '–'}</dd>
 						</dl>
 						<div class="actions">
-							<a class="button small" href={resolve('/admin')} onclick={() => (open = false)}>Mein Team</a>
-							<a class="button small" href={resolve('/admin/profile')} onclick={() => (open = false)}>Profil bearbeiten</a>
+							<a class="button small" href={resolve('/(app)/duties')} onclick={() => (open = false)}>Mein Team</a>
+							<a class="button small" href={resolve('/(app)/profile')} onclick={() => (open = false)}>Profil bearbeiten</a>
 							<button class="small danger" onclick={signOut}>Abmelden</button>
 						</div>
 					</div>

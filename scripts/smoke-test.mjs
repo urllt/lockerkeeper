@@ -711,14 +711,14 @@ try {
         (await api("GET", "/api/collections/push_subscriptions/records", { token: A })).json.totalItems === 0, "only the owner sees their devices");
       await fine("Smoke-Push-Strafe");
       await pause(1500);
-      check(pushed().some((m) => m.title === "Neue Strafe: Smoke-Push-Strafe" && m.url === `/admin/kasse/meine?team=${teamA.id}`),
+      check(pushed().some((m) => m.title === "Neue Strafe: Smoke-Push-Strafe" && m.url === `/fund?team=${teamA.id}`),
         "a new fine arrives as push message, encrypted for the device (also with e-mails switched off)");
       check(received.length > 0 && received.every((r) => r.headers.authorization.endsWith(`k=${key.json.publicKey}`) && r.headers["content-encoding"] === "aes128gcm"),
         "…signed with the server key");
       await mk(A, "events", { team: teamA.id, title: "Smoke-Push-Termin", kind: "game", start: inDays(0.6), default_answer: "" });
       await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
       await pause(1500);
-      check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === `/admin/events?team=${teamA.id}`), "the vote reminder comes as push message");
+      check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === `/events?team=${teamA.id}`), "the vote reminder comes as push message");
       await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_push: true } });
       const before = received.length;
       await fine("Smoke-Push-Aus");

@@ -45,7 +45,7 @@ test("reminders: only open answers, once, not for inactive members or switched o
 test("mails: German text, links into the app, names escaped", () => {
   const m = voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://kabinenwart.de/" });
   assert.match(m.subject, /^Noch nicht abgestimmt: Training /);
-  assert.match(m.html, /https:\/\/kabinenwart\.de\/admin\/events/);
+  assert.match(m.html, /https:\/\/kabinenwart\.de\/events/);
   const p = penaltyMail({ name: "<b>Max</b>", penalty: { title: "Zu spät", amount: 5, date: at(0), note: "" }, description: "", openTotal: 12, appUrl: "https://kabinenwart.de" });
   assert.equal(p.subject, "Neue Strafe: Zu spät (5,00 €)");
   assert.match(p.html, /Insgesamt noch offen: <b>12,00 €<\/b>/);
@@ -57,14 +57,14 @@ test("push texts: short title and one line, link into the app", () => {
   const v = votePush([ev("a", "training", 20)]);
   assert.equal(v.title, "Noch nicht abgestimmt: training a");
   assert.match(v.body, /antworten bis/);
-  assert.equal(v.url, "/admin/events");
+  assert.equal(v.url, "/events");
   assert.equal(votePush([ev("a", "training", 20), ev("b", "game", 10)]).title, "Noch nicht abgestimmt: 2 Termine");
   const p = penaltyPush({ penalty: { title: "Zu spät", amount: 5 }, openTotal: 12 });
-  assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/admin/kasse/meine"]);
+  assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/fund"]);
 });
 
 test("links open the right team (the app switches to it)", () => {
-  assert.equal(votePush([ev("a", "training", 20)], "t2").url, "/admin/events?team=t2");
-  assert.equal(penaltyPush({ penalty: { title: "X", amount: 1 }, openTotal: 0, team: "t2" }).url, "/admin/kasse/meine?team=t2");
-  assert.match(voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://k.de", team: "t2" }).html, /https:\/\/k\.de\/admin\/events\?team=t2/);
+  assert.equal(votePush([ev("a", "training", 20)], "t2").url, "/events?team=t2");
+  assert.equal(penaltyPush({ penalty: { title: "X", amount: 1 }, openTotal: 0, team: "t2" }).url, "/fund?team=t2");
+  assert.match(voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://k.de", team: "t2" }).html, /https:\/\/k\.de\/events\?team=t2/);
 });

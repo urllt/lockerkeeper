@@ -68,21 +68,23 @@
 
 	// ---- Tabs depending on the permission -------------------------------------------------
 	const tabs = $derived([
-		{ href: resolve('/admin'), label: 'Dienste', icon: Shirt },
-		{ href: resolve('/admin/events'), label: 'Termine', icon: CalendarDays },
-		{ href: resolve('/admin/members'), label: 'Mitglieder', icon: Users },
-		{ href: resolve('/admin/kasse/meine'), label: 'Kasse', icon: Wallet }, // opens "Übersicht"
-		{ href: resolve('/admin/log'), label: 'Protokoll', icon: History },
-		...(isCoach() ? [{ href: resolve('/admin/settings'), label: 'Einstellungen', icon: Settings }] : [])
+		{ href: resolve('/(app)/duties'), label: 'Dienste', icon: Shirt },
+		{ href: resolve('/(app)/events/[[view=eventview]]', {}), label: 'Termine', icon: CalendarDays },
+		{ href: resolve('/(app)/members'), label: 'Mitglieder', icon: Users },
+		{ href: resolve('/(app)/fund'), label: 'Kasse', icon: Wallet }, // opens "Übersicht"
+		{ href: resolve('/(app)/log'), label: 'Protokoll', icon: History },
+		...(isCoach() ? [{ href: resolve('/(app)/settings'), label: 'Einstellungen', icon: Settings }] : [])
 	]);
 	// A tab is active on all its pages (Kasse: all sub-tabs, although it opens "Übersicht").
-	const section = (href: string) => (href.startsWith(resolve('/admin/kasse')) ? resolve('/admin/kasse') : href);
-	const isActive = (href: string) =>
-		href === resolve('/admin') ? page.url.pathname === href : page.url.pathname.startsWith(section(href));
-	// ?ansicht: show the public view although logged in (otherwise it goes to the login area).
-	const publicLink = $derived(admin.data ? `${resolve('/t/[key]', { key: admin.data.team.public_key })}?ansicht` : '');
+	// A tab is active on all its pages: /fund/penalties belongs to "Kasse", /events/calendar to "Termine".
+	const section = (path: string) => path.split('/')[1] ?? '';
+	const isActive = (href: string) => section(page.url.pathname) === section(href);
+	// ?preview: show the public view although logged in (otherwise it goes to the login area).
+	const publicLink = $derived(
+		admin.data ? `${resolve('/team/[key]/[...view]', { key: admin.data.team.public_key, view: 'events' })}?preview` : ''
+	);
 	// Team settings: coach only. (The change log is for everybody – without accounts and health data.)
-	const forbidden = $derived(page.url.pathname.startsWith('/admin/settings') && !isCoach());
+	const forbidden = $derived(page.url.pathname.startsWith(resolve('/(app)/settings')) && !isCoach());
 </script>
 
 {#if !auth.user}
@@ -100,10 +102,10 @@
 		<p>Dein Konto ist im Moment in keinem Team.</p>
 		<p class="muted small">Um einem Team beizutreten, öffne den Einladungslink, den du vom Trainer bekommst.</p>
 	{/if}
-	{#if page.url.pathname.startsWith(resolve('/admin/profile'))}
+	{#if page.url.pathname.startsWith(resolve('/(app)/profile'))}
 		{@render children()}
 	{:else}
-		<a href={resolve('/admin/profile')}>Zu meinem Profil</a>
+		<a href={resolve('/(app)/profile')}>Zu meinem Profil</a>
 	{/if}
 {:else}
 	<h1>{admin.data?.team.name ?? 'Mein Team'}</h1>

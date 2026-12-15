@@ -32,10 +32,16 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 
 | Who | Can do |
 |-----|--------|
-| Team link `/t/<team-code>` | Read duties and events (+ team fund if switched on in *Einstellungen*) |
+| Team link `/team/<team-code>` | Read duties and events (+ team fund if switched on in *Einstellungen*) |
 | Player login | Read everything of the own team (change log without accounts and absences), answer events, take tasks, own absences |
 | *Kassenwart* tick | + duties and team fund |
 | *Trainer* tick | Everything of the own team (members, events, settings) |
+
+**Addresses** – one per view, in English: `/events` (`/calendar`, `/absences`), `/duties`,
+`/members`, `/fund` (`/transactions`, `/penalties`, `/catalog`, `/contributions`), `/log`,
+`/settings`, `/profile`, `/login`, `/join/<invite>`; team link `/team/<code>/events`,
+`…/events/calendar`, `…/duties`, `…/fund/…` (`?preview` for staff). Old addresses (`/admin/…`,
+`/t/<code>#…`) redirect.
 
 Rights come only from the role ticks of the member a login is linked to – in the team the account
 is working in right now (`users.team`, only changed by the server when switching). The rules are enforced
@@ -116,7 +122,7 @@ Commands inside the container always with `docker exec -u pocketbase …`.
    public hostname → `http://lockerkeeper:8090`.
 2. `cp .env.example .env`, paste the token, start with `docker compose --profile tunnel up -d --build`.
 3. *Zero Trust → Access*: protect the path `_/*` (database dashboard) with an e-mail PIN for
-   yourself only. Don't protect `/admin` – players log in there.
+   yourself only. Don't protect anything else – players log in on the normal pages.
 
 Port 8090 is bound to the NAS itself on purpose: the app trusts the `CF-Connecting-IP` header for
 its login limits, which anybody on the network could fake. For the first setup in the home network

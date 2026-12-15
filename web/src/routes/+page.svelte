@@ -13,15 +13,19 @@
 	// Logged in: straight to the own team's events. Opened from the home screen (manifest
 	// start_url "/?app") without login: the team link used last (it starts with Termine, too).
 	onMount(() => {
-		if (auth.user) goto(resolve('/admin/events'), { replaceState: true });
-		else if (last && page.url.searchParams.has('app')) goto(resolve('/t/[key]', { key: last }), { replaceState: true });
+		if (auth.user) goto(resolve('/(app)/events/[[view=eventview]]', {}), { replaceState: true });
+		else if (last && page.url.searchParams.has('app')) goto(teamLink(last), { replaceState: true });
 	});
+
+	const teamLink = (key: string) => resolve('/team/[key]/[...view]', { key, view: 'events' });
 
 	function open(e: SubmitEvent) {
 		e.preventDefault();
-		// A pasted link or the code itself; "Waldsee-H1" works like "waldsee-h1".
-		const key = teamCodeOf(code.trim().replace(/\/+$/, '').split('/').pop() ?? '');
-		if (key) goto(resolve('/t/[key]', { key }));
+		// A pasted link (new /team/<code>/… or old /t/<code>) or the code itself; "Waldsee-H1" works like "waldsee-h1".
+		const text = code.trim();
+		const fromLink = text.match(/\/(?:team|t)\/([^/?#]+)/)?.[1];
+		const key = teamCodeOf(fromLink ?? text.replace(/\/+$/, '').split('/').pop() ?? '');
+		if (key) goto(teamLink(key));
 	}
 </script>
 
@@ -29,7 +33,7 @@
 
 {#if last}
 	<div class="card">
-		<a class="button primary" href={resolve('/t/[key]', { key: last })}>Zu meinem Team →</a>
+		<a class="button primary" href={teamLink(last)}>Zu meinem Team →</a>
 	</div>
 {/if}
 

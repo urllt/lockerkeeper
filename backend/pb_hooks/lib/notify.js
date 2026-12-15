@@ -97,7 +97,7 @@ function voteMail({ name, events, appUrl, team }) {
   const html = layout(
     `Hallo ${name}, bist du dabei?`,
     `<p>Du hast für ${events.length === 1 ? "diesen Termin" : "diese Termine"} noch nicht zu- oder abgesagt:</p><ul style="padding-left:18px">${rows}</ul>`,
-    appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/events", team)}` : "",
+    appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/events", team)}` : "",
     "Jetzt antworten",
   );
   return { subject, html };
@@ -114,7 +114,7 @@ function penaltyMail({ name, penalty, description, openTotal, appUrl, team }) {
     penalty.note ? `<p>Notiz: ${escapeHtml(penalty.note)}</p>` : "",
     openTotal > 0 ? `<p>Insgesamt noch offen: <b>${euro(openTotal)}</b></p>` : "",
   ];
-  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/kasse/meine", team)}` : "", "Meine Übersicht");
+  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/fund", team)}` : "", "Meine Übersicht");
   return { subject, html };
 }
 
@@ -126,7 +126,7 @@ function votePush(events, team) {
     body: events.length === 1
       ? `${when(first.start)} – antworten bis ${when(answerBy(first))}`
       : events.map((e) => `${e.title} (${day(e.start)})`).join(", "),
-    url: inTeam("/admin/events", team),
+    url: inTeam("/events", team),
     tag: "vote",
   };
 }
@@ -137,7 +137,7 @@ function penaltyPush({ penalty, openTotal, team }) {
   return {
     title: `Neue Strafe: ${penalty.title}`,
     body: (money ? euro(penalty.amount) : "Sachstrafe") + (openTotal > 0 ? ` · insgesamt offen ${euro(openTotal)}` : ""),
-    url: inTeam("/admin/kasse/meine", team),
+    url: inTeam("/fund", team),
     tag: "penalty",
   };
 }

@@ -20,11 +20,11 @@
 	);
 
 	const tabs = [
-		{ href: resolve('/admin/kasse/meine'), label: 'Meine Übersicht', short: 'Übersicht' },
-		{ href: resolve('/admin/kasse'), label: 'Buchungen' },
-		{ href: resolve('/admin/kasse/strafen'), label: 'Strafen' },
-		{ href: resolve('/admin/kasse/katalog'), label: 'Strafenkatalog', short: 'Katalog' },
-		{ href: resolve('/admin/kasse/beitraege'), label: 'Beiträge' }
+		{ href: resolve('/(app)/fund'), label: 'Meine Übersicht', short: 'Übersicht' },
+		{ href: resolve('/(app)/fund/transactions'), label: 'Buchungen' },
+		{ href: resolve('/(app)/fund/penalties'), label: 'Strafen' },
+		{ href: resolve('/(app)/fund/catalog'), label: 'Strafenkatalog', short: 'Katalog' },
+		{ href: resolve('/(app)/fund/contributions'), label: 'Beiträge' }
 	];
 </script>
 

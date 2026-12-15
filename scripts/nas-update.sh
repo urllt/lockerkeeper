@@ -51,10 +51,6 @@ else
 fi
 docker compose $PROFILE ps --format "table {{.Name}}\t{{.Status}}"
 
-# 5. Tidy up: previous versions (untagged after the download), the image the NAS built itself
-#    before the switch to GitHub (only if no container uses it) and the leftovers of those builds.
-docker image prune -f >/dev/null 2>&1
-docker image rm lockerkeeper:latest >/dev/null 2>&1 && log "Altes, auf der NAS gebautes Image entfernt."
-docker builder prune -af >/dev/null 2>&1
-log "Alte Images und Build-Reste aufgeräumt."
+# 5. Remove the previous versions (no longer tagged after the download).
+docker image prune -f >/dev/null 2>&1 && log "Alte Versionen aufgeräumt."
 log "Fertig."
