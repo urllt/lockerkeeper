@@ -93,11 +93,20 @@ PB_ADMIN_EMAIL=… PB_ADMIN_PASSWORD=… npm run test:e2e   # access rules again
    team automatically gets the Trainer tick; everybody else registers via the invite link.
 
 **Updates:** wait until the GitHub Actions run of the merge is green (*publish*, a few minutes),
-then `git pull` and `docker compose up -d` – the new image is downloaded, migrations run
-automatically. Building on the NAS instead (slow, needs 1–2 GB of memory):
-`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`. The
-second container `lockerkeeper-push` sends the push notifications (official Node image, no port to
-the outside); its key is created on first use and kept in the database.
+then run the DSM task (*Aufgabenplaner*, user root) – it only fetches the new version and calls
+[`scripts/nas-update.sh`](scripts/nas-update.sh), which downloads the image, restarts the
+containers, waits until the app is healthy and stops early (old version keeps running) if the NAS
+has hanging disk accesses or the download fails:
+```bash
+cd /volume1/docker/lockerkeeper || exit 1
+git -c safe.directory='*' fetch origin || exit 1
+git -c safe.directory='*' reset --hard origin/main || exit 1
+bash scripts/nas-update.sh
+```
+Migrations run automatically. The second container `lockerkeeper-push` sends the push
+notifications (official Node image, no port to the outside); its key is created on first use and
+kept in the database. Building on the NAS instead (slow, needs 1–2 GB of memory):
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 Commands inside the container always with `docker exec -u pocketbase …`.
 **Backups:** everything is in `pb_data/` – include it in Hyper Backup.
 
