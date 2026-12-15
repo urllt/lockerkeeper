@@ -146,6 +146,9 @@ export interface StaffUser extends BaseRecord {
 	/** Push notifications switched off (on by default, for the devices that allowed them). */
 	no_vote_push?: boolean;
 	no_penalty_push?: boolean;
+	/** Trainer: no mail / push about new login requests. */
+	no_request_mails?: boolean;
+	no_request_push?: boolean;
 	/** Chose an own password (until then: e-mail codes only, first password without the old one). */
 	has_password?: boolean;
 	expand?: { team?: Team };
@@ -163,6 +166,14 @@ export interface Membership extends BaseRecord {
 	status: 'pending' | 'approved';
 	name: string;
 	email: string;
+}
+
+/** Guest player at a training or game (added by the Trainer, not in the member list). */
+export interface EventGuest extends BaseRecord {
+	team: string;
+	event: string;
+	name: string;
+	note: string;
 }
 
 /** "Meine Teams" (GET /api/lockerkeeper/my-teams). */

@@ -142,6 +142,35 @@ function penaltyPush({ penalty, openTotal, team }) {
   };
 }
 
+/**
+ * A Trainer: somebody asks for a login in the team (new account or an account of another team).
+ * request: { name, email, memberName } – memberName: the name they picked in the list ('' if none)
+ */
+function requestMail({ coachName, request, teamName, appUrl, team }) {
+  const who = escapeHtml(request.name || request.email);
+  const picked = request.memberName ? ` als <b>${escapeHtml(request.memberName)}</b>` : " (Name fehlt noch in der Mitgliederliste)";
+  return {
+    subject: `Neue Kontoanfrage: ${request.name || request.email}`,
+    html: layout(
+      `Hallo ${coachName || ""},`.replace(" ,", ","),
+      `<p><b>${who}</b> (${escapeHtml(request.email)}) möchte <b>${escapeHtml(teamName)}</b> beitreten${picked}.</p>` +
+        `<p>Unter „Mitglieder → Anfragen“ kannst du das Konto freigeben oder ablehnen.</p>`,
+      appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/members", team)}` : "",
+      "Anfrage ansehen",
+    ),
+  };
+}
+
+/** Push message for a new login request (Trainer). */
+function requestPush({ request, team }) {
+  return {
+    title: `Neue Kontoanfrage: ${request.name || request.email}`,
+    body: request.memberName ? `möchte als ${request.memberName} beitreten – jetzt freigeben` : "möchte beitreten – jetzt freigeben",
+    url: inTeam("/members", team),
+    tag: "request",
+  };
+}
+
 /** Registration with an address that already has an account (e.g. in the other team). */
 function joinHintMail({ name, teamName, link }) {
   return {
@@ -156,4 +185,4 @@ function joinHintMail({ name, teamName, link }) {
   };
 }
 
-module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, joinHintMail, when, day, escapeHtml };
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush, joinHintMail, when, day, escapeHtml };

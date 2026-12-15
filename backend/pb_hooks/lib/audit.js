@@ -18,6 +18,7 @@ const NOUN = {
   contributions: "Beitrag",
   users: "Konto",
   event_tasks: "Aufgabe",
+  event_guests: "Gast",
 };
 
 const VERB = {
@@ -172,6 +173,9 @@ function describe(input) {
     else if (before.member !== after.member && !after.member) summary = `Aufgabe wieder offen: ${what} (war ${was})`;
     else if (before.member !== after.member) summary = `Aufgabe neu vergeben: ${what} – ${now} (war ${was})`;
     else summary = `Aufgabe geändert: ${what}`;
+  } else if (collection === "event_guests") {
+    const what = `${current.name} bei „${nameOf("events", current.event)}“`;
+    summary = { create: `Gast eingetragen: ${what}`, update: `Gast geändert: ${what}`, delete: `Gast entfernt: ${what}` }[action];
   } else if (collection === "transactions") {
     const parts = [euro(current.amount, true), current.description || CATEGORY[current.category] || ""];
     if (current.member) parts.push(`(${nameOf("members", current.member)})`);

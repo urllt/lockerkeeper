@@ -13,7 +13,7 @@
 	const areas: { id: string; label: string; collections: string[] }[] = [
 		{ id: '', label: 'Alles', collections: [] },
 		{ id: 'duties', label: 'Dienste', collections: ['duty_checks', 'duty_types'] },
-		{ id: 'events', label: 'Termine', collections: ['events', 'attendance', 'absences'] },
+		{ id: 'events', label: 'Termine', collections: ['events', 'attendance', 'absences', 'event_tasks', 'event_guests'] },
 		{ id: 'members', label: 'Mitglieder', collections: ['members', 'users', 'invite'] },
 		{ id: 'treasury', label: 'Kasse', collections: ['transactions', 'penalties', 'penalty_types', 'contributions'] },
 		{ id: 'settings', label: 'Einstellungen', collections: ['teams'] }

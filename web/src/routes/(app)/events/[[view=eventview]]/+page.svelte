@@ -13,7 +13,7 @@
 	import EventForm from '#lib/components/EventForm.svelte';
 	import MonthCalendar from '#lib/components/MonthCalendar.svelte';
 	import Absences from '#lib/components/Absences.svelte';
-	import type { Attendance, AttendanceReason, TeamEvent } from '#lib/types.ts';
+	import type { Attendance, AttendanceReason, EventGuest, TeamEvent } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 
@@ -32,12 +32,14 @@
 	// Answers and (where allowed) reasons.
 	let attendance = $state<Attendance[]>([]);
 	let reasons = $state<AttendanceReason[]>([]);
+	let guests = $state<EventGuest[]>([]);
 	async function loadAnswers() {
 		const filter = pb.filter('team = {:t}', { t: data.team.id });
 		try {
-			[attendance, reasons] = await Promise.all([
+			[attendance, reasons, guests] = await Promise.all([
 				pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000 }),
-				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 })
+				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 }),
+				pb.collection('event_guests').getFullList<EventGuest>({ filter, sort: 'created', batch: 1000 })
 			]);
 		} catch (e) {
 			showToast(errorMessage(e));
@@ -82,6 +84,7 @@
 		members: data.members,
 		attendance,
 		reasons,
+		guests,
 		tasks: data.tasks,
 		me: auth.user?.member ?? '',
 		isCoach: isCoach(),

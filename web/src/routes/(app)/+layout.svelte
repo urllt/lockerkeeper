@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CalendarDays, CircleAlert, History, Settings, Shirt, Users, Wallet } from '@lucide/svelte';
+	import { CalendarDays, ChartColumn, CircleAlert, History, Settings, Shirt, Users, Wallet } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -72,6 +72,7 @@
 		{ href: resolve('/(app)/events/[[view=eventview]]', {}), label: 'Termine', icon: CalendarDays },
 		{ href: resolve('/(app)/members'), label: 'Mitglieder', icon: Users },
 		{ href: resolve('/(app)/fund'), label: 'Kasse', icon: Wallet }, // opens "Übersicht"
+		{ href: resolve('/(app)/stats'), label: 'Statistik', icon: ChartColumn },
 		{ href: resolve('/(app)/log'), label: 'Protokoll', icon: History },
 		...(isCoach() ? [{ href: resolve('/(app)/settings'), label: 'Einstellungen', icon: Settings }] : [])
 	]);

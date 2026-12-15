@@ -265,7 +265,11 @@ try {
   check((await register({ email: newEmail, name: "Carl again" })).status === 200, "re-registering an existing e-mail looks the same (no account enumeration)");
   check((await register({ email: "not-an-email", name: "Bad Mail" })).status === 400, "registration needs a valid e-mail address");
   check((await api("POST", "/api/lockerkeeper/register", { body: { invite: "wrongwrongwrongwrong", email: `z-${rand()}@example.com`, name: "Z" }, headers: regIp })).status === 404, "a wrong invite link is rejected");
-  check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "registrations are rate limited");
+  // 15 registration requests per minute and connection (a whole team in one WLAN), then a pause.
+  const more = [];
+  for (let i = 0; i < 10; i++) more.push((await register({ email: "not-an-email", name: "Viele" })).status);
+  check(more.every((st) => st === 400), "15 registration requests a minute from one connection are fine (the team in one WLAN)");
+  check((await register({ email: `r-${rand()}@example.com`, name: "Spam" })).status === 429, "…more are rate limited");
 
   // Logins of a team are memberships (an account can be in several teams).
   const memberships = (token, filter) => api("GET", `/api/collections/memberships/records?perPage=200&filter=${encodeURIComponent(filter)}`, { token });
@@ -466,6 +470,22 @@ try {
   check((await mk(P, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Nope" })).status >= 400, "players can't add tasks");
   check((await mk(T, "event_tasks", { team: teamA.id, event: taskEv.id, name: "Nope" })).status >= 400, "the treasurer can't add tasks");
   check((await mk(B, "event_tasks", { team: teamB.id, event: taskEv.id, name: "Fremd" })).status >= 400, "coach B can't add tasks to team A's events");
+
+  // Guest players: only the Trainer adds and removes them, the team sees them.
+  const guest = await mk(A, "event_guests", { team: teamA.id, event: taskEv.id, name: "Jonas (A-Jugend)" });
+  check(guest.status === 200 && guest.json.name === "Jonas (A-Jugend)", "the coach adds a guest player to an event");
+  check((await mk(P, "event_guests", { team: teamA.id, event: taskEv.id, name: "Kumpel" })).status >= 400, "players can't add guests");
+  check((await mk(T, "event_guests", { team: teamA.id, event: taskEv.id, name: "Kumpel" })).status >= 400, "the treasurer can't add guests");
+  check((await mk(B, "event_guests", { team: teamB.id, event: taskEv.id, name: "Fremd" })).status >= 400, "coach B can't add guests to team A's events");
+  check((await mk(A, "event_guests", { team: teamA.id, event: taskEv.id, name: "" })).status === 400, "a guest needs a name");
+  const guestsAs = async (token) => (await api("GET", `/api/collections/event_guests/records?filter=${encodeURIComponent(`event="${taskEv.id}"`)}`, { token })).json?.totalItems ?? -1;
+  check((await guestsAs(P)) === 1 && (await guestsAs(T)) === 1, "the team sees the guests");
+  check((await guestsAs(B)) === 0 && (await guestsAs(null)) === 0, "other teams and visitors don't");
+  check((await api("GET", `/api/collections/event_guests/records`, { headers: { "X-Team-Key": teamA.public_key } })).json.totalItems === 0, "…not even with the team link");
+  check((await api("DELETE", `/api/collections/event_guests/records/${guest.json.id}`, { token: P })).status >= 400, "players can't remove guests");
+  const guestLog = await api("GET", `/api/collections/audit_log/records?filter=${encodeURIComponent(`collection="event_guests"`)}`, { token: A });
+  check(guestLog.json.items.some((x) => x.summary.startsWith("Gast eingetragen: Jonas (A-Jugend)")), "adding a guest is in the change log");
+  check((await api("DELETE", `/api/collections/event_guests/records/${guest.json.id}`, { token: A })).status === 204, "the coach removes the guest");
   const patchTask = (token, id, body) => api("PATCH", `/api/collections/event_tasks/records/${id}`, { token, body });
   check((await patchTask(P, task.id, { member: ms[0].id })).status === 404, "players can't put somebody else on a task");
   check((await patchTask(P, task.id, { member: ms[2].id, name: "Umbenannt" })).status === 404, "players can't rename a task while taking it");
@@ -690,6 +710,21 @@ try {
     check(mailsTo(newEmail, "Smoke-Ohne-Mail").length === 0, "…and none after switching reminders off");
     check((await mk(P, "sent_mails", { team: teamA.id, event: voteEv.id, member: ms[2].id, kind: "vote" })).status >= 400, "nobody can write the reminder list");
 
+    // New login request → mail to the team's Trainer (not to other teams' coaches).
+    const askIp = { "CF-Connecting-IP": `10.66.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+    const ask = (name) => api("POST", "/api/lockerkeeper/register", { body: { invite: renewed.json.key, email: `ask-${rand()}@example.com`, name }, headers: askIp });
+    check((await ask("Anfrage Eins")).status === 200, "somebody asks for a login");
+    await pause(1500);
+    check(mailsTo(coachA.record.email, "Anfrage Eins").length === 1 && mailsTo(coachA.record.email, "Neue Kontoanfrage").length >= 1,
+      "…and the Trainer gets an e-mail right away");
+    check(mailsTo(coachB.record.email, "Anfrage Eins").length === 0 && mailsTo(newEmail, "Anfrage Eins").length === 0, "…nobody else");
+    check((await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { no_request_mails: true } })).status === 200,
+      "a Trainer switches request e-mails off");
+    await ask("Anfrage Zwei");
+    await pause(1500);
+    check(mailsTo(coachA.record.email, "Anfrage Zwei").length === 0, "…and gets none for the next request");
+    await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { no_request_mails: false } });
+
     // Push notifications through the push service (runs separately: node push/server.mjs).
     const pushUp = await fetch("http://127.0.0.1:8095/health").then((r) => r.ok).catch(() => false);
     if (!pushUp) console.log("(push service not running – push checks skipped)");
@@ -719,6 +754,14 @@ try {
       await api("POST", "/api/lockerkeeper/reminders/run", { token: admin });
       await pause(1500);
       check(pushed().some((m) => (m.title + m.body).includes("Smoke-Push-Termin") && m.url === `/events?team=${teamA.id}`), "the vote reminder comes as push message");
+      // New login request → push to the Trainer's device.
+      check((await api("POST", "/api/lockerkeeper/push/subscribe", { token: A, body: { endpoint: "http://127.0.0.1:8096/push/trainer", keys, device: "Trainerhandy" } })).status === 200,
+        "the Trainer switches push on");
+      await api("POST", "/api/lockerkeeper/register", { body: { invite: renewed.json.key, email: `ask-${rand()}@example.com`, name: "Anfrage Push" }, headers: { "CF-Connecting-IP": "10.66.1.1" } });
+      await pause(1500);
+      check(pushed().some((m) => m.title === "Neue Kontoanfrage: Anfrage Push" && m.url === `/members?team=${teamA.id}`), "a new login request comes as push message to the Trainer");
+      await api("POST", "/api/lockerkeeper/push/unsubscribe", { token: A, body: { endpoint: "http://127.0.0.1:8096/push/trainer" } });
+
       await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_push: true } });
       const before = received.length;
       await fine("Smoke-Push-Aus");

@@ -1,18 +1,20 @@
 <script lang="ts">
-	// One event: times, tasks (Thekendienst …), deadline countdown, answers (yes / maybe / no) and who is coming.
+	// One event: times, tasks (Thekendienst …), deadline countdown, answers (yes / maybe / no), who is
+	// coming – and guest players the Trainer adds (e.g. from the youth team).
 	import { MapPin, Timer, Users } from '@lucide/svelte';
 	import { pb, errorMessage } from '../pb';
 	import { formatDayMonth, kindLabel, toDate } from '../format';
 	import { showToast } from '../toast.svelte';
 	import { answerLimit, countdown, localTime, mapsUrl, summarize } from '../events';
 	import EventTasks from './EventTasks.svelte';
-	import type { Attendance, AttendanceReason, AttendanceStatus, EventTask, Member, TeamEvent } from '../types';
+	import type { Attendance, AttendanceReason, AttendanceStatus, EventGuest, EventTask, Member, TeamEvent } from '../types';
 
 	let {
 		event,
 		members,
 		attendance,
 		reasons,
+		guests = [],
 		tasks = [],
 		me,
 		isCoach,
@@ -27,6 +29,8 @@
 		members: Member[];
 		attendance: Attendance[];
 		reasons: AttendanceReason[];
+		/** All guest players of the team (the ones of this event are picked here). */
+		guests?: EventGuest[];
 		/** All tasks of the team (the ones of this event are picked here). */
 		tasks?: EventTask[];
 		me: string;
@@ -51,6 +55,8 @@
 	const past = $derived(toDate(event.start).getTime() < now);
 	const locked = $derived(!left && !isCoach);
 	const start = $derived(toDate(event.start));
+	const guestsHere = $derived(guests.filter((g) => g.event === event.id));
+	const guestCount = (n: number) => (n === 1 ? '1 Gast' : `${n} Gäste`);
 
 	let showList = $state(false);
 	let confirmDelete = $state(false);
@@ -87,6 +93,33 @@
 			showToast(errorMessage(err));
 		} finally {
 			busy = false;
+		}
+	}
+
+	// ---- Guest players (Trainer only) ----
+	let guestName = $state('');
+	async function addGuest(e: SubmitEvent) {
+		e.preventDefault();
+		const name = guestName.trim();
+		if (!name) return;
+		busy = true;
+		try {
+			await pb.collection('event_guests').create({ team: event.team, event: event.id, name });
+			guestName = '';
+			onChanged();
+		} catch (err) {
+			showToast(errorMessage(err));
+		} finally {
+			busy = false;
+		}
+	}
+	async function removeGuest(g: EventGuest) {
+		if (!confirm(`${g.name} als Gast entfernen?`)) return;
+		try {
+			await pb.collection('event_guests').delete(g.id);
+			onChanged();
+		} catch (err) {
+			showToast(errorMessage(err));
 		}
 	}
 
@@ -176,10 +209,10 @@
 				class:active={mine === s}
 				class:dim={locked}
 				onclick={() => open(s)}
-				title={mine === s ? `Deine Antwort: ${LABEL[s]}` : LABEL[s]}
+				title={(mine === s ? `Deine Antwort: ${LABEL[s]}` : LABEL[s]) + (s === 'yes' && guestsHere.length ? ` (dazu ${guestCount(guestsHere.length)})` : '')}
 				aria-pressed={mine === s}
 			>
-				{ICON[s]} <strong>{summary[s].length}</strong>
+				{ICON[s]} <strong>{summary[s].length}</strong>{#if s === 'yes' && guestsHere.length}<span class="plus">+{guestsHere.length}</span>{/if}
 			</button>
 		{/each}
 		<button class="vote" class:active-list={showList} onclick={() => (showList = !showList)} title="Wer kommt?" aria-expanded={showList}>
@@ -212,10 +245,11 @@
 		<table class="people">
 			{#each [['yes', 'Zugesagt', '👍'], ['maybe', 'Unsicher', '❓'], ['no', 'Abgesagt', '👎'], ['open', 'Noch keine Antwort', '…']] as const as [key, title, icon] (key)}
 				{@const list = summary[key]}
-				{#if list.length}
+				{@const extra = key === 'yes' ? guestsHere : []}
+				{#if list.length || extra.length}
 					<tbody class="group-{key}">
 						<tr class="group-head">
-							<th colspan="2">{icon} {title} <span class="count">({list.length})</span></th>
+							<th colspan="2">{icon} {title} <span class="count">({list.length}{extra.length ? ` + ${guestCount(extra.length)}` : ''})</span></th>
 						</tr>
 						{#each list as m (m.id)}
 							<tr class:me={m.id === me}>
@@ -233,14 +267,47 @@
 								</td>
 							</tr>
 						{/each}
+						{#each extra as g (g.id)}
+							<tr class="guest">
+								<td>
+									<span class="name">{g.name}</span> <span class="badge">Gast</span>
+									{#if g.note}<div class="reason muted small">{g.note}</div>{/if}
+								</td>
+								<td class="set">
+									{#if isCoach}<button class="mini" title={`${g.name} als Gast entfernen`} onclick={() => removeGuest(g)}>✕</button>{/if}
+								</td>
+							</tr>
+						{/each}
 					</tbody>
 				{/if}
 			{/each}
 		</table>
+		{#if isCoach}
+			<form class="add-guest" onsubmit={addGuest}>
+				<input bind:value={guestName} maxlength="60" placeholder="Gastspieler, z. B. Jonas (A-Jugend)" aria-label="Name des Gastspielers" />
+				<button class="small" type="submit" disabled={busy || !guestName.trim()}>+ Gast</button>
+			</form>
+		{/if}
 	{/if}
 </article>
 
 <style>
+	.plus {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--muted);
+		margin-left: 0.1rem;
+	}
+	.add-guest {
+		display: flex;
+		gap: 0.5rem;
+		padding: 0.6rem 1rem 0.8rem;
+		border-top: 1px solid var(--line);
+	}
+	.add-guest input {
+		flex: 1;
+		min-width: 0;
+	}
 	.event {
 		padding: 0;
 		overflow: hidden;
