@@ -157,7 +157,7 @@
 	{:else}
 		<p class="muted">
 			Der Strafenkatalog ist noch leer. Lege zuerst Strafen im Tab
-			<a href={resolve('/admin/kasse/katalog')}>Strafenkatalog</a> an.
+			<a href={resolve('/(app)/fund/catalog')}>Strafenkatalog</a> an.
 		</p>
 	{/if}
 </form>

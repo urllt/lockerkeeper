@@ -21,7 +21,7 @@
 	$effect(() => {
 		if (!auth.user) return;
 		const next = page.url.searchParams.get('next') ?? '';
-		const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : resolve('/admin/events');
+		const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : resolve('/(app)/events/[[view=eventview]]', {});
 		goto(target, { replaceState: true });
 	});
 

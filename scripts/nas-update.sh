@@ -51,6 +51,6 @@ else
 fi
 docker compose $PROFILE ps --format "table {{.Name}}\t{{.Status}}"
 
-# 5. Remove images that are no longer used (the previous versions).
-docker image prune -f >/dev/null 2>&1 && log "Alte Images aufgeräumt."
+# 5. Remove the previous versions (no longer tagged after the download).
+docker image prune -f >/dev/null 2>&1 && log "Alte Versionen aufgeräumt."
 log "Fertig."

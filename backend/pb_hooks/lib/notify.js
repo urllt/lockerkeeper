@@ -97,7 +97,7 @@ function voteMail({ name, events, appUrl, team }) {
   const html = layout(
     `Hallo ${name}, bist du dabei?`,
     `<p>Du hast für ${events.length === 1 ? "diesen Termin" : "diese Termine"} noch nicht zu- oder abgesagt:</p><ul style="padding-left:18px">${rows}</ul>`,
-    appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/events", team)}` : "",
+    appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/events", team)}` : "",
     "Jetzt antworten",
   );
   return { subject, html };
@@ -114,7 +114,7 @@ function penaltyMail({ name, penalty, description, openTotal, appUrl, team }) {
     penalty.note ? `<p>Notiz: ${escapeHtml(penalty.note)}</p>` : "",
     openTotal > 0 ? `<p>Insgesamt noch offen: <b>${euro(openTotal)}</b></p>` : "",
   ];
-  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/admin/kasse/meine", team)}` : "", "Meine Übersicht");
+  const html = layout(`Hallo ${name},`, lines.join(""), appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/fund", team)}` : "", "Meine Übersicht");
   return { subject, html };
 }
 
@@ -126,7 +126,7 @@ function votePush(events, team) {
     body: events.length === 1
       ? `${when(first.start)} – antworten bis ${when(answerBy(first))}`
       : events.map((e) => `${e.title} (${day(e.start)})`).join(", "),
-    url: inTeam("/admin/events", team),
+    url: inTeam("/events", team),
     tag: "vote",
   };
 }
@@ -137,8 +137,37 @@ function penaltyPush({ penalty, openTotal, team }) {
   return {
     title: `Neue Strafe: ${penalty.title}`,
     body: (money ? euro(penalty.amount) : "Sachstrafe") + (openTotal > 0 ? ` · insgesamt offen ${euro(openTotal)}` : ""),
-    url: inTeam("/admin/kasse/meine", team),
+    url: inTeam("/fund", team),
     tag: "penalty",
+  };
+}
+
+/**
+ * A Trainer: somebody asks for a login in the team (new account or an account of another team).
+ * request: { name, email, memberName } – memberName: the name they picked in the list ('' if none)
+ */
+function requestMail({ coachName, request, teamName, appUrl, team }) {
+  const who = escapeHtml(request.name || request.email);
+  const picked = request.memberName ? ` als <b>${escapeHtml(request.memberName)}</b>` : " (Name fehlt noch in der Mitgliederliste)";
+  return {
+    subject: `Neue Kontoanfrage: ${request.name || request.email}`,
+    html: layout(
+      `Hallo ${coachName || ""},`.replace(" ,", ","),
+      `<p><b>${who}</b> (${escapeHtml(request.email)}) möchte <b>${escapeHtml(teamName)}</b> beitreten${picked}.</p>` +
+        `<p>Unter „Mitglieder → Anfragen“ kannst du das Konto freigeben oder ablehnen.</p>`,
+      appUrl ? `${appUrl.replace(/\/$/, "")}${inTeam("/members", team)}` : "",
+      "Anfrage ansehen",
+    ),
+  };
+}
+
+/** Push message for a new login request (Trainer). */
+function requestPush({ request, team }) {
+  return {
+    title: `Neue Kontoanfrage: ${request.name || request.email}`,
+    body: request.memberName ? `möchte als ${request.memberName} beitreten – jetzt freigeben` : "möchte beitreten – jetzt freigeben",
+    url: inTeam("/members", team),
+    tag: "request",
   };
 }
 
@@ -156,4 +185,4 @@ function joinHintMail({ name, teamName, link }) {
   };
 }
 
-module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, joinHintMail, when, day, escapeHtml };
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush, joinHintMail, when, day, escapeHtml };

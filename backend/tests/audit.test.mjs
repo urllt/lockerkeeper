@@ -93,3 +93,11 @@ test("event tasks: added, taken, given back, reassigned, removed", () => {
   assert.equal(d("update", open, { ...open, name: "Kasse" }), "Aufgabe geändert: Kasse bei „Heimspiel“");
   assert.equal(d("delete", { ...open, member: "m2" }, null), "Aufgabe entfernt: Thekendienst bei „Heimspiel“ – Bo");
 });
+
+test("guest players: added and removed with the event", () => {
+  const nameOf2 = (col, id) => ({ "events/e1": "Training" })[`${col}/${id}`] ?? "(gelöscht)";
+  const g = { team: "x", event: "e1", name: "Jonas (A-Jugend)", note: "" };
+  const d = (action, before, after) => describe({ collection: "event_guests", action, before, after, nameOf: nameOf2 }).summary;
+  assert.equal(d("create", null, g), "Gast eingetragen: Jonas (A-Jugend) bei „Training“");
+  assert.equal(d("delete", g, null), "Gast entfernt: Jonas (A-Jugend) bei „Training“");
+});

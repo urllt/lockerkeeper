@@ -26,27 +26,31 @@
 		fund,
 		me,
 		sub,
+		view,
 		onMe,
 		memberName
 	}: {
 		data: TeamData;
 		fund: PublicFund;
 		me: string;
+		/** "" (overview), "transactions", "penalties", "catalog" or "contributions" */
 		sub: string;
+		/** Address of a view of the team link, e.g. view('fund/penalties') */
+		view: (v: string) => string;
 		onMe: (id: string) => void;
 		memberName: (id: string) => string;
 	} = $props();
 
 	const tabs = $derived(
 		[
-			{ id: 'meine', label: 'Meine Übersicht', short: 'Übersicht' },
-			fund.ledger ? { id: 'buchungen', label: 'Buchungen', short: '' } : null,
-			{ id: 'strafen', label: 'Strafen', short: '' },
-			{ id: 'katalog', label: 'Strafenkatalog', short: 'Katalog' },
-			{ id: 'beitraege', label: 'Beiträge', short: '' }
+			{ id: '', label: 'Meine Übersicht', short: 'Übersicht' },
+			fund.ledger ? { id: 'transactions', label: 'Buchungen', short: '' } : null,
+			{ id: 'penalties', label: 'Strafen', short: '' },
+			{ id: 'catalog', label: 'Strafenkatalog', short: 'Katalog' },
+			{ id: 'contributions', label: 'Beiträge', short: '' }
 		].filter((t) => t !== null)
 	);
-	const current = $derived(tabs.some((t) => t.id === sub) ? sub : 'meine');
+	const current = $derived(tabs.some((t) => t.id === sub) ? sub : '');
 
 	const rows = $derived(rowsOf(data.members));
 	const payments = $derived(contributionPayments(fund.transactions));
@@ -105,13 +109,13 @@
 
 <div class="segmented" role="tablist">
 	{#each tabs as t (t.id)}
-		<a role="tab" href={`#kasse/${t.id}`} aria-selected={current === t.id} class:active={current === t.id}>
+		<a role="tab" href={view(t.id ? `fund/${t.id}` : 'fund')} data-sveltekit-noscroll aria-selected={current === t.id} class:active={current === t.id}>
 			{#if t.short}<span class="label-long">{t.label}</span><span class="label-short">{t.short}</span>{:else}{t.label}{/if}
 		</a>
 	{/each}
 </div>
 
-{#if current === 'meine'}
+{#if current === ''}
 	<label class="field pick">
 		Name
 		<select value={me} onchange={(ev) => onMe(ev.currentTarget.value)}>
@@ -179,7 +183,7 @@
 			{/if}
 		</div>
 	{/if}
-{:else if current === 'buchungen' && fund.ledger}
+{:else if current === 'transactions' && fund.ledger}
 	<div class="card" style="overflow-x: auto">
 		<table class="list cards">
 			<thead><tr><th>Datum</th><th>Beschreibung</th><th>Name</th><th>Art</th><th class="amount">Betrag</th></tr></thead>
@@ -201,7 +205,7 @@
 	{#if fund.ledger.length > ledgerLimit}
 		<button onclick={() => (ledgerLimit += 50)}>Ältere Buchungen anzeigen ({fund.ledger.length - ledgerLimit})</button>
 	{/if}
-{:else if current === 'strafen'}
+{:else if current === 'penalties'}
 	{#if openByMember.length}
 		<h2>Offen pro Person</h2>
 		<div class="card">
@@ -247,7 +251,7 @@
 			</tbody>
 		</table>
 	</div>
-{:else if current === 'katalog'}
+{:else if current === 'catalog'}
 	{#each catalogue as g (g.kind)}
 		<h2>{g.kind === 'money' ? 'Geldstrafen' : 'Sachstrafen'}</h2>
 		<div class="card">
@@ -264,7 +268,7 @@
 	{:else}
 		<p class="muted">Der Strafenkatalog ist leer.</p>
 	{/each}
-{:else if current === 'beitraege'}
+{:else if current === 'contributions'}
 	{#if contributionsOpen.length}
 		<div class="fund-open">
 			{#each contributionsOpen as x (x.c.id)}

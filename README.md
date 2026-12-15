@@ -9,8 +9,8 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 - **Dienste** – duty checklist (members × duty rounds); *Merkliste* duties only show who is on
   the list (e.g. *Bier offen*).
 - **Termine** – events with meeting time, deadline, series, default answer, 👍/❓/👎 with reasons,
-  tasks (*Thekendienst*), absences/injuries, list or calendar, iCal subscription, game import
-  from handball.net.
+  tasks (*Thekendienst*), guest players (added by the Trainer, e.g. from the youth team),
+  absences/injuries, list or calendar, iCal subscription, game import from handball.net.
 - **Kasse** – bookings, fines (catalogue, also per minutes late or non-monetary), contributions,
   *Meine Übersicht*.
 - **Mitglieder & Konten** – roles per member (player, inactive, Trainer, Betreuer, Kassenwart),
@@ -22,9 +22,13 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
   their team; rights come from the name the account has in each team (`memberships`).
 - **Team link** (no login) – duties, events and, if switched on, the team fund, with short
   names ("Max M.").
+- **Statistik** – participation per player (trainings / games, period, automatic answers
+  included; events nobody answered are left out) and the fines overview (per person, most
+  frequent fines, open amounts).
 - **Protokoll** – every change with who and when, written by the server.
 - **Notifications** by e-mail and push – reminder ~24 h before the answer deadline of a training
-  or game somebody hasn't answered yet (once per event), and a message for every new fine. Each
+  or game somebody hasn't answered yet (once per event), a message for every new fine, and for
+  Trainer one for every new login request (so nobody waits for the approval). Each
   account chooses e-mail / push under *Profil bearbeiten*. Push works on Android and desktop
   browsers and on iPhone/iPad only in the app added to the home screen (iOS 16.4+).
 
@@ -32,10 +36,17 @@ and change log. Self-hosted with PocketBase + SvelteKit, runs on a Synology NAS.
 
 | Who | Can do |
 |-----|--------|
-| Team link `/t/<team-code>` | Read duties and events (+ team fund if switched on in *Einstellungen*) |
+| Team link `/team/<team-code>` | Read duties and events (+ team fund if switched on in *Einstellungen*) |
 | Player login | Read everything of the own team (change log without accounts and absences), answer events, take tasks, own absences |
 | *Kassenwart* tick | + duties and team fund |
 | *Trainer* tick | Everything of the own team (members, events, settings) |
+
+**Addresses** – one per view, in English: `/events` (`/calendar`, `/absences`), `/duties`,
+`/members`, `/fund` (`/transactions`, `/penalties`, `/catalog`, `/contributions`),
+`/stats` (`/penalties`), `/log`,
+`/settings`, `/profile`, `/login`, `/join/<invite>`; team link `/team/<code>/events`,
+`…/events/calendar`, `…/duties`, `…/fund/…` (`?preview` for staff). Old addresses (`/admin/…`,
+`/t/<code>#…`) redirect.
 
 Rights come only from the role ticks of the member a login is linked to – in the team the account
 is working in right now (`users.team`, only changed by the server when switching). The rules are enforced
@@ -116,7 +127,7 @@ Commands inside the container always with `docker exec -u pocketbase …`.
    public hostname → `http://lockerkeeper:8090`.
 2. `cp .env.example .env`, paste the token, start with `docker compose --profile tunnel up -d --build`.
 3. *Zero Trust → Access*: protect the path `_/*` (database dashboard) with an e-mail PIN for
-   yourself only. Don't protect `/admin` – players log in there.
+   yourself only. Don't protect anything else – players log in on the normal pages.
 
 Port 8090 is bound to the NAS itself on purpose: the app trusts the `CF-Connecting-IP` header for
 its login limits, which anybody on the network could fake. For the first setup in the home network

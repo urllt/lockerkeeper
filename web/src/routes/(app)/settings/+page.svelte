@@ -8,7 +8,7 @@
 	import { lastTeam, setLastTeam } from '#lib/storage.ts';
 
 	const data = $derived(admin.data!);
-	const shareUrl = $derived(`${location.origin}/t/${data.team.public_key}`);
+	const shareUrl = $derived(`${location.origin}/team/${data.team.public_key}`);
 
 	let teamName = $state('');
 	$effect(() => {
@@ -129,7 +129,7 @@
 				aria-invalid={!!(codeProblem || codeError)}
 			/>
 		</label>
-		{#if codeChanged}<p class="muted small" style="margin: 0">Neuer Link: {location.origin}/t/{teamCode || '…'}</p>{/if}
+		{#if codeChanged}<p class="muted small" style="margin: 0">Neuer Link: {location.origin}/team/{teamCode || '…'}</p>{/if}
 		<FormError problem={codeProblem ? { message: codeProblem } : codeError ? { message: codeError } : null} />
 		<p class="muted small" style="margin: 0">
 			Kleinbuchstaben, Ziffern und Bindestriche, 8–40 Zeichen. Wer den Code kennt oder errät, sieht alles auf dem Team-Link –

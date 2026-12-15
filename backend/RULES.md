@@ -61,6 +61,14 @@ CI fails if this file doesn't match the migrations.
 - **update**: `(ME && @request.auth.team = team && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"')) && (@request.body.team:isset = false || @request.body.team = @request.auth.team)`
 - **delete**: `(ME && @request.auth.team = team && (@request.auth.member.roles ~ '"coach"' || @request.auth.member.roles ~ '"treasurer"'))`
 
+## event_guests
+
+- **list**: `(ME && @request.auth.team = team)`
+- **view**: `(ME && @request.auth.team = team)`
+- **create**: `ME && @request.auth.member.roles ~ '"coach"' && @request.body.team = @request.auth.team && @request.body.event.team = @request.auth.team`
+- **update**: `(ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"' && @request.body.team:isset = false && @request.body.event:isset = false`
+- **delete**: `(ME && @request.auth.team = team) && @request.auth.member.roles ~ '"coach"'`
+
 ## event_tasks
 
 - **list**: `(ME && @request.auth.team = team) || (@request.headers.x_team_key != "" && team.public_key = @request.headers.x_team_key)`

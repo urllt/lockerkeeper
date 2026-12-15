@@ -79,16 +79,16 @@
 	<div class="card stack">
 		<p>Deine Anfrage für <strong>{team}</strong> ist beim Trainer angekommen.</p>
 		<p>
-			Sobald er dich freigibt, erscheint <strong>{team}</strong> bei dir unter „Meine Teams“ – dann kannst du mit einem
+			Sobald du freigegeben bist, erscheint <strong>{team}</strong> bei dir unter „Meine Teams“ – dann kannst du mit einem
 			Klick zwischen deinen Teams wechseln. Ein zweites Konto brauchst du nicht.
 		</p>
-		<div><a class="button primary" href={resolve('/admin/profile')}>Zu meinen Teams</a></div>
+		<div><a class="button primary" href={resolve('/(app)/profile')}>Zu meinen Teams</a></div>
 	</div>
 {:else if done}
 	<h1>Fast fertig</h1>
 	<div class="card stack">
 		<p>Deine Anfrage für <strong>{team}</strong> ist beim Trainer angekommen.</p>
-		<p>Sobald er dich freigeschaltet hat, meldest du dich mit deiner E-Mail-Adresse an.</p>
+		<p>Sobald du freigeschaltet bist, meldest du dich mit deiner E-Mail-Adresse an.</p>
 		<p class="muted small">
 			Anmelden kannst du dich immer mit einem Einmalcode per E-Mail. Wenn du lieber ein Passwort nutzt, legst du es nach
 			der ersten Anmeldung in deinem Profil fest.
@@ -99,7 +99,7 @@
 	<h1>{team}</h1>
 	<div class="card stack">
 		<p>Du bist schon in <strong>{team}</strong>.</p>
-		<div><a class="button primary" href={resolve('/admin/profile')}>Zu meinen Teams</a></div>
+		<div><a class="button primary" href={resolve('/(app)/profile')}>Zu meinen Teams</a></div>
 	</div>
 {:else if auth.user}
 	<h1>Team beitreten</h1>

@@ -99,7 +99,7 @@ routerAdd(
     const reached = require(`${__hooks}/lib/notify-run.js`).pushTo(e.app, e.auth.id, {
       title: "Kabinenwart",
       body: "Push-Benachrichtigungen funktionieren ✓",
-      url: "/admin/profile",
+      url: "/profile",
       tag: "test",
     });
     return e.json(200, { reached });

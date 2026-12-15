@@ -292,7 +292,7 @@ footer { margin-top: 3rem; text-align: center; }
 	background: var(--text);
 	color: var(--card);
 }
-/* Sub-tabs as links (#kasse/strafen …) */
+/* Sub-tabs as links (/fund/penalties, /events/calendar …) */
 .segmented a {
 	text-align: center;
 	white-space: nowrap;

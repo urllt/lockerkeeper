@@ -1,5 +1,8 @@
 <script lang="ts">
-	// Events: list or month calendar, answers (yes / maybe / no), series, calendar subscription.
+	// Events: list (/events), month calendar (/events/calendar) and absences (/events/absences);
+	// answers (yes / maybe / no), series, calendar subscription.
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import { pb, errorMessage } from '#lib/pb.ts';
 	import { admin, reload } from '#lib/admin-store.svelte.ts';
 	import { auth, isCoach } from '#lib/auth.svelte.ts';
@@ -10,11 +13,16 @@
 	import EventForm from '#lib/components/EventForm.svelte';
 	import MonthCalendar from '#lib/components/MonthCalendar.svelte';
 	import Absences from '#lib/components/Absences.svelte';
-	import type { Attendance, AttendanceReason, TeamEvent } from '#lib/types.ts';
+	import type { Attendance, AttendanceReason, EventGuest, TeamEvent } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
 
-	let view = $state<'list' | 'calendar' | 'absences'>('list');
+	const view = $derived(page.params.view ?? 'list');
+	const views = [
+		{ id: 'list', label: 'Liste', href: resolve('/(app)/events/[[view=eventview]]', {}) },
+		{ id: 'calendar', label: 'Kalender', href: resolve('/(app)/events/[[view=eventview]]', { view: 'calendar' }) },
+		{ id: 'absences', label: 'Abwesenheiten', href: resolve('/(app)/events/[[view=eventview]]', { view: 'absences' }) }
+	];
 	let showPast = $state(false);
 	let limit = $state(10);
 	let editing = $state<TeamEvent | null>(null);
@@ -24,12 +32,14 @@
 	// Answers and (where allowed) reasons.
 	let attendance = $state<Attendance[]>([]);
 	let reasons = $state<AttendanceReason[]>([]);
+	let guests = $state<EventGuest[]>([]);
 	async function loadAnswers() {
 		const filter = pb.filter('team = {:t}', { t: data.team.id });
 		try {
-			[attendance, reasons] = await Promise.all([
+			[attendance, reasons, guests] = await Promise.all([
 				pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000 }),
-				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 })
+				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 }),
+				pb.collection('event_guests').getFullList<EventGuest>({ filter, sort: 'created', batch: 1000 })
 			]);
 		} catch (e) {
 			showToast(errorMessage(e));
@@ -74,6 +84,7 @@
 		members: data.members,
 		attendance,
 		reasons,
+		guests,
 		tasks: data.tasks,
 		me: auth.user?.member ?? '',
 		isCoach: isCoach(),
@@ -88,9 +99,9 @@
 
 <div class="row between" style="margin-bottom: .75rem">
 	<div class="segmented" role="tablist" style="margin: 0">
-		<button role="tab" aria-selected={view === 'list'} class:active={view === 'list'} onclick={() => (view = 'list')}>Liste</button>
-		<button role="tab" aria-selected={view === 'calendar'} class:active={view === 'calendar'} onclick={() => (view = 'calendar')}>Kalender</button>
-		<button role="tab" aria-selected={view === 'absences'} class:active={view === 'absences'} onclick={() => (view = 'absences')}>Abwesenheiten</button>
+		{#each views as v (v.id)}
+			<a role="tab" href={v.href} aria-selected={view === v.id} class:active={view === v.id} data-sveltekit-noscroll>{v.label}</a>
+		{/each}
 	</div>
 	{#if isCoach() && !creating && !editing && view !== 'absences'}
 		<button class="primary" onclick={() => (creating = true)}>+ Termin</button>

@@ -143,6 +143,7 @@ routerAdd(
         team: team.id, actor: e.auth.id, actor_name: acc.accountName(e.auth), action: "create", collection: "users", record_id: e.auth.id,
         summary: `Kontoanfrage: ${acc.accountName(e.auth)} (${e.auth.getString("email")}) – schon in einem anderen Team`,
       });
+      require(`${__hooks}/lib/notify-run.js`).requestNoticeSafe(e.app, team, { name: user.getString("name"), email: user.getString("email"), member: memberId });
     }
     return e.json(200, { ok: true, team: team.getString("name") });
   },

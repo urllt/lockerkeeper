@@ -207,6 +207,7 @@ routerAdd("POST", "/api/lockerkeeper/register", (e) => {
       record_id: user.id,
       summary: `Kontoanfrage: ${name} (${email})`,
     });
+    require(`${__hooks}/lib/notify-run.js`).requestNoticeSafe(e.app, team, { name, email, member: memberId });
   }
   return e.json(200, { ok: true });
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush } = require("../pb_hooks/lib/notify.js");
+const { remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush } = require("../pb_hooks/lib/notify.js");
 
 const now = Date.parse("2026-12-14T12:00:00Z");
 const at = (h) => new Date(now + h * 3600e3).toISOString().replace("T", " ");
@@ -45,7 +45,7 @@ test("reminders: only open answers, once, not for inactive members or switched o
 test("mails: German text, links into the app, names escaped", () => {
   const m = voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://kabinenwart.de/" });
   assert.match(m.subject, /^Noch nicht abgestimmt: Training /);
-  assert.match(m.html, /https:\/\/kabinenwart\.de\/admin\/events/);
+  assert.match(m.html, /https:\/\/kabinenwart\.de\/events/);
   const p = penaltyMail({ name: "<b>Max</b>", penalty: { title: "Zu spät", amount: 5, date: at(0), note: "" }, description: "", openTotal: 12, appUrl: "https://kabinenwart.de" });
   assert.equal(p.subject, "Neue Strafe: Zu spät (5,00 €)");
   assert.match(p.html, /Insgesamt noch offen: <b>12,00 €<\/b>/);
@@ -57,14 +57,28 @@ test("push texts: short title and one line, link into the app", () => {
   const v = votePush([ev("a", "training", 20)]);
   assert.equal(v.title, "Noch nicht abgestimmt: training a");
   assert.match(v.body, /antworten bis/);
-  assert.equal(v.url, "/admin/events");
+  assert.equal(v.url, "/events");
   assert.equal(votePush([ev("a", "training", 20), ev("b", "game", 10)]).title, "Noch nicht abgestimmt: 2 Termine");
   const p = penaltyPush({ penalty: { title: "Zu spät", amount: 5 }, openTotal: 12 });
-  assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/admin/kasse/meine"]);
+  assert.deepEqual([p.title, p.body, p.url], ["Neue Strafe: Zu spät", "5,00 € · insgesamt offen 12,00 €", "/fund"]);
 });
 
 test("links open the right team (the app switches to it)", () => {
-  assert.equal(votePush([ev("a", "training", 20)], "t2").url, "/admin/events?team=t2");
-  assert.equal(penaltyPush({ penalty: { title: "X", amount: 1 }, openTotal: 0, team: "t2" }).url, "/admin/kasse/meine?team=t2");
-  assert.match(voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://k.de", team: "t2" }).html, /https:\/\/k\.de\/admin\/events\?team=t2/);
+  assert.equal(votePush([ev("a", "training", 20)], "t2").url, "/events?team=t2");
+  assert.equal(penaltyPush({ penalty: { title: "X", amount: 1 }, openTotal: 0, team: "t2" }).url, "/fund?team=t2");
+  assert.match(voteMail({ name: "Max", events: [ev("a", "training", 20)], appUrl: "https://k.de", team: "t2" }).html, /https:\/\/k\.de\/events\?team=t2/);
+});
+
+test("login request: mail and push to the Trainer, with the picked name and a link to the requests", () => {
+  const request = { name: "Henry", email: "henry@example.com", memberName: "Henry M." };
+  const m = requestMail({ coachName: "Tom", request, teamName: "Herren 1", appUrl: "https://k.de/", team: "t2" });
+  assert.equal(m.subject, "Neue Kontoanfrage: Henry");
+  assert.match(m.html, /Hallo Tom,/);
+  assert.match(m.html, /<b>Henry<\/b> \(henry@example\.com\) möchte <b>Herren 1<\/b> beitreten als <b>Henry M\.<\/b>/);
+  assert.match(m.html, /https:\/\/k\.de\/members\?team=t2/);
+  const noName = requestMail({ coachName: "Tom", request: { ...request, memberName: "" }, teamName: "H1", appUrl: "", team: "t2" });
+  assert.match(noName.html, /Name fehlt noch in der Mitgliederliste/);
+  assert.match(requestMail({ coachName: "", request: { name: "<b>x</b>", email: "x@y.de", memberName: "" }, teamName: "H1", appUrl: "", team: "t" }).html, /&lt;b&gt;x&lt;\/b&gt;/);
+  const p = requestPush({ request, team: "t2" });
+  assert.deepEqual([p.title, p.body, p.url, p.tag], ["Neue Kontoanfrage: Henry", "möchte als Henry M. beitreten – jetzt freigeben", "/members?team=t2", "request"]);
 });

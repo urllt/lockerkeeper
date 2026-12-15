@@ -23,7 +23,7 @@ sw.addEventListener('push', (event) => {
 			icon: '/icons/icon-192.png',
 			badge: '/icons/icon-192.png',
 			tag: msg.tag,
-			data: { url: msg.url || '/admin/events' }
+			data: { url: msg.url || '/events' }
 		})
 	);
 });

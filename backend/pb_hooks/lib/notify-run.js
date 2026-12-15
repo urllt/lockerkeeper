@@ -182,10 +182,53 @@ function sendPenaltyNotice(app, penalty) {
   return done;
 }
 
+/**
+ * Somebody asks for a login in a team: mail and push to the team's Trainer (each unless switched
+ * off in their profile). request: { name, email, memberName }. Returns the number of Trainer reached.
+ */
+function sendRequestNotice(app, team, request) {
+  const appUrl = app.settings().meta.appURL;
+  let reached = 0;
+  for (const ms of app.findRecordsByFilter("memberships", `team = {:t} && status = "approved" && member != ""`, "", 0, 0, { t: team.id })) {
+    let member, coach;
+    try {
+      member = app.findRecordById("members", ms.getString("member"));
+      if (member.getStringSlice("roles").indexOf("coach") < 0) continue;
+      coach = app.findRecordById("users", ms.getString("user"));
+    } catch (_) {
+      continue;
+    }
+    let done = false;
+    if (!coach.getBool("no_request_mails") && coach.getString("email")) {
+      const mail = notify.requestMail({ coachName: member.getString("name"), request, teamName: team.getString("name"), appUrl, team: team.id });
+      done = send(app, coach.getString("email"), mail) || done;
+    }
+    if (!coach.getBool("no_request_push")) done = pushTo(app, coach.id, notify.requestPush({ request, team: team.id })) > 0 || done;
+    if (done) reached++;
+  }
+  return reached;
+}
+
+/** For the request routes: never let a mail or push problem break the request itself. */
+function requestNoticeSafe(app, team, { name, email, member }) {
+  try {
+    let memberName = "";
+    if (member) {
+      try {
+        memberName = app.findRecordById("members", member).getString("name");
+      } catch (_) {}
+    }
+    return sendRequestNotice(app, team, { name, email, memberName });
+  } catch (err) {
+    console.error("request notice failed:", err);
+    return 0;
+  }
+}
+
 /** Somebody registers with an address that already has an account: how to join with it. */
 function sendJoinHint(app, user, team, invite) {
   const base = String(app.settings().meta.appURL || "").replace(/\/$/, "");
   return send(app, user.getString("email"), notify.joinHintMail({ name: user.getString("name"), teamName: team.getString("name"), link: base ? `${base}/login?next=${encodeURIComponent(`/join/${invite}`)}` : "" }));
 }
 
-module.exports = { sendVoteReminders, sendPenaltyNotice, sendJoinHint, pushTo, vapidKeys };
+module.exports = { sendVoteReminders, sendPenaltyNotice, sendRequestNotice, requestNoticeSafe, sendJoinHint, pushTo, vapidKeys };

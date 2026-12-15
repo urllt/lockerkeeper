@@ -2,7 +2,7 @@
 	// Profile: which notifications by e-mail and by push, and push on this device.
 	import { onMount } from 'svelte';
 	import { pb, errorMessage } from '../pb';
-	import { auth } from '../auth.svelte';
+	import { auth, isCoach } from '../auth.svelte';
 	import { showToast } from '../toast.svelte';
 	import { disablePush, enablePush, pushState, testPush, type PushState } from '../push';
 	import type { StaffUser } from '../types';
@@ -12,10 +12,19 @@
 	let busy = $state(false);
 	let devices = $state<string[]>([]);
 
-	const rows = [
+	type Pref = 'no_vote_mails' | 'no_vote_push' | 'no_penalty_mails' | 'no_penalty_push' | 'no_request_mails' | 'no_request_push';
+	type Row = { label: string; hint: string; mail: Pref; push: Pref };
+	const coachRow: Row = {
+		label: 'Wenn jemand ein Konto in meinem Team anfragt',
+		hint: 'nur für Trainer – damit niemand lange auf die Freigabe wartet',
+		mail: 'no_request_mails',
+		push: 'no_request_push'
+	};
+	const rows = $derived<Row[]>([
 		{ label: 'Erinnerung, wenn ich bei einem Training oder Spiel noch nicht abgestimmt habe', hint: 'etwa 24 Stunden vor der Antwortfrist', mail: 'no_vote_mails', push: 'no_vote_push' },
-		{ label: 'Wenn ich eine Strafe bekomme', hint: '', mail: 'no_penalty_mails', push: 'no_penalty_push' }
-	] as const;
+		{ label: 'Wenn ich eine Strafe bekomme', hint: '', mail: 'no_penalty_mails', push: 'no_penalty_push' },
+		...(isCoach() ? [coachRow] : [])
+	]);
 
 	async function loadDevices() {
 		const list = await pb.collection('push_subscriptions').getFullList<{ device: string }>({ filter: pb.filter('user = {:u}', { u: user.id }) }).catch(() => []);
