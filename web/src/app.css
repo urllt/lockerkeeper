@@ -75,6 +75,13 @@
 
 * { box-sizing: border-box; }
 
+/* Checkboxes and radio buttons in the app's gray (like the selected sub-tabs) instead of the
+   browser's blue – dark gray in light mode, light gray in dark mode. */
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--text);
+}
+
 body {
 	margin: 0;
 	background: var(--bg);
