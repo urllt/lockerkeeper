@@ -106,7 +106,7 @@
 
 <div class="card stack absences">
 	<div class="row between">
-		<strong>Abwesenheiten & Verletzungen</strong>
+		<h3 style="margin: 0">Abwesenheiten & Verletzungen</h3>
 		{#if !showForm}<button class="small primary" onclick={startNew}>+ Abwesenheit eintragen</button>{/if}
 	</div>
 

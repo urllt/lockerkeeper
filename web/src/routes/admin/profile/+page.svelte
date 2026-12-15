@@ -130,8 +130,8 @@
 	</div>
 </div>
 
-<h3>Meine Teams</h3>
 <div class="card stack">
+	<h3>Meine Teams</h3>
 	{#if myTeams.list.length}
 		<ul class="teams">
 			{#each myTeams.list as t (t.id)}
@@ -191,15 +191,15 @@
 		<label class="field">Neues Passwort <input type="password" autocomplete="new-password" minlength="8" bind:value={pw.next} required /></label>
 		<label class="field">Wiederholen <input type="password" autocomplete="new-password" minlength="8" bind:value={pw.confirm} required /></label>
 	</div>
-	<div><button type="submit">{firstPassword ? 'Passwort festlegen' : 'Passwort ändern'}</button></div>
+	<div><button class="primary" type="submit">{firstPassword ? 'Passwort festlegen' : 'Passwort ändern'}</button></div>
 	{#if !firstPassword}
 		<p class="muted small" style="margin: 0">Passwort vergessen? Melde dich einfach mit einem Einmalcode per E-Mail an.</p>
 	{/if}
 </form>
 
 
-<h3>Konto löschen</h3>
 <div class="card stack">
+	<h3>Konto löschen</h3>
 	<p class="small" style="margin: 0">
 		Löscht dein Konto mit E-Mail-Adresse – in allen deinen Teams. Dein Name in den Mitgliederlisten und die Einträge der
 		Dienst- und Kassenlisten bleiben für die Teams erhalten. Nur ein Team verlassen: oben bei „Meine Teams“.

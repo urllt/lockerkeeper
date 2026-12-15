@@ -136,8 +136,8 @@
 			also nichts zu Naheliegendes, z. B. <em>waldsee-h1-k7m2</em> statt <em>waldsee-h1</em>.
 		</p>
 		<div class="row">
-			<button class="primary small" type="submit" disabled={!codeChanged || !!codeProblem}>Code speichern</button>
-			<button class="small" type="button" onclick={randomCode}>Zufälligen Code vorschlagen</button>
+			<button class="primary" type="submit" disabled={!codeChanged || !!codeProblem}>Code speichern</button>
+			<button type="button" onclick={randomCode}>Zufälligen Code vorschlagen</button>
 			{#if codeChanged}<button class="small" type="button" onclick={() => ((teamCode = data.team.public_key), (codeError = ''))}>Zurücksetzen</button>{/if}
 		</div>
 		<p class="muted small" style="margin: 0">Nach dem Ändern funktionieren der alte Link und alle Kalender-Abos nicht mehr.</p>

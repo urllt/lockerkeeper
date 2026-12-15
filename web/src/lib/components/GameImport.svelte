@@ -121,7 +121,7 @@
 </script>
 
 <div class="card stack">
-	<strong>Spielplan-Import von handball.net</strong>
+	<h3>Spielplan-Import von handball.net</h3>
 	<p class="muted small" style="margin: 0">Link eurer Mannschaft auf handball.net einfügen. Die Spiele werden alle 6 Stunden aktualisiert.</p>
 
 	{#if loaded}
@@ -187,12 +187,12 @@
 			<FormError problem={problem ?? (serverError ? { message: serverError } : null)} />
 
 			<div class="row">
-				<button class="primary small" type="submit" disabled={busy || !!problem}>
+				<button class="primary" type="submit" disabled={busy || !!problem}>
 					{busy ? 'Wird importiert …' : saved ? 'Speichern & aktualisieren' : 'Speichern & importieren'}
 				</button>
 				{#if saved}
-					<button class="small" type="button" onclick={run} disabled={busy}>Jetzt aktualisieren</button>
-					<button class="small danger" type="button" onclick={remove} disabled={busy}>Import beenden</button>
+					<button type="button" onclick={run} disabled={busy}>Jetzt aktualisieren</button>
+					<button class="danger" type="button" onclick={remove} disabled={busy}>Import beenden</button>
 				{/if}
 			</div>
 		</form>
