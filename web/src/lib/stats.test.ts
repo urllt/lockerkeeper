@@ -79,3 +79,12 @@ test('fines: grouped by catalogue entry (late fines with different minutes count
 	const r = fines([p('1', 'Zu spät (3 Min.)', 3), p('2', 'Zu spät (7 Min.)', 7)], members, [], { from: 0, types });
 	assert.deepEqual(r.types.map((t) => [t.title, t.count, t.money]), [['Zu spät', 2, 10]]);
 });
+
+test('fines: a catalogue fine and a free fine with the same name are one group (no duplicate rows)', () => {
+	const members = [member('a', 'Alex')];
+	const p = (id: string, type: string, title: string): Penalty =>
+		({ ...base, id, team: 't', member: 'a', penalty_type: type, title, amount: 2, date: '2026-12-01 12:00:00.000Z', note: '', done_at: '' }) as Penalty;
+	const types = [{ ...base, id: 'late', team: 't', name: 'Zu spät' }] as unknown as Parameters<typeof fines>[3]['types'];
+	const r = fines([p('1', 'late', 'Zu spät (3 Min.)'), p('2', '', 'Zu spät')], members, [], { from: 0, types });
+	assert.deepEqual(r.types.map((t) => [t.title, t.count]), [['Zu spät', 2]]);
+});

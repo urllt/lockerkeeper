@@ -95,7 +95,7 @@
 <div class="card" style="overflow-x: auto">
 	<table class="cards">
 		<thead>
-			<tr><th>Datum</th><th>Beschreibung</th><th>Mitglied</th><th>Art</th><th>Betrag</th><th></th></tr>
+			<tr><th>Datum</th><th>Beschreibung</th><th>Mitglied</th><th>Art</th><th>Betrag</th><th><span class="sr-only">Aktionen</span></th></tr>
 		</thead>
 		<tbody>
 			{#each list as t (t.id)}

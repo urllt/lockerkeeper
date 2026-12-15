@@ -118,7 +118,7 @@
 		{#if g.items.length}
 			<table class="cards">
 				<thead>
-					<tr><th>Strafe</th><th>Art</th>{#if g.kind === 'money'}<th>Betrag</th>{/if}<th>vergeben</th><th></th></tr>
+					<tr><th>Strafe</th><th>Art</th>{#if g.kind === 'money'}<th>Betrag</th>{/if}<th>vergeben</th><th><span class="sr-only">Aktionen</span></th></tr>
 				</thead>
 				<tbody>
 					{#each g.items as t (t.id)}

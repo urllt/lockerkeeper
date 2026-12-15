@@ -130,7 +130,7 @@
 					<th>Name</th>
 					<!-- Phones: the role names stand upright, so all columns fit without scrolling. -->
 					{#each ROLES as r (r.id)}<th class="role-head"><span>{r.label}</span></th>{/each}
-					<th></th>
+					<th><span class="sr-only">Aktionen</span></th>
 				</tr>
 			</thead>
 			<tbody>

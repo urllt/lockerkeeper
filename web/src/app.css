@@ -8,7 +8,7 @@
 	--accent: #c8102e; /* text, links, borders */
 	--accent-fill: #c8102e; /* filled areas with white text */
 	--accent-soft: #fbeaec;
-	--ok: #1a7f37;
+	--ok: #187a34; /* ≥ 4.5:1 on --ok-soft (WCAG AA) */
 	--ok-soft: #e6f4ea;
 	--danger: #a4161a;
 	--me: #fff1c9;
@@ -78,6 +78,19 @@
 }
 
 * { box-sizing: border-box; }
+
+/* Only for screen readers (e.g. headings and column names that are clear visually). */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
 
 /* One look for every tick box: the native checkboxes / radio buttons (forms, filters, settings)
    look like the tick boxes of the checklists (.tick) – app gray instead of the browser's blue. */

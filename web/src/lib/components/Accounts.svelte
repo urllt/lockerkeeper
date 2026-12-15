@@ -35,7 +35,7 @@
 	<h2>Anfragen <span class="badge">{pending.length}</span></h2>
 	<div class="card" style="overflow-x: auto">
 		<table class="cards">
-			<thead><tr><th>Name</th><th>E-Mail</th><th>Mitglied</th><th>Angefragt</th><th></th></tr></thead>
+			<thead><tr><th>Name</th><th>E-Mail</th><th>Mitglied</th><th>Angefragt</th><th><span class="sr-only">Aktionen</span></th></tr></thead>
 			<tbody>
 				{#each pending as a (a.id)}
 					<tr>

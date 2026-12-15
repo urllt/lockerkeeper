@@ -80,6 +80,8 @@
 	// A tab is active on all its pages: /fund/penalties belongs to "Kasse", /events/calendar to "Termine".
 	const section = (path: string) => path.split('/')[1] ?? '';
 	const isActive = (href: string) => section(page.url.pathname) === section(href);
+	// Name of the open tab as (invisible) heading level 2 – screen readers get a clean outline.
+	const current = $derived(tabs.find((t) => isActive(t.href))?.label ?? '');
 	// ?preview: show the public view although logged in (otherwise it goes to the login area).
 	const publicLink = $derived(
 		admin.data ? `${resolve('/team/[key]/[...view]', { key: admin.data.team.public_key, view: 'events' })}?preview` : ''
@@ -120,6 +122,7 @@
 		{#if publicLink}<a href={publicLink} class="public-link">Öffentliche Ansicht ↗</a>{/if}
 	</nav>
 	<BottomNav {tabs} {isActive} {publicLink} />
+	{#if current}<h2 class="sr-only">{current}</h2>{/if}
 
 	{#if admin.error}<p class="error"><CircleAlert size={16} /> {admin.error}</p>{/if}
 

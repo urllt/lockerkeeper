@@ -248,8 +248,7 @@
 	}
 	/* Inactive: name in a lighter color, boxes dimmed (no opacity on the sticky name cell). */
 	tr.inactive td.name {
-		color: var(--muted);
-		opacity: 0.75;
+		color: var(--muted); /* lighter, but still readable (WCAG AA) */
 	}
 	tr.inactive .tick {
 		opacity: 0.4;

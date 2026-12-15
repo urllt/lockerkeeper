@@ -196,7 +196,7 @@
 {/if}
 <div class="card" style="overflow-x: auto">
 	<table class="cards">
-		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
+		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th><span class="sr-only">Aktionen</span></th></tr></thead>
 		<tbody>
 			{#each list as p (p.id)}
 				{@const t = paid.get(p.id)}
