@@ -101,12 +101,31 @@ const isOpenFine = (p: Penalty, paid: Map<string, Transaction>) => (isMonetary(p
  * Open fines per person: money (sum) and non-monetary fines (titles) – people with the most
  * money first, then by name.
  */
-export function openFinesByMember(members: Member[], penalties: Penalty[], transactions: Transaction[]) {
+/**
+ * Short name of a non-monetary fine for overviews: what has to be done (the catalogue description,
+ * e.g. "Kasten Bier") when that is short – a longer explanation doesn't fit, then the fine's title.
+ */
+export function fineWhat(title: string, description = '') {
+	const what = description.trim();
+	return what && what.length <= 40 && !what.includes('\n') ? what : title;
+}
+
+/**
+ * Open fines per person: the money sum and the non-monetary fines. `whatOf` names a non-monetary
+ * fine by what has to be done (the catalogue description, e.g. "Kasten Bier") – not by its reason
+ * ("Bier umgeworfen"); without a description the fine's title.
+ */
+export function openFinesByMember<P extends Penalty>(
+	members: Member[],
+	penalties: P[],
+	transactions: Transaction[],
+	whatOf: (p: P) => string = (p) => p.title
+) {
 	const money = openPerMember(members, penalties, [], transactions);
 	const paid = penaltyPayments(transactions);
 	const other = new Map<string, string[]>();
 	for (const p of penalties) {
-		if (!isMonetary(p) && isOpenFine(p, paid)) other.set(p.member, [...(other.get(p.member) ?? []), p.title]);
+		if (!isMonetary(p) && isOpenFine(p, paid)) other.set(p.member, [...(other.get(p.member) ?? []), whatOf(p).trim() || p.title]);
 	}
 	const name = new Map(members.map((m) => [m.id, m.name]));
 	const ids = new Set([...[...money].filter(([, v]) => v.penalties > 0).map(([id]) => id), ...other.keys()]);

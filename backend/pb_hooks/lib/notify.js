@@ -171,6 +171,37 @@ function requestPush({ request, team }) {
   };
 }
 
+/** Code for changing the own e-mail address – goes to the NEW address. */
+function emailCodeMail({ name, code, minutes }) {
+  return {
+    subject: `Dein Code: ${code} – neue E-Mail-Adresse bestätigen`,
+    html: layout(
+      `Hallo ${name || ""},`.replace(" ,", ","),
+      `<p>Du möchtest diese Adresse für dein Kabinenwart-Konto verwenden. Gib dazu im Profil diesen Code ein:</p>` +
+        `<p style="font-size:28px;font-weight:700;letter-spacing:6px">${escapeHtml(code)}</p>` +
+        `<p style="color:#777">Der Code gilt ${minutes} Minuten. Warst du das nicht, kannst du diese E-Mail einfach ignorieren.</p>`,
+      "",
+      "",
+      false,
+    ),
+  };
+}
+
+/** To the OLD address after the change – in case somebody else did it. */
+function emailChangedMail({ name, newEmail }) {
+  return {
+    subject: "Deine E-Mail-Adresse bei Kabinenwart wurde geändert",
+    html: layout(
+      `Hallo ${name || ""},`.replace(" ,", ","),
+      `<p>Dein Kabinenwart-Konto verwendet ab jetzt die Adresse <b>${escapeHtml(newEmail)}</b>. Anmelde-Codes und alle Benachrichtigungen gehen dorthin.</p>` +
+        `<p>Warst du das nicht? Dann sag bitte sofort deinem Trainer Bescheid.</p>`,
+      "",
+      "",
+      false,
+    ),
+  };
+}
+
 /** Registration with an address that already has an account (e.g. in the other team). */
 function joinHintMail({ name, teamName, link }) {
   return {
@@ -185,4 +216,4 @@ function joinHintMail({ name, teamName, link }) {
   };
 }
 
-module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush, joinHintMail, when, day, escapeHtml };
+module.exports = { REMIND_HOURS, remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush, emailCodeMail, emailChangedMail, joinHintMail, when, day, escapeHtml };

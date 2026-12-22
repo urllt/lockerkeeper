@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush } = require("../pb_hooks/lib/notify.js");
+const { remindNow, voteReminders, voteMail, penaltyMail, votePush, penaltyPush, requestMail, requestPush, emailCodeMail, emailChangedMail } = require("../pb_hooks/lib/notify.js");
 
 const now = Date.parse("2026-12-14T12:00:00Z");
 const at = (h) => new Date(now + h * 3600e3).toISOString().replace("T", " ");
@@ -81,4 +81,15 @@ test("login request: mail and push to the Trainer, with the picked name and a li
   assert.match(requestMail({ coachName: "", request: { name: "<b>x</b>", email: "x@y.de", memberName: "" }, teamName: "H1", appUrl: "", team: "t" }).html, /&lt;b&gt;x&lt;\/b&gt;/);
   const p = requestPush({ request, team: "t2" });
   assert.deepEqual([p.title, p.body, p.url, p.tag], ["Neue Kontoanfrage: Henry", "möchte als Henry M. beitreten – jetzt freigeben", "/members?team=t2", "request"]);
+});
+
+test("e-mail change: code to the new address, note to the old one", () => {
+  const c = emailCodeMail({ name: "Henry", code: "123456", minutes: 15 });
+  assert.equal(c.subject, "Dein Code: 123456 – neue E-Mail-Adresse bestätigen");
+  assert.match(c.html, /123456/);
+  assert.match(c.html, /15 Minuten/);
+  assert.doesNotMatch(c.html, /abschalten/); // not a notification you could switch off
+  const d = emailChangedMail({ name: "Henry", newEmail: "neu@<b>x</b>.de" });
+  assert.match(d.html, /neu@&lt;b&gt;x&lt;\/b&gt;\.de/);
+  assert.match(d.html, /Trainer Bescheid/);
 });

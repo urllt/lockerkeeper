@@ -225,10 +225,21 @@ function requestNoticeSafe(app, team, { name, email, member }) {
   }
 }
 
+/** E-mail change: the code to the new address (true if the mail server took it). */
+function sendEmailCode(app, to, name, code, minutes) {
+  return send(app, to, notify.emailCodeMail({ name, code, minutes }));
+}
+
+/** E-mail change done: a note to the old address. */
+function sendEmailChanged(app, oldEmail, name, newEmail) {
+  if (!oldEmail) return false;
+  return send(app, oldEmail, notify.emailChangedMail({ name, newEmail }));
+}
+
 /** Somebody registers with an address that already has an account: how to join with it. */
 function sendJoinHint(app, user, team, invite) {
   const base = String(app.settings().meta.appURL || "").replace(/\/$/, "");
   return send(app, user.getString("email"), notify.joinHintMail({ name: user.getString("name"), teamName: team.getString("name"), link: base ? `${base}/login?next=${encodeURIComponent(`/join/${invite}`)}` : "" }));
 }
 
-module.exports = { sendVoteReminders, sendPenaltyNotice, sendRequestNotice, requestNoticeSafe, sendJoinHint, pushTo, vapidKeys };
+module.exports = { sendVoteReminders, sendPenaltyNotice, sendRequestNotice, requestNoticeSafe, sendEmailCode, sendEmailChanged, sendJoinHint, pushTo, vapidKeys };

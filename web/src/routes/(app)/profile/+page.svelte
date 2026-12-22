@@ -7,6 +7,7 @@
 	import { formatDate } from '#lib/format.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import NotifySettings from '#lib/components/NotifySettings.svelte';
+	import EmailChange from '#lib/components/EmailChange.svelte';
 	import { leaveTeam, loadMyTeams, myTeams, switchTeam } from '#lib/teams.svelte.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import type { MyTeam } from '#lib/types.ts';
@@ -173,6 +174,8 @@
 	<label class="field grow">Name <input bind:value={name} placeholder="Vor- und Nachname" /></label>
 	<button type="submit" disabled={name.trim() === (user.name ?? '')}>Speichern</button>
 </form>
+
+<EmailChange />
 
 <NotifySettings />
 

@@ -725,6 +725,47 @@ try {
     check(mailsTo(coachA.record.email, "Anfrage Zwei").length === 0, "…and gets none for the next request");
     await api("PATCH", `/api/collections/users/records/${coachA.record.id}`, { token: A, body: { no_request_mails: false } });
 
+    // Change the own e-mail address: code to the new address, then everything uses it.
+    const mailIp = { "CF-Connecting-IP": `10.67.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+    const changeReq = (token, email) => api("POST", "/api/lockerkeeper/email-change/request", { token, body: { email }, headers: mailIp });
+    const changeOk = (token, code) => api("POST", "/api/lockerkeeper/email-change/confirm", { token, body: { code }, headers: mailIp });
+    check((await changeReq(null, "x@example.com")).status === 401, "changing the e-mail needs a login");
+    check((await changeReq(P, "kaputt")).status === 400, "the new e-mail address must be valid");
+    check((await changeReq(P, newEmail.toUpperCase())).status === 400, "…and not the current one");
+    const takenMail = await changeReq(P, coachA.record.email);
+    check(takenMail.status === 400 && /anderen Konto/.test(takenMail.text), "…and not one another account uses");
+    const changed = `changed-${rand()}@example.com`;
+    check((await changeReq(P, changed)).status === 200, "a player asks to change their e-mail address");
+    await pause(1500);
+    const changeCode = mails.filter((m) => m.to.includes(changed)).map((m) => m.text.match(/\b(\d{6})\b/)?.[1]).find(Boolean);
+    check(/^\d{6}$/.test(changeCode || "") && mails.filter((m) => m.to.includes(newEmail) && m.text.includes(changeCode)).length === 0,
+      "…the code goes to the NEW address only");
+    check((await api("GET", "/api/collections/email_changes/records", { token: P })).status >= 400, "nobody can read the pending changes");
+    const wrongCode = await changeOk(P, changeCode === "000000" ? "111111" : "000000");
+    check(wrongCode.status === 400 && /falsch/.test(wrongCode.text), "a wrong code is rejected");
+    check((await api("GET", `/api/collections/users/records/${pending.id}`, { token: P })).json.email === newEmail, "…and the address stays");
+    const confirmed = await changeOk(P, changeCode);
+    check(confirmed.status === 200 && confirmed.json.record?.email === changed && !!confirmed.json.token, "with the right code the new address counts (fresh session)");
+    if (confirmed.json?.token) P = confirmed.json.token;
+    await pause(1500);
+    check(mails.some((m) => m.to.includes(newEmail) && /geändert/.test(m.text) && m.text.includes(changed)), "the old address is told about the change");
+    check((await memberships(A, `user="${pending.id}"`)).json.items.every((x) => x.email === changed), "the coach sees the new address");
+    check((await changeOk(P, changeCode)).status === 400, "a code works only once");
+    await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_mails: false } });
+    await fine("Smoke-Neue-Adresse");
+    await pause(1500);
+    check(mailsTo(changed, "Smoke-Neue-Adresse").length === 1 && mailsTo(newEmail, "Smoke-Neue-Adresse").length === 0, "notifications go to the new address");
+    const otpNew = await api("POST", "/api/collections/users/request-otp", { body: { email: changed } });
+    await pause(1500);
+    check(otpNew.status === 200 && codes.some((c) => c.to.includes(changed)), "login codes go to the new address");
+    check((await changeReq(P, `again-${rand()}@example.com`)).status === 429, "at most 5 code requests in 10 minutes");
+    mailIp["CF-Connecting-IP"] = `10.68.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+    check((await changeReq(P, `again-${rand()}@example.com`)).status === 200, "…(per connection)");
+    let lastTry;
+    for (let i = 0; i < 5; i++) lastTry = await changeOk(P, "99999" + i);
+    check(lastTry.status === 400 && /Zu viele/.test(lastTry.text) && (await changeOk(P, "000000")).status === 400, "after 5 wrong codes the change is dropped");
+    await api("PATCH", `/api/collections/users/records/${pending.id}`, { token: P, body: { no_penalty_mails: true } });
+
     // Push notifications through the push service (runs separately: node push/server.mjs).
     const pushUp = await fetch("http://127.0.0.1:8095/health").then((r) => r.ok).catch(() => false);
     if (!pushUp) console.log("(push service not running – push checks skipped)");

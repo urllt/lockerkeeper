@@ -9,6 +9,7 @@ import {
 	fineRateLabel,
 	lateFine,
 	memberOverview,
+	fineWhat,
 	openFinesByMember,
 	openPerMember,
 	parseEuro,
@@ -128,6 +129,13 @@ test('open fines per person and one person\'s overview', () => {
 		{ id: 'Bo', name: 'Bo', amount: 5, other: [] },
 		{ id: 'Cy', name: 'Cy', amount: 0, other: ['cake'] }
 	]);
+	// Non-monetary fines named by what has to be done (catalogue description), not by the reason.
+	const what = (p: Penalty) => (p.title === 'cake' ? 'Kasten Bier' : '');
+	assert.deepEqual(openFinesByMember(members, penalties, transactions, what).find((o) => o.id === 'Cy')?.other, ['Kasten Bier']);
+	assert.deepEqual(openFinesByMember(members, penalties, transactions, () => '').find((o) => o.id === 'Cy')?.other, ['cake']);
+	assert.equal(fineWhat('Bier umgeworfen', 'Kasten Bier'), 'Kasten Bier');
+	assert.equal(fineWhat('Kuchen mitbringen', 'Selbstgebacken, zum nächsten Training – muss für alle reichen.'), 'Kuchen mitbringen');
+	assert.equal(fineWhat('Kuchen mitbringen', ''), 'Kuchen mitbringen');
 	const c: Contribution = { ...base, id: 'c1', name: 'Saison', amount: 30, due: '' };
 	const o = memberOverview(members[1], { penalties, contributions: [c], transactions }, transactions);
 	assert.deepEqual(o.openFines.map((p) => p.id), ['phone']);
