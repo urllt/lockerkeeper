@@ -8,6 +8,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import NotifySettings from '#lib/components/NotifySettings.svelte';
 	import EmailChange from '#lib/components/EmailChange.svelte';
+	import { shrinkImage } from '#lib/image.ts';
 	import { leaveTeam, loadMyTeams, myTeams, switchTeam } from '#lib/teams.svelte.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import type { MyTeam } from '#lib/types.ts';
@@ -42,11 +43,16 @@
 	}
 
 	function uploadAvatar(e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0];
+		const input = e.currentTarget;
+		const file = input.files?.[0];
 		if (!file) return;
-		const form = new FormData();
-		form.append('avatar', file);
-		run(() => save(form), 'Profilbild gespeichert.');
+		run(async () => {
+			// A small JPEG made on the device (see lib/image.ts) instead of the camera photo.
+			const small = await shrinkImage(file);
+			const form = new FormData();
+			form.append('avatar', small, 'profilbild.jpg');
+			await save(form);
+		}, 'Profilbild gespeichert.').finally(() => (input.value = '')); // the same photo can be chosen again
 	}
 
 	// ---- Meine Teams ----------------------------------------------------------------------
