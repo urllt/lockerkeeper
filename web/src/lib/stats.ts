@@ -23,8 +23,12 @@ export function periodStart(period: Period, now: Date): number {
 	return 0;
 }
 
+export type Answer = 'yes' | 'maybe' | 'no' | 'open';
+
 export interface ParticipationRow {
 	member: Member;
+	/** Answer per counted event (event id → answer); missing = not in the team yet then. */
+	cells: Record<string, Answer>;
 	/** Events the member could take part in (already in the team then). */
 	events: number;
 	yes: number;
@@ -59,7 +63,7 @@ export function participation(
 		.filter((e) => e.default_answer || withAnswers.has(e.id));
 	const players = members.filter((m) => groupOf(m) === 'player');
 	const rows = new Map<string, ParticipationRow>(
-		players.map((m) => [m.id, { member: m, events: 0, yes: 0, maybe: 0, no: 0, open: 0, rate: 0 }])
+		players.map((m) => [m.id, { member: m, cells: {}, events: 0, yes: 0, maybe: 0, no: 0, open: 0, rate: 0 }])
 	);
 	const answered = new Set(attendance.map((a) => `${a.event}|${a.member}`));
 	let yesTotal = 0;
@@ -75,6 +79,7 @@ export function participation(
 				if (m.created && toDate(m.created).getTime() > start && !answered.has(`${e.id}|${m.id}`)) continue;
 				row.events++;
 				row[key]++;
+				row.cells[e.id] = key;
 			}
 		}
 	}
@@ -83,15 +88,26 @@ export function participation(
 	list.sort((a, b) => b.rate - a.rate || b.yes - a.yes || a.member.name.localeCompare(b.member.name, 'de'));
 	const ids = new Set(counted.map((e) => e.id));
 	const guestCount = guests.filter((g) => ids.has(g.event)).length;
+	// Columns of the overview table: newest first, only events that count for at least one player;
+	// per event the players who came and the guests.
+	const shown = counted.filter((e) => list.some((r) => r.cells[e.id]));
+	const columns = [...shown]
+		.sort((a, b) => toDate(b.start).getTime() - toDate(a.start).getTime())
+		.map((e) => ({
+			event: e,
+			yes: list.filter((r) => r.cells[e.id] === 'yes').length,
+			guests: guests.filter((g) => g.event === e.id).length
+		}));
 	const average = list.length ? list.reduce((sum, r) => sum + r.rate, 0) / list.length : 0;
 	return {
-		events: counted.length,
+		events: shown.length,
 		rows: list,
+		columns,
 		/** Average participation of the players (0…1). */
 		average,
 		/** Players who said yes per event, and guests per event. */
-		yesPerEvent: counted.length ? yesTotal / counted.length : 0,
-		guestsPerEvent: counted.length ? guestCount / counted.length : 0
+		yesPerEvent: shown.length ? yesTotal / shown.length : 0,
+		guestsPerEvent: shown.length ? guestCount / shown.length : 0
 	};
 }
 

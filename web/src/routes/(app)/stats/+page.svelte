@@ -6,6 +6,7 @@
 	import { auth } from '#lib/auth.svelte.ts';
 	import { participation, percent, periodStart, type ParticipationRow } from '#lib/stats.ts';
 	import { statsFilter } from '#lib/stats-filter.svelte.ts';
+	import { formatDate, formatDayMonth, toDate } from '#lib/format.ts';
 	import type { Attendance, EventGuest, EventKind } from '#lib/types.ts';
 
 	const data = $derived(admin.data!);
@@ -45,6 +46,11 @@
 	);
 	const decimal = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 	const me = $derived(auth.user?.member ?? '');
+	const MARK = { yes: '✓', no: '✗', maybe: '?', open: '–' } as const;
+	const LABEL = { yes: 'dabei', no: 'abgesagt', maybe: 'unsicher', open: 'keine Antwort' } as const;
+	const weekday = (v: string) => toDate(v).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+	/** Colour of the percentage: good / middle / low participation. */
+	const level = (rate: number) => (rate >= 0.75 ? 'high' : rate >= 0.5 ? 'mid' : 'low');
 	const details = (r: ParticipationRow) =>
 		[`${r.yes} von ${r.events} dabei`, r.maybe && `❓ ${r.maybe}`, r.no && `👎 ${r.no}`, r.open && `${r.open} ohne Antwort`].filter(Boolean).join(' · ');
 </script>
@@ -63,37 +69,68 @@
 {:else if !stats.events || !stats.rows.length}
 	<p class="muted">Im gewählten Zeitraum gibt es noch keine {kind.noun} mit Antworten.</p>
 {:else}
-	<div class="kpis">
-		<div class="card">
+	<div class="kpis card">
+		<div>
 			<div class="muted small">Ø Beteiligung</div>
 			<div class="mid">{percent(stats.average)}</div>
 		</div>
-		<div class="card">
+		<div>
 			<div class="muted small">{kind.noun}</div>
 			<div class="mid">{stats.events}</div>
 		</div>
-		<div class="card">
-			<div class="muted small">Ø Zusagen pro Termin</div>
-			<div class="mid">{decimal(stats.yesPerEvent)}</div>
-			{#if stats.guestsPerEvent}<div class="muted small">dazu Ø {decimal(stats.guestsPerEvent)} Gäste</div>{/if}
+		<div>
+			<div class="muted small">Ø Zusagen</div>
+			<div class="mid">
+				{decimal(stats.yesPerEvent)}{#if stats.guestsPerEvent}<span class="plus"> +{decimal(stats.guestsPerEvent)} Gäste</span>{/if}
+			</div>
 		</div>
 	</div>
 
 	<h2>Pro Spieler</h2>
-	<div class="card list">
-		{#each stats.rows as r (r.member.id)}
-			<div class="row-item" class:me={r.member.id === me}>
-				<div class="top">
-					<span class="name">{r.member.name}</span>
-					<span class="pct">{percent(r.rate)}</span>
-				</div>
-				<div class="bar" role="img" aria-label={`${percent(r.rate)} Beteiligung`}>
-					<span style:width={percent(r.rate).replace(' ', '')}></span>
-				</div>
-				<div class="muted small">{details(r)}</div>
-			</div>
-		{/each}
+	<div class="scroll">
+		<table class="matrix">
+			<thead>
+				<tr>
+					<th class="pct sticky">%</th>
+					<th class="name sticky">Name</th>
+					{#each stats.columns as c (c.event.id)}
+						<th class="ev" class:game={c.event.kind === 'game'} title={`${c.event.title} – ${formatDate(c.event.start)}`}>
+							<span class="wd">{weekday(c.event.start)}</span>
+							<span class="dm">{formatDayMonth(c.event.start)}</span>
+						</th>
+					{/each}
+				</tr>
+			</thead>
+			<tbody>
+				{#each stats.rows as r (r.member.id)}
+					<tr class:me={r.member.id === me}>
+						<td class="pct sticky {level(r.rate)}" title={details(r)}>{Math.round(r.rate * 100)}</td>
+						<td class="name sticky" title={details(r)}>{r.member.name}</td>
+						{#each stats.columns as c (c.event.id)}
+							{@const a = r.cells[c.event.id]}
+							<td class="cell {a ?? 'none'}" title={a ? `${r.member.name}: ${LABEL[a]} – ${c.event.title}, ${formatDate(c.event.start)}` : 'noch nicht im Team'}>
+								{a ? MARK[a] : ''}<span class="sr-only">{a ? LABEL[a] : 'noch nicht im Team'}</span>
+							</td>
+						{/each}
+					</tr>
+				{/each}
+			</tbody>
+			<tfoot>
+				<tr>
+					<td class="sticky total-label" colspan="2">Zusagen</td>
+					{#each stats.columns as c (c.event.id)}
+						<td class="total" title={c.guests ? `${c.yes} Spieler + ${c.guests} Gäste` : `${c.yes} Spieler`}>
+							{c.yes}{#if c.guests}<span class="plus">+{c.guests}</span>{/if}
+						</td>
+					{/each}
+				</tr>
+			</tfoot>
+		</table>
 	</div>
+	<p class="legend small">
+		<span class="cell yes">✓</span> dabei <span class="cell no">✗</span> abgesagt <span class="cell maybe">?</span> unsicher
+		<span class="cell open">–</span> keine Antwort · leer: noch nicht im Team · neueste Termine links
+	</p>
 	<p class="muted small">
 		Gezählt werden vergangene {kind.noun} im Zeitraum – mit automatischen Antworten (Standard-Antwort, Abwesenheiten).
 		Spieler, die später dazugekommen sind, nur ab ihrem Eintrag. Inaktive zählen nicht.
@@ -108,55 +145,133 @@
 		color: var(--muted);
 		margin-bottom: 0.75rem;
 	}
+	/* one compact row, so the table is visible right away – also on phones */
 	.kpis {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 0.75rem;
-	}
-	.kpis .card {
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.5rem;
+		padding: 0.6rem 0.9rem;
 		margin: 0;
 	}
 	.mid {
 		font-size: 1.25rem;
 		font-weight: 600;
 	}
-	.list {
-		padding: 0.25rem 1rem;
+	.scroll {
+		position: relative; /* keeps the hidden screen-reader labels inside the scroll area */
+		overflow-x: auto;
+		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--card);
 	}
-	.row-item {
-		padding: 0.6rem 0;
+	.matrix {
+		border-collapse: separate;
+		border-spacing: 0;
+		font-size: 0.92rem;
+	}
+	th,
+	td {
+		padding: 0.35rem 0.45rem;
 		border-bottom: 1px solid var(--line);
-	}
-	.row-item:last-child {
-		border-bottom: 0;
-	}
-	.row-item.me .name {
-		font-weight: 700;
-	}
-	.top {
-		display: flex;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-	.name {
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.pct {
-		font-weight: 600;
+		text-align: center;
 		white-space: nowrap;
 	}
-	.bar {
-		height: 0.45rem;
-		margin: 0.3rem 0 0.25rem;
-		border-radius: 999px;
-		background: var(--line);
-		overflow: hidden;
+	th {
+		font-weight: 600;
+		font-size: 0.75rem;
+		color: var(--muted);
+		vertical-align: bottom;
 	}
-	.bar span {
+	/* % and name stay in place while swiping through the events */
+	.sticky {
+		position: sticky;
+		background: var(--card);
+		z-index: 1;
+	}
+	.pct {
+		left: 0;
+		width: 2.8rem;
+		min-width: 2.8rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.name {
+		left: 2.8rem;
+		text-align: left;
+		max-width: 9rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		border-right: 1px solid var(--line);
+	}
+	th.pct,
+	th.name {
+		font-size: 0.8rem;
+	}
+	.pct.high {
+		color: var(--ok);
+	}
+	.pct.low {
+		color: var(--danger);
+	}
+	.ev {
+		min-width: 2.4rem;
+		line-height: 1.15;
+	}
+	.ev .wd,
+	.ev .dm {
 		display: block;
-		height: 100%;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--text) 75%, transparent);
+	}
+	.ev .wd {
+		text-transform: uppercase;
+		font-size: 0.65rem;
+	}
+	/* games stand out from trainings (same colour as on the event cards) */
+	.ev.game {
+		box-shadow: inset 0 3px 0 var(--game);
+	}
+	.cell {
+		font-weight: 700;
+	}
+	.cell.yes {
+		color: var(--ok);
+	}
+	.cell.no {
+		color: var(--danger);
+	}
+	.cell.maybe,
+	.cell.open {
+		color: var(--muted);
+	}
+	.cell.none {
+		background: var(--bg);
+	}
+	tr.me td {
+		background: var(--me);
+	}
+	tr.me .name {
+		font-weight: 700;
+	}
+	tfoot td {
+		border-bottom: 0;
+		font-weight: 600;
+		font-size: 0.85rem;
+	}
+	.total-label {
+		left: 0;
+		text-align: left;
+		color: var(--muted);
+		border-right: 1px solid var(--line);
+	}
+	.plus {
+		font-size: 0.7rem;
+		color: var(--muted);
+		margin-left: 0.1rem;
+	}
+	.legend {
+		color: var(--muted);
+		margin: 0.4rem 0 0.75rem;
+	}
+	.legend .cell {
+		margin-left: 0.5rem;
 	}
 </style>

@@ -40,6 +40,12 @@ test('participation: past trainings only, default answer counts, coaches without
 		]
 	);
 	assert.equal(percent(r.average), '67 %');
+	// Overview table: newest event first, one cell per player and event, empty before joining.
+	assert.deepEqual(r.columns.map((c) => [c.event.id, c.yes, c.guests]), [['t2', 2, 1], ['t1', 1, 0]]);
+	const cells = Object.fromEntries(r.rows.map((x) => [x.member.name, x.cells]));
+	assert.deepEqual(cells['Alex'], { t1: 'yes', t2: 'yes' });
+	assert.deepEqual(cells['Bo'], { t1: 'no', t2: 'no' });
+	assert.deepEqual(cells['Neu'], { t2: 'yes' }); // t1 was before Neu joined
 	assert.equal(r.guestsPerEvent, 0.5);
 	const games = participation(events, members, attendance, guests, { kinds: ['game'], from: 0, now });
 	assert.deepEqual(games.rows.map((x) => [x.member.name, x.yes, x.open]), [['Alex', 1, 0], ['Bo', 0, 1], ['Neu', 0, 1]]);
