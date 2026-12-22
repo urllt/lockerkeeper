@@ -11,7 +11,8 @@ const FIELD: Record<string, string> = {
 	password: 'Passwort',
 	passwordConfirm: 'Passwort (Wiederholung)',
 	email: 'E-Mail',
-	name: 'Name'
+	name: 'Name',
+	avatar: 'Profilbild'
 };
 
 const CODE: Record<string, string> = {
@@ -23,7 +24,9 @@ const CODE: Record<string, string> = {
 	validation_values_mismatch: 'stimmt nicht überein',
 	validation_min_text_constraint: 'ist zu kurz',
 	validation_max_text_constraint: 'ist zu lang',
-	validation_length_out_of_range: 'ist zu kurz oder zu lang'
+	validation_length_out_of_range: 'ist zu kurz oder zu lang',
+	validation_invalid_mime_type: 'hat ein Format, das nicht geht – bitte JPG oder PNG',
+	validation_file_size_limit: 'ist zu groß'
 };
 
 const MESSAGE: Record<string, string> = {
@@ -35,7 +38,9 @@ const MESSAGE: Record<string, string> = {
 	'Too Many Requests.': 'Zu viele Versuche – bitte kurz warten.',
 	'Something went wrong while processing your request.': 'Das hat nicht geklappt. Bitte nochmal versuchen.',
 	'Failed to create record.': 'Speichern hat nicht geklappt.',
-	'Failed to update record.': 'Speichern hat nicht geklappt.'
+	'Failed to update record.': 'Speichern hat nicht geklappt.',
+	'Failed to read the submitted data.': 'Die Daten sind nicht vollständig angekommen – bitte nochmal versuchen.',
+	'Request entity too large.': 'Die Datei ist zu groß.'
 };
 
 export function errorMessage(err: unknown): string {
