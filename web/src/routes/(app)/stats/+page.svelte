@@ -14,10 +14,14 @@
 	let guests = $state<EventGuest[]>([]);
 	let loaded = $state(false);
 	let error = $state('');
+	// Only the answers of the chosen period, only the fields the numbers need.
 	$effect(() => {
-		const filter = pb.filter('team = {:t}', { t: data.team.id });
+		const from = periodStart(statsFilter.period, new Date());
+		const filter = from
+			? pb.filter('team = {:t} && event.start >= {:from}', { t: data.team.id, from: new Date(from).toISOString().replace('T', ' ') })
+			: pb.filter('team = {:t}', { t: data.team.id });
 		Promise.all([
-			pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000 }),
+			pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000, fields: 'id,event,member,status' }),
 			pb.collection('event_guests').getFullList<EventGuest>({ filter, batch: 1000 })
 		])
 			.then(([a, g]) => ((attendance = a), (guests = g), (error = '')))

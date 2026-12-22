@@ -72,7 +72,7 @@
 <div class="card stack notify">
 	<h3>Benachrichtigungen</h3>
 	<table>
-		<thead><tr><th></th><th>E-Mail</th><th>Push</th></tr></thead>
+		<thead><tr><th><span class="sr-only">Benachrichtigung</span></th><th>E-Mail</th><th>Push</th></tr></thead>
 		<tbody>
 			{#each rows as r (r.mail)}
 				<tr>

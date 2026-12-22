@@ -33,11 +33,19 @@
 	let attendance = $state<Attendance[]>([]);
 	let reasons = $state<AttendanceReason[]>([]);
 	let guests = $state<EventGuest[]>([]);
+	// Only answers of the last weeks and the coming events – the whole history (thousands of answers
+	// after a season) only when past events or the calendar are open.
+	const RECENT = 42 * 24 * 3600 * 1000;
+	const wholeHistory = $derived(showPast || view === 'calendar');
 	async function loadAnswers() {
-		const filter = pb.filter('team = {:t}', { t: data.team.id });
+		const since = wholeHistory ? '' : new Date(Date.now() - RECENT).toISOString().replace('T', ' ');
+		const filter = since
+			? pb.filter('team = {:t} && event.start >= {:since}', { t: data.team.id, since })
+			: pb.filter('team = {:t}', { t: data.team.id });
 		try {
 			[attendance, reasons, guests] = await Promise.all([
-				pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000 }),
+				// only what the cards need – a third of the data
+				pb.collection('attendance').getFullList<Attendance>({ filter, batch: 1000, fields: 'id,event,member,status' }),
 				pb.collection('attendance_reasons').getFullList<AttendanceReason>({ filter, batch: 1000 }),
 				pb.collection('event_guests').getFullList<EventGuest>({ filter, sort: 'created', batch: 1000 })
 			]);
@@ -47,6 +55,7 @@
 	}
 	$effect(() => {
 		void data.team.id;
+		void wholeHistory;
 		loadAnswers();
 	});
 

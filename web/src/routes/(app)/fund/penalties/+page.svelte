@@ -5,7 +5,7 @@
 	import { pb } from '#lib/pb.ts';
 	import { admin } from '#lib/admin-store.svelte.ts';
 	import { canManageTreasury, dateInputToPb, todayPb, treasury, treasuryAct } from '#lib/treasury-store.svelte.ts';
-	import { euro, fineRateLabel, isMonetary, lateFine, openFinesByMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
+	import { euro, fineRateLabel, fineWhat, isMonetary, lateFine, openFinesByMember, penaltyKindLabel, penaltyPayments } from '#lib/treasury.ts';
 	import { rowsOf } from '#lib/checklist.ts';
 	import { formatDate, todayInput } from '#lib/format.ts';
 	import type { Penalty } from '#lib/types.ts';
@@ -23,7 +23,10 @@
 		treasury.penalties.filter((p) => (showSettled || !isSettled(p)) && (!person || p.member === person))
 	);
 
-	const openByMember = $derived(openFinesByMember(data.members, treasury.penalties, treasury.transactions));
+	// Non-monetary fines by what has to be done ("Kasten Bier"), like in the table below.
+	const openByMember = $derived(
+		openFinesByMember(data.members, treasury.penalties, treasury.transactions, (p) => fineWhat(p.title, descriptionOf(p)))
+	);
 	const openOf = $derived(new Map(openByMember.map((o) => [o.id, o])));
 	// Everybody who has (had) a fine, alphabetically, with what is still open.
 	const fined = $derived(
@@ -196,7 +199,7 @@
 {/if}
 <div class="card" style="overflow-x: auto">
 	<table class="cards">
-		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th></th></tr></thead>
+		<thead><tr><th>Datum</th><th>Mitglied</th><th>Strafe</th><th>Betrag</th><th>Status</th><th><span class="sr-only">Aktionen</span></th></tr></thead>
 		<tbody>
 			{#each list as p (p.id)}
 				{@const t = paid.get(p.id)}

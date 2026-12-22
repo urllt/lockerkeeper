@@ -38,10 +38,22 @@
 {/if}
 
 <form class="card stack" onsubmit={open}>
-	<h3>Team öffnen</h3>
+	<h2 class="card-title">Team öffnen</h2>
 	<p class="muted small">Den Link bekommst du vom Trainer.</p>
 	<div class="row">
 		<input class="grow" placeholder="Team-Code oder Link" bind:value={code} aria-label="Team-Code" />
 		<button class="primary" type="submit">Öffnen</button>
 	</div>
 </form>
+
+<style>
+	/* Level 2 for screen readers, looks like the other card titles (h3). */
+	.card-title {
+		font-size: 1.2rem;
+		font-weight: 600;
+		text-transform: none;
+		letter-spacing: 0.01em;
+		color: var(--text);
+		margin: 0 0 0.5rem;
+	}
+</style>

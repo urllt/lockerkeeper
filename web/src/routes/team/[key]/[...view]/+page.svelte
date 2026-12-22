@@ -105,6 +105,7 @@
 		<a href={view('events')} class:active={tab === 'events'} data-sveltekit-noscroll>Termine</a>
 		{#if fund.enabled}<a href={view('fund')} class:active={tab === 'fund'} data-sveltekit-noscroll>Kasse</a>{/if}
 	</nav>
+	<h2 class="sr-only">{{ duties: 'Dienste', events: 'Termine', fund: 'Kasse' }[tab]}</h2>
 
 	{#if tab === 'duties'}
 		<NextUp {data} {me} />

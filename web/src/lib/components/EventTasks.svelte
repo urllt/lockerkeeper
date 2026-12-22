@@ -73,7 +73,7 @@
 </script>
 
 {#if myTasks.length || canManage}
-	<section class="tasks" aria-label="Aufgaben">
+	<div class="tasks" role="group" aria-label="Aufgaben">
 		<div class="tasks-head">
 			<strong><ClipboardList size={15} class="icon" /> Aufgaben</strong>
 			{#if myTasks.length}<span class="muted small">{taken}/{myTasks.length} vergeben</span>{/if}
@@ -138,7 +138,7 @@
 				<button class="small" type="button" onclick={() => ((addingTask = false), (taskName = ''))}>Abbrechen</button>
 			</form>
 		{/if}
-	</section>
+	</div>
 {/if}
 
 <style>

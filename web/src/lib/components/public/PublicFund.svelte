@@ -13,6 +13,7 @@
 		fineRateLabel,
 		isMonetary,
 		memberOverview,
+		fineWhat,
 		openFinesByMember,
 		openTotals,
 		penaltyKindLabel,
@@ -71,7 +72,8 @@
 			? [...fund.penalties, ...fund.settled].sort((a, b) => b.date.localeCompare(a.date))
 			: fund.penalties
 	);
-	const openByMember = $derived(openFinesByMember(data.members, fund.penalties, fund.transactions));
+	// Non-monetary fines by what has to be done ("Kasten Bier"), like in the table.
+	const openByMember = $derived(openFinesByMember(data.members, fund.penalties, fund.transactions, (p) => fineWhat(p.title, p.description)));
 
 	// ---- Strafenkatalog ----
 	const catalogue = $derived(

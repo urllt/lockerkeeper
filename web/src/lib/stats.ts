@@ -121,9 +121,9 @@ export function fines(penalties: Penalty[], members: Member[], transactions: Tra
 		const member = members.find((m) => m.id === p.member);
 		if (!member) continue;
 		const row = byMember.get(member.id) ?? { member, count: 0, money: 0, open: 0, other: 0, otherOpen: 0 };
-		const key = p.penalty_type || p.title;
-		const typeName = opts.types?.find((t) => t.id === p.penalty_type)?.name;
-		const type = byTitle.get(key) ?? { title: typeName || p.title, count: 0, money: 0 };
+		// Catalogue name if the fine comes from the catalogue, else its own title – one group per name.
+		const key = opts.types?.find((t) => t.id === p.penalty_type)?.name || p.title;
+		const type = byTitle.get(key) ?? { title: key, count: 0, money: 0 };
 		row.count++;
 		type.count++;
 		total.count++;
